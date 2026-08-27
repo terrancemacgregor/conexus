@@ -9,5 +9,13 @@
       "icon": "book.closed",
       "category": "program"
     }
+  ],
+  "templates": [
+    {
+      "id": "webapp",
+      "applied": "2026-08-27",
+      "name": "Web app",
+      "version": 2
+    }
   ]
 }
