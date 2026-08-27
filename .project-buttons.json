@@ -1,0 +1,13 @@
+{
+  "buttons": [
+    {
+      "id": "obsidian",
+      "button-tile-agent-author": "project-lister",
+      "label": "Obsidian",
+      "verb": "script",
+      "script": "./scripts/open-obsidian.sh",
+      "icon": "book.closed",
+      "category": "program"
+    }
+  ]
+}

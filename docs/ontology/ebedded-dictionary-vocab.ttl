@@ -1,0 +1,14 @@
+# Starter SKOS vocabulary for ebedded-dictionary.
+# A seed, not a survey. Add a term when the project already uses the word.
+
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix ebeddeddicti: <https://ontology.local/ebedded-dictionary/> .
+
+ebeddeddicti:scheme a skos:ConceptScheme ;
+    skos:prefLabel "ebedded-dictionary" ;
+    skos:definition "The words this project uses. Start here and add terms as they appear." .
+
+ebeddeddicti:user a skos:Concept ;
+    skos:inScheme ebeddeddicti:scheme ;
+    skos:prefLabel "User" ;
+    skos:definition "A person using this project." .
