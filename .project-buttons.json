@@ -8,6 +8,19 @@
       "script": "./scripts/open-obsidian.sh",
       "icon": "book.closed",
       "category": "program"
+    },
+    {
+      "id": "open-db",
+      "template": "database",
+      "entry": "dbeaver",
+      "button-tile-agent-author": "new-button-tile",
+      "label": "DBeaver",
+      "note": "Opens conexus.sqlite in DBeaver as a connected SQLite database. Creates the database first if it is missing.",
+      "verb": "script",
+      "script": "./scripts/open-db.sh",
+      "icon": "cylinder.split.1x2",
+      "group": "Data",
+      "category": "data"
     }
   ],
   "templates": [
@@ -15,6 +28,12 @@
       "id": "webapp",
       "applied": "2026-08-27",
       "name": "Web app",
+      "version": 2
+    },
+    {
+      "id": "database",
+      "applied": "2026-08-28",
+      "name": "Database",
       "version": 2
     }
   ]
