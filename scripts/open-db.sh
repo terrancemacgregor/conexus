@@ -14,6 +14,7 @@ PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DB_PATH="$PROJECT_ROOT/conexus.sqlite"
 CONNECTION_NAME="conexus (ebedded-dictionary)"
 DBEAVER_APP="/Applications/DBeaver.app"
+DBEAVER_BIN="$DBEAVER_APP/Contents/MacOS/dbeaver"
 
 if [ ! -d "$DBEAVER_APP" ]; then
   echo "DBeaver is not installed at $DBEAVER_APP" >&2
@@ -31,5 +32,17 @@ if [ ! -f "$DB_PATH" ]; then
 fi
 
 echo "Opening $DB_PATH in DBeaver."
-open -a "$DBEAVER_APP" --args \
-  -con "driver=sqlite|database=$DB_PATH|name=$CONNECTION_NAME|folder=Projects|create=true|save=true|connect=true"
+
+# Run the binary, not "open -a". macOS drops --args when the app is already
+# running, so "open -a" only brought DBeaver to the front and opened nothing.
+# The binary hands the arguments to the running instance.
+#
+# No folder= here: the connection sits at the top of the Database Navigator
+# instead of hiding inside a collapsed folder.
+"$DBEAVER_BIN" \
+  -con "driver=sqlite|database=$DB_PATH|name=$CONNECTION_NAME|create=true|save=true|connect=true|openConsole=true" \
+  >/dev/null 2>&1 &
+
+# Bring the window forward.
+sleep 1
+open -a "$DBEAVER_APP"
