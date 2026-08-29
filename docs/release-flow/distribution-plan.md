@@ -1,6 +1,5 @@
 # Distribution plan
-
-[[fullplan]] · [[remaining-sprints]] · [[home]]
+[[home]]
 
 This page is the short version. It says what we ship, where we ship it, and in what order. Each channel has its own page with the exact steps.
 
@@ -10,11 +9,12 @@ We ship one thing from this repository: **the engine**. The engine is the Conexu
 
 We do not ship a company's words from here. A company keeps its own terms in its own repository. That is a separate job and it gets its own plan later.
 
-## The five channels
+## The steps, in order
 
 | Step | Page | Ships | Start it when |
 |---|---|---|---|
-| 1 | [[github-releases]] | The macOS arm64 build, the C header, the OpenAPI file, checksums | Now |
+| 0 | [[versioning]] | The version number every channel uses | Now |
+| 1 | [[github-releases]] | The build, the C header, the OpenAPI file, checksums | Now |
 | 2 | [[crates-io]] | The Rust crate `conexus` | The API stops changing every week |
 | 3 | [[npm]] | The JavaScript client | A web project asks for it |
 | 4 | [[pypi]] | The Python client | A Python project asks for it |
@@ -26,24 +26,13 @@ Do them in this order. Do not start a channel before its trigger. Every channel 
 
 ## The one rule that ties them together
 
-Everything starts with a git tag, for example `v0.1.0`. A tag is the only way to publish. GitHub Actions does the build. We never publish from a laptop.
+Everything starts with a version number on a commit. That number becomes a git tag, and the tag is the only way to publish. GitHub Actions does the build. We never publish from a laptop.
 
 ```
-git tag v0.1.0
-git push origin v0.1.0
+./ci/release.sh patch
 ```
 
-That one push feeds every channel above. Each channel page says what comes out the other end.
-
-## Version numbers
-
-The crate uses semantic versioning:
-
-- **Major** (`1.0.0`): old code breaks.
-- **Minor** (`0.2.0`): new features, old code still works.
-- **Patch** (`0.1.1`): a fix only.
-
-While the version starts with `0.`, treat every minor bump as possibly breaking. Say this in the README so nobody is surprised.
+That one command feeds every channel above. [[versioning]] says how the number is chosen. Each channel page says what comes out the other end.
 
 ## What we will not do
 

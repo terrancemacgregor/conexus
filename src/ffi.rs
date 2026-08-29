@@ -51,7 +51,7 @@ pub extern "C" fn conexus_create_terms_list(
     let Ok(name) = name.to_str() else {
         return std::ptr::null_mut();
     };
-    match conexus.create_system(name, TYPE_TERMS_LIST, "en", LIFECYCLE_DRAFT_ID) {
+    match conexus.create_system(name, TYPE_TERMS_LIST, "en", LIFECYCLE_DRAFT_ID, None) {
         Ok(system) => CString::new(system.id).unwrap().into_raw(),
         Err(_) => std::ptr::null_mut(),
     }
@@ -74,7 +74,7 @@ pub extern "C" fn conexus_create_term(
     let (Some(system_id), Some(word), Some(definition)) = (system_id, word, definition) else {
         return std::ptr::null_mut();
     };
-    match conexus.create_term(system_id, word, definition, LIFECYCLE_DRAFT_ID) {
+    match conexus.create_term(system_id, word, definition, LIFECYCLE_DRAFT_ID, None) {
         Ok(term) => CString::new(term.id).unwrap().into_raw(),
         Err(_) => std::ptr::null_mut(),
     }

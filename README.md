@@ -54,8 +54,9 @@ conexus listening on http://127.0.0.1:8787 (no authentication). db=/path/to/cone
 
 | What you want to do | How to do it |
 |---|---|
-| Make a knowledge system | Click **+** at the top of the left rail, pick a type, give it a name |
+| Make a knowledge system | Click **+** in the left rail, pick a type, give it a name |
 | Open one | Click its name in the left rail |
+| Hide the left rail | Click the arrow next to the logo. Click it again to bring it back |
 | Rename one | Click its name in the toolbar and type |
 | Change its status | Use the status box next to the name |
 | Add a word | Click **Add term**. A new row opens at the top of the table |
@@ -64,10 +65,13 @@ conexus listening on http://127.0.0.1:8787 (no authentication). db=/path/to/cone
 | Remove a word | Click the cross on that row |
 | Find a word | Type in the search box, or press `/` |
 | Sort the table | Click **Word**, **Definition**, or **Status** in the header |
+| Jump between words | Open any word. The rail beside it lists them all |
 | See what a word used to say | Open the word. Its history is under the definition |
+| See who changed a word | Look at the **Who** column in that history |
 | Undo a bad edit | Click **Restore** on an older version |
 | See the branded report | Open the **...** menu, then **Open report** |
-| See every system at once | Click **Overview report** in the top right |
+| See every system at once | Click **Overview report** at the foot of the left rail |
+| Change who you are | Click your name at the foot of the left rail |
 
 ### Page addresses
 
@@ -76,10 +80,27 @@ Every page has its own address, so you can bookmark a word or paste a link to it
 | Address | Page |
 |---|---|
 | `/` | Home. Opens the first knowledge system |
-| `/{system}` | One knowledge system and its terms |
-| `/{system}/{term}` | One term, with its definition and its full history |
+| `/k/{system}` | One knowledge system and its terms |
+| `/k/{system}/t/{term}` | One term, with its definition and its full history |
 
-Each part is a real id, shortened to the first 8 characters the way git shortens a commit hash. If two ids ever started with the same 8 characters, the editor uses more of them. A full id always works too, so a link never breaks.
+`k` marks a knowledge system and `t` marks a term, so you can tell what an address points at by reading it.
+
+Each id is shortened to the first 8 characters, the way git shortens a commit hash. If two ids ever started with the same 8 characters, the editor uses more of them. A full id always works too, so a link never breaks.
+
+### Who changed what
+
+Every change writes a version row that records the time and the person. The server has no login, so the caller says who it is with an `X-Conexus-User` header:
+
+```bash
+curl -X PATCH http://127.0.0.1:8787/v1/knowledge-based-systems/$SYSTEM_ID/items/$TERM_ID \
+  -H 'content-type: application/json' \
+  -H 'x-conexus-user: Terry MacGregor' \
+  -d '{"definition":"A road vehicle that carries people."}'
+```
+
+The editor asks for your name the first time you open it and keeps it in your browser. A caller that sends no header is stored as unknown, and the history shows that row as **not recorded** rather than blaming the wrong person.
+
+Times are stored in UTC and shown in the time zone of the browser reading them. Hover over a time to see the stored UTC value.
 
 The editor opens read-only, so you can look up a word without anything getting in the way. Editing appears only on the row you are changing. Inside a row, `Enter` saves and `Escape` cancels.
 
@@ -137,7 +158,7 @@ curl http://127.0.0.1:8787/v1/knowledge-based-systems/$SYSTEM_ID/report
 
 | Method and path | What it does |
 |---|---|
-| `GET /` | The visual editor. `/{system}` and `/{system}/{term}` serve it too |
+| `GET /` | The visual editor. `/k/{system}` and `/k/{system}/t/{term}` serve it too |
 | `GET /logo.png` | The brand mark used by the editor |
 | `GET /v1/lifecycle-statuses` | List draft, published, and deprecation |
 | `GET /v1/knowledge-based-systems` | List every system |

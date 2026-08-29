@@ -179,3 +179,15 @@ paths:
       responses:
         "204": { description: Restored }
         "404": { description: Not found }
+
+components:
+  parameters:
+    ConexusUser:
+      in: header
+      name: X-Conexus-User
+      required: false
+      description: >
+        Who is making this change. The server has no login, so the caller says
+        who it is. The name is stored on the version row. A call that leaves it
+        out is stored as unknown.
+      schema: { type: string, maxLength: 120 }

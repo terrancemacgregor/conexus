@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Conexus">
+  <title>Conexus</title>
+  <style>
+    .mark { color: #0A4C86; }
+    .link { color: #FF751F; }
+    @media (prefers-color-scheme: dark) {
+      .mark { color: #5AA9E6; }
+    }
+  </style>
+
+  <g class="link" color="#FF751F" stroke="currentColor" stroke-width="4.2" stroke-linecap="round">
+    <line x1="31.28" y1="11.63" x2="16.55" y2="32.00"/>
+    <line x1="16.55" y1="32.00" x2="31.28" y2="52.37"/>
+  </g>
+
+  <g class="mark" color="#0A4C86">
+    <circle cx="38" cy="32" r="24.66"
+            fill="none" stroke="currentColor" stroke-width="8.7"
+            stroke-dasharray="110.182 44.761" stroke-dashoffset="-22.381"/>
+    <circle cx="31.28" cy="11.63" r="8.35" fill="currentColor"/>
+    <circle cx="16.55" cy="32.00" r="8.35" fill="currentColor"/>
+    <circle cx="31.28" cy="52.37" r="8.35" fill="currentColor"/>
+  </g>
+</svg>

@@ -4,7 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Conexus</title>
-<link rel="icon" href="/logo.png">
+<!-- The SVG comes first because it carries its own light and dark rule. The two
+     PNG files cover browsers that will not draw an SVG icon but do read the
+     media hint. The ICO is the last resort and is light mode only. -->
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon-light-32.png" type="image/png" media="(prefers-color-scheme: light)">
+<link rel="icon" href="/favicon-dark-32.png" type="image/png" media="(prefers-color-scheme: dark)">
+<link rel="alternate icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <style>
   :root {
     --brand: #0a4c86;
@@ -19,8 +26,9 @@
     --danger: #b91c1c;
     --ok: #15803d;
     --warn: #a16207;
-    --head: 48px;
     --bar: 44px;
+    --rail: 236px;
+    --words: 220px;
   }
   * { box-sizing: border-box; }
   /* A display rule beats the hidden attribute, so make hidden win everywhere. */
@@ -36,50 +44,49 @@
   button { font: inherit; cursor: pointer; }
   input, select, textarea { font: inherit; color: var(--text); }
 
-  /* Masthead */
-  .mast {
-    height: var(--head);
-    display: flex;
-    align-items: center;
-    gap: 9px;
-    padding: 0 14px;
-    background: var(--panel);
-    border-bottom: 1px solid var(--edge);
-  }
-  .mast img { height: 24px; width: auto; display: block; }
-  .mast .name { font-size: 15px; font-weight: 700; letter-spacing: -0.2px; color: var(--brand); }
-  .mast .name em { font-style: normal; color: var(--accent); }
-  .mast .spacer { flex: 1; }
-  .mast a { color: var(--muted); font-size: 13px; text-decoration: none; padding: 5px 9px; border-radius: 6px; }
-  .mast a:hover { background: var(--edge-soft); color: var(--text); }
+  .app { display: flex; height: 100%; }
 
-  /* Frame */
-  .frame { display: flex; height: calc(100% - var(--head)); }
-
-  /* Rail */
+  /* ---- knowledge system rail ---- */
   .rail {
-    width: 232px;
+    width: var(--rail);
     flex: none;
     background: var(--panel);
     border-right: 1px solid var(--edge);
     display: flex;
     flex-direction: column;
+    transition: width 0.14s ease;
   }
-  .rail-head {
+  .rail.tight { width: 64px; }
+  .rail-top {
     height: var(--bar);
     flex: none;
     display: flex;
     align-items: center;
-    gap: 6px;
-    padding: 0 8px 0 14px;
+    gap: 8px;
+    padding: 0 6px 0 13px;
     border-bottom: 1px solid var(--edge-soft);
+  }
+  .rail-top img { height: 22px; width: auto; display: block; flex: none; }
+  .rail-top .name { font-size: 15px; font-weight: 700; letter-spacing: -0.2px; color: var(--brand); flex: 1; }
+  .rail-top .name em { font-style: normal; color: var(--accent); }
+  .rail.tight .rail-top { padding: 0 6px; justify-content: center; gap: 4px; }
+  .rail.tight .rail-top .name, .rail.tight .rail-head h2, .rail.tight .rail-list, .rail.tight .rail-foot { display: none; }
+  .rail.tight .rail-head { justify-content: center; padding: 0; }
+
+  .rail-head {
+    height: 34px;
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 0 7px 0 13px;
   }
   .rail-head h2 {
     margin: 0; flex: 1;
     font-size: 11px; font-weight: 700; letter-spacing: 0.8px;
     text-transform: uppercase; color: var(--muted);
   }
-  .rail-list { flex: 1; overflow-y: auto; padding: 6px; }
+  .rail-list { flex: 1; overflow-y: auto; padding: 0 6px 6px; }
   .rail-list button.sys {
     display: block; width: 100%; text-align: left;
     background: transparent; border: 0; border-radius: 6px;
@@ -89,17 +96,48 @@
   .rail-list button.sys.on { background: var(--brand-soft); color: var(--brand); font-weight: 600; }
   .rail-list .sys .n { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .rail-list .sys .m { display: block; font-size: 11px; color: var(--muted); font-weight: 400; }
-  .rail-foot { flex: none; padding: 8px 14px; border-top: 1px solid var(--edge-soft); font-size: 11px; color: var(--muted); }
+  .rail-list .none { padding: 8px 9px; font-size: 13px; color: var(--muted); }
 
-  /* Icon button */
+  .rail-foot { flex: none; border-top: 1px solid var(--edge-soft); padding: 5px; }
+  .foot-link {
+    display: flex; align-items: center; gap: 8px; width: 100%;
+    background: transparent; border: 0; border-radius: 6px;
+    padding: 6px 8px; font-size: 13px; color: var(--muted);
+    text-align: left; text-decoration: none;
+  }
+  .foot-link:hover { background: var(--edge-soft); color: var(--text); }
+  .foot-link .glyph { width: 15px; text-align: center; flex: none; opacity: 0.8; }
+  .foot-link .who { color: var(--text); font-weight: 600; }
+
+  /* ---- word rail ---- */
+  .words {
+    width: var(--words);
+    flex: none;
+    background: var(--panel);
+    border-right: 1px solid var(--edge);
+    display: flex;
+    flex-direction: column;
+  }
+  .words-head { height: var(--bar); flex: none; display: flex; align-items: center; padding: 0 8px; border-bottom: 1px solid var(--edge-soft); }
+  .words-list { flex: 1; overflow-y: auto; padding: 6px; }
+  .words-list button {
+    display: block; width: 100%; text-align: left;
+    background: transparent; border: 0; border-radius: 6px;
+    padding: 5px 9px; color: var(--text);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .words-list button:hover { background: var(--edge-soft); }
+  .words-list button.on { background: var(--brand-soft); color: var(--brand); font-weight: 600; }
+  .words-list .none { padding: 8px 9px; font-size: 13px; color: var(--muted); }
+
+  /* ---- icon button ---- */
   .icon {
     background: transparent; border: 1px solid transparent; border-radius: 6px;
     color: var(--muted); padding: 3px 7px; font-size: 15px; line-height: 20px;
   }
   .icon:hover { background: var(--edge-soft); color: var(--text); }
-  .icon.on { background: var(--brand-soft); color: var(--brand); }
 
-  /* Work area */
+  /* ---- work area ---- */
   .work { flex: 1; min-width: 0; display: flex; flex-direction: column; }
   .bar {
     height: var(--bar);
@@ -113,20 +151,26 @@
   }
   .bar h1 {
     margin: 0; font-size: 14px; font-weight: 600;
-    max-width: 30ch; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    max-width: 32ch; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     padding: 3px 6px; border-radius: 5px; border: 1px solid transparent; cursor: text;
   }
   .bar h1:hover { border-color: var(--edge); }
-  .bar h1.editing { cursor: auto; }
   .bar .spacer { flex: 1; }
   .bar .count { font-size: 12px; color: var(--muted); white-space: nowrap; }
+  .trail { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
+  .trail a { color: var(--muted); font-size: 13px; text-decoration: none; white-space: nowrap; }
+  .trail a:hover { color: var(--brand); text-decoration: underline; }
+  .trail .sep { color: #c3cad3; }
+  .trail .leaf { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
   .search { position: relative; }
   .search input {
     width: 200px; padding: 5px 9px 5px 28px;
     border: 1px solid var(--edge); border-radius: 6px; background: #fff;
   }
+  .words .search input { width: 100%; }
   .search input:focus { outline: 2px solid var(--brand-soft); border-color: var(--brand); }
-  .search .mag { position: absolute; left: 8px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; display: block; }
+  .search .mag { position: absolute; left: 8px; top: 50%; transform: translateY(-50%); color: var(--muted); display: block; pointer-events: none; }
   .btn {
     background: var(--brand); color: #fff; border: 0; border-radius: 6px;
     padding: 6px 12px; font-weight: 600; white-space: nowrap;
@@ -134,11 +178,9 @@
   .btn:hover { background: #0d5b9f; }
   .btn.ghost { background: transparent; color: var(--muted); border: 1px solid var(--edge); font-weight: 500; }
   .btn.ghost:hover { background: var(--edge-soft); color: var(--text); }
-  .btn.danger { background: transparent; color: var(--danger); border: 1px solid #f3c9c9; font-weight: 500; }
-  .btn.danger:hover { background: #fef2f2; }
   .btn.sm { padding: 4px 9px; font-size: 13px; }
 
-  /* Table */
+  /* ---- table ---- */
   .sheet { flex: 1; overflow: auto; }
   table { width: 100%; border-collapse: collapse; background: var(--panel); }
   thead th {
@@ -182,45 +224,42 @@
     border-radius: 6px; background: #fff; color: var(--muted); max-width: 130px;
   }
 
-  /* Term page */
-  .term { max-width: 780px; margin: 0 auto; padding: 22px 24px 56px; }
-  .crumb { font-size: 12px; color: var(--muted); margin-bottom: 10px; }
-  .crumb a { color: var(--muted); text-decoration: none; }
-  .crumb a:hover { color: var(--brand); text-decoration: underline; }
-  .term h2.word { margin: 0 0 8px; font-size: 26px; font-weight: 700; letter-spacing: -0.4px; }
-  .term .meta { display: flex; align-items: center; gap: 8px; margin-bottom: 18px; }
+  /* ---- term page ---- */
+  .term { max-width: 800px; margin: 0 auto; padding: 22px 24px 56px; }
+  .term h2.word { margin: 0 0 10px; font-size: 26px; font-weight: 700; letter-spacing: -0.4px; }
   .term .def {
     background: var(--panel); border: 1px solid var(--edge); border-left: 3px solid var(--accent);
-    border-radius: 8px; padding: 14px 16px; font-size: 16px; line-height: 1.55; margin-bottom: 22px;
+    border-radius: 8px; padding: 14px 16px; font-size: 16px; line-height: 1.55; margin-bottom: 20px;
   }
   .term .def textarea { width: 100%; font-size: 16px; line-height: 1.55; border: 0; padding: 0; resize: vertical; min-height: 70px; background: transparent; }
   .term .def textarea:focus { outline: none; }
-  .term .def input { width: 100%; }
   .term h3 {
     font-size: 11px; font-weight: 700; letter-spacing: 0.8px; text-transform: uppercase;
     color: var(--muted); margin: 0 0 8px;
   }
-  .term .facts { display: flex; flex-wrap: wrap; gap: 6px 26px; margin-bottom: 24px; font-size: 13px; }
+  .term .facts { display: flex; flex-wrap: wrap; gap: 5px 26px; margin-bottom: 24px; font-size: 13px; }
   .term .facts div { color: var(--muted); }
   .term .facts b { color: var(--text); font-weight: 600; }
   .term .facts code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: var(--text); }
   .hist { background: var(--panel); border: 1px solid var(--edge); border-radius: 8px; overflow: hidden; }
-  .hist table { width: 100%; }
   .hist thead th { position: static; }
   .hist td { font-size: 13px; }
-  .hist td.v { width: 46px; color: var(--muted); font-variant-numeric: tabular-nums; }
-  .hist td.when { width: 160px; color: var(--muted); white-space: nowrap; }
-  .hist td.wordcol { width: 22%; font-weight: 600; }
-  .hist td.act { width: 90px; text-align: right; }
+  .hist td.v { width: 42px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .hist td.when { width: 150px; color: var(--muted); white-space: nowrap; }
+  .hist td.who { width: 110px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hist td.wordcol { width: 18%; font-weight: 600; }
+  .hist td.act { width: 88px; text-align: right; }
   .hist tr.now td { background: #f7fbf8; }
   .hist .tag { font-size: 11px; font-weight: 600; color: var(--ok); }
   .hist .changed { color: var(--accent); font-weight: 600; }
+  .hist .nobody { font-style: italic; opacity: 0.75; }
+  .hist .none { padding: 24px; text-align: center; color: var(--muted); font-size: 13px; }
 
   .blank { padding: 48px 24px; text-align: center; color: var(--muted); }
-  .blank h3 { margin: 0 0 6px; font-size: 15px; font-weight: 600; color: var(--text); }
+  .blank h3 { margin: 0 0 6px; font-size: 15px; font-weight: 600; color: var(--text); letter-spacing: 0; text-transform: none; }
   .blank p { margin: 0 0 14px; font-size: 13px; }
 
-  /* Menu and modal */
+  /* ---- menu and modal ---- */
   .menu {
     position: absolute; z-index: 40; min-width: 190px;
     background: var(--panel); border: 1px solid var(--edge); border-radius: 8px;
@@ -232,9 +271,7 @@
   }
   .menu button:hover { background: var(--edge-soft); }
   .menu button.danger { color: var(--danger); }
-  .menu button:disabled { color: #b6bec7; cursor: not-allowed; }
   .menu .sep { height: 1px; background: var(--edge-soft); margin: 4px 0; }
-  .menu .label { padding: 6px 10px 3px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.7px; color: var(--muted); font-weight: 700; }
 
   .veil { position: fixed; inset: 0; background: rgba(16, 32, 48, 0.34); z-index: 50; display: flex; align-items: center; justify-content: center; }
   .modal { background: var(--panel); border-radius: 12px; width: 440px; max-width: calc(100vw - 32px); box-shadow: 0 20px 50px rgba(16, 32, 48, 0.25); }
@@ -245,6 +282,7 @@
   .modal .field { margin-bottom: 14px; }
   .modal .field:last-child { margin-bottom: 0; }
   .modal input, .modal select { width: 100%; padding: 8px 10px; border: 1px solid var(--edge); border-radius: 7px; background: #fff; }
+  .modal .note { font-size: 12px; color: var(--muted); margin: 10px 0 0; }
   .modal .two { display: flex; gap: 12px; }
   .modal .two .field { flex: 1; }
   .types { display: grid; gap: 8px; }
@@ -276,27 +314,43 @@
 </head>
 <body>
 
-<div class="mast">
-  <img src="/logo.png" alt="Conexus">
-  <span class="name">Con<em>e</em>xus</span>
-  <span class="spacer"></span>
-  <a href="/v1/reports/overview" target="_blank">Overview report</a>
-</div>
-
-<div class="frame">
-  <nav class="rail">
+<div class="app">
+  <nav class="rail" id="rail">
+    <div class="rail-top">
+      <img src="/logo.png" alt="Conexus">
+      <span class="name">Con<em>e</em>xus</span>
+      <button class="icon" id="rail-toggle" title="Hide this bar" aria-label="Hide this bar">&#8676;</button>
+    </div>
     <div class="rail-head">
       <h2>Knowledge systems</h2>
       <button class="icon" id="new-system" title="New knowledge system" aria-label="New knowledge system">+</button>
     </div>
     <div class="rail-list" id="rail-list"></div>
-    <div class="rail-foot" id="rail-foot"></div>
+    <div class="rail-foot">
+      <a class="foot-link" href="/v1/reports/overview" target="_blank">
+        <span class="glyph">&#9707;</span><span>Overview report</span>
+      </a>
+      <button class="foot-link" id="who-button" title="Change who you are">
+        <span class="glyph">&#9679;</span><span>Signed as <span class="who" id="who-name"></span></span>
+      </button>
+    </div>
   </nav>
+
+  <aside class="words" id="words-rail" hidden>
+    <div class="words-head">
+      <div class="search" style="flex:1">
+        <svg class="mag" width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+          <circle cx="7" cy="7" r="4.5"></circle><path d="M10.5 10.5 14 14"></path>
+        </svg>
+        <input id="words-search" type="search" placeholder="Filter words" aria-label="Filter words">
+      </div>
+    </div>
+    <div class="words-list" id="words-list"></div>
+  </aside>
 
   <main class="work">
     <div class="bar" id="term-bar" hidden>
-      <button class="icon" id="term-back" title="Back to the list" aria-label="Back to the list">&#8592;</button>
-      <h1 id="term-title"></h1>
+      <div class="trail" id="term-trail"></div>
       <select class="pill-select" id="term-status" title="Lifecycle status"></select>
       <span class="spacer"></span>
       <button class="btn ghost" id="term-edit">Edit</button>
@@ -323,8 +377,8 @@
 
     <div class="sheet" id="sheet">
       <div class="blank" id="blank">
-        <h3>No knowledge system selected</h3>
-        <p>Pick one on the left, or make a new one.</p>
+        <h3>No knowledge system yet</h3>
+        <p>Make one to start writing down what your words mean.</p>
         <button class="btn" id="blank-new">New knowledge system</button>
       </div>
       <table id="table" hidden>
@@ -352,7 +406,6 @@
       </div>
 
       <div class="term" id="term-page" hidden>
-        <div class="crumb" id="term-crumb"></div>
         <h2 class="word" id="term-word"></h2>
         <div class="def" id="term-def"></div>
         <div class="facts" id="term-facts"></div>
@@ -396,7 +449,51 @@ const state = {
   termId: null,
   versions: [],
   termEditing: false,
+  user: "",
+  railTight: false,
 };
+
+/* ---------- who is making the change ----------
+   The server has no login. The editor asks once who you are, keeps the answer
+   in this browser, and sends it with every write as X-Conexus-User. The server
+   stores it against the version so the history says who changed what. */
+
+function loadUser() {
+  state.user = (localStorage.getItem("conexus.user") || "").trim();
+  drawUser();
+}
+
+function drawUser() {
+  $("who-name").textContent = state.user || "nobody";
+}
+
+function askWho(firstTime) {
+  const wrap = document.createElement("div");
+  const field = document.createElement("div");
+  field.className = "field";
+  const label = document.createElement("label");
+  label.textContent = "Your name";
+  const input = document.createElement("input");
+  input.value = state.user;
+  input.placeholder = "Terry MacGregor";
+  field.append(label, input);
+  const note = document.createElement("p");
+  note.className = "note";
+  note.textContent = firstTime
+    ? "Conexus records who changed a word, so the history can say who agreed to a meaning. This server has no login, so it takes your word for it. The name stays in this browser."
+    : "This name is written into the history of everything you change from now on. It is kept in this browser only.";
+  wrap.append(field, note);
+
+  openModal(firstTime ? "Who are you?" : "Change your name", wrap, "Save", () => {
+    const value = input.value.trim();
+    if (!value) { toast("Type a name.", true); input.focus(); return; }
+    state.user = value;
+    localStorage.setItem("conexus.user", value);
+    drawUser();
+    closeModal();
+    toast("Changes will be recorded as " + value);
+  });
+}
 
 /* ---------- helpers ---------- */
 
@@ -410,6 +507,7 @@ function toast(message, bad) {
 
 async function api(method, path, body) {
   const options = { method, headers: {} };
+  if (state.user) options.headers["x-conexus-user"] = state.user;
   if (body !== undefined) {
     options.headers["content-type"] = "application/json";
     options.body = JSON.stringify(body);
@@ -423,9 +521,9 @@ async function api(method, path, body) {
 }
 
 /* ---------- addresses ----------
-   A page address is /<system>/<term>, and each part is a real id cut down to
-   the shortest length that still points at one thing, the way git shortens a
-   commit hash. A full id always works too, so pasted links never break. */
+   /k/<system>/t/<term>. Each part is a real id cut down to the shortest length
+   that still points at one thing, the way git shortens a commit hash. A full id
+   works too, so a pasted link never breaks. */
 
 const SHORT = 8;
 
@@ -447,9 +545,9 @@ function matchId(prefix, pool) {
 
 function addressOf(systemId, termId) {
   if (!systemId) return "/";
-  const path = "/" + shortId(systemId, state.systems.map((s) => s.id));
+  const path = "/k/" + shortId(systemId, state.systems.map((s) => s.id));
   if (!termId) return path;
-  return path + "/" + shortId(termId, state.terms.map((t) => t.id));
+  return path + "/t/" + shortId(termId, state.terms.map((t) => t.id));
 }
 
 function syncAddress(replace) {
@@ -460,14 +558,16 @@ function syncAddress(replace) {
 
 async function applyAddress() {
   const parts = location.pathname.split("/").filter(Boolean);
-  const systemId = matchId(parts[0], state.systems.map((s) => s.id));
+  const systemPart = parts[0] === "k" ? parts[1] : null;
+  const termPart = parts[2] === "t" ? parts[3] : null;
+  const systemId = matchId(systemPart, state.systems.map((s) => s.id));
   if (!systemId) {
     if (state.systems.length) await pickSystem(state.systems[0].id, true);
     else showBlank();
     return;
   }
   if (systemId !== state.systemId) await pickSystem(systemId, true);
-  const termId = matchId(parts[1], state.terms.map((t) => t.id));
+  const termId = matchId(termPart, state.terms.map((t) => t.id));
   if (termId) await openTerm(termId, true);
   else showList(true);
 }
@@ -476,6 +576,7 @@ const typeOf = (id) => SYSTEM_TYPES.find((t) => t.id === id) || { id, label: id,
 const statusName = (id) => (state.statuses.find((s) => s.id === id) || {}).lifecycle_status_name || "unknown";
 const statusId = (name) => (state.statuses.find((s) => s.lifecycle_status_name === name) || {}).id;
 const currentSystem = () => state.systems.find((s) => s.id === state.systemId);
+const currentTerm = () => state.terms.find((t) => t.id === state.termId);
 
 function fillStatuses(select, selected) {
   select.innerHTML = "";
@@ -507,11 +608,9 @@ function openMenu(anchor, entries) {
   menu.className = "menu";
   for (const entry of entries) {
     if (entry.sep) { const d = document.createElement("div"); d.className = "sep"; menu.appendChild(d); continue; }
-    if (entry.label) { const d = document.createElement("div"); d.className = "label"; d.textContent = entry.label; menu.appendChild(d); continue; }
     const button = document.createElement("button");
     button.textContent = entry.text;
     if (entry.danger) button.className = "danger";
-    button.disabled = !!entry.disabled;
     button.onclick = () => { closeMenus(); entry.run(); };
     menu.appendChild(button);
   }
@@ -563,6 +662,16 @@ function openModal(title, bodyNode, confirmText, onConfirm) {
   if (first) first.focus();
 }
 
+/* ---------- side bar ---------- */
+
+function setRail(tight) {
+  state.railTight = tight;
+  localStorage.setItem("conexus.railTight", tight ? "1" : "");
+  $("rail").classList.toggle("tight", tight);
+  $("rail-toggle").innerHTML = tight ? "&#8677;" : "&#8676;";
+  $("rail-toggle").title = tight ? "Show the side bar" : "Hide the side bar";
+}
+
 /* ---------- knowledge systems ---------- */
 
 function drawRail() {
@@ -583,12 +692,10 @@ function drawRail() {
   }
   if (!state.systems.length) {
     const empty = document.createElement("div");
-    empty.style.cssText = "padding:10px 9px;font-size:13px;color:var(--muted)";
+    empty.className = "none";
     empty.textContent = "None yet.";
     list.appendChild(empty);
   }
-  $("rail-foot").textContent =
-    state.systems.length + (state.systems.length === 1 ? " system" : " systems");
 }
 
 function newSystemDialog() {
@@ -682,6 +789,7 @@ function showBlank() {
   $("bar").hidden = true;
   $("term-bar").hidden = true;
   $("term-page").hidden = true;
+  $("words-rail").hidden = true;
   $("table").hidden = true;
   ["no-terms", "no-match", "no-items"].forEach((id) => { $(id).hidden = true; });
   $("blank").hidden = false;
@@ -695,6 +803,7 @@ async function pickSystem(id, keepAddress) {
   state.view = "list";
   state.termId = null;
   $("search").value = "";
+  $("words-search").value = "";
   const system = currentSystem();
   $("blank").hidden = true;
   $("title").textContent = system.knowledge_based_system_name;
@@ -712,6 +821,7 @@ function showList(keepAddress) {
   state.termEditing = false;
   $("term-bar").hidden = true;
   $("term-page").hidden = true;
+  $("words-rail").hidden = true;
   $("bar").hidden = false;
   $("sheet").scrollTop = 0;
   drawTerms();
@@ -728,24 +838,21 @@ async function saveSystem(patch) {
 
 function renameInline() {
   const title = $("title");
-  if (title.classList.contains("editing")) return;
+  if (title.isContentEditable) return;
   const original = title.textContent;
-  title.classList.add("editing");
   title.contentEditable = "true";
   title.focus();
   document.execCommand("selectAll", false, null);
-  const finish = async (keep) => {
-    title.contentEditable = "false";
-    title.classList.remove("editing");
-    const value = title.textContent.trim();
-    if (!keep || !value || value === original) { title.textContent = original; return; }
-    await saveSystem({ name: value });
-  };
   title.onkeydown = (event) => {
     if (event.key === "Enter") { event.preventDefault(); title.blur(); }
     if (event.key === "Escape") { title.textContent = original; title.blur(); }
   };
-  title.onblur = () => finish(true);
+  title.onblur = async () => {
+    title.contentEditable = "false";
+    const value = title.textContent.trim();
+    if (!value || value === original) { title.textContent = original; return; }
+    await saveSystem({ name: value });
+  };
 }
 
 /* ---------- terms ---------- */
@@ -917,9 +1024,19 @@ function editRow(term) {
   return tr;
 }
 
-/* ---------- one term ---------- */
+async function deleteTerm(term) {
+  if (!confirm('Delete the term "' + term.word + '"?')) return;
+  try {
+    await api("DELETE", "/v1/knowledge-based-systems/" + state.systemId + "/items/" + term.id);
+    const wasOpen = state.view === "term" && state.termId === term.id;
+    await loadTerms();
+    if (wasOpen) showList();
+    else drawTerms();
+    toast("Deleted " + term.word);
+  } catch (error) { toast(error.message, true); }
+}
 
-const currentTerm = () => state.terms.find((t) => t.id === state.termId);
+/* ---------- one term ---------- */
 
 async function openTerm(termId, keepAddress) {
   state.termId = termId;
@@ -930,8 +1047,11 @@ async function openTerm(termId, keepAddress) {
   ["blank", "no-terms", "no-match", "no-items"].forEach((id) => { $(id).hidden = true; });
   $("term-bar").hidden = false;
   $("term-page").hidden = false;
+  $("words-rail").hidden = false;
   $("sheet").scrollTop = 0;
+  state.versions = [];
   drawTerm();
+  drawWordRail();
   if (!keepAddress) syncAddress();
   try {
     state.versions = await api("GET", "/v1/objects/" + termId + "/versions");
@@ -942,7 +1062,29 @@ async function openTerm(termId, keepAddress) {
   if (state.view === "term" && state.termId === termId) drawHistory();
 }
 
+function drawWordRail() {
+  const list = $("words-list");
+  list.innerHTML = "";
+  const rows = visibleTerms();
+  if (!rows.length) {
+    const empty = document.createElement("div");
+    empty.className = "none";
+    empty.textContent = state.filter ? "Nothing matches." : "No terms yet.";
+    list.appendChild(empty);
+    return;
+  }
+  for (const term of rows) {
+    const button = document.createElement("button");
+    button.className = term.id === state.termId ? "on" : "";
+    button.textContent = term.word;
+    button.title = term.definition;
+    button.onclick = () => openTerm(term.id);
+    list.appendChild(button);
+  }
+}
+
 function whenText(stamp) {
+  // Stored as UTC. The browser turns it into the reader's own time zone.
   const at = new Date(stamp);
   if (isNaN(at)) return stamp;
   return at.toLocaleString(undefined, {
@@ -955,7 +1097,6 @@ function drawTerm() {
   const system = currentSystem();
   if (!term || !system) { showList(); return; }
 
-  $("term-title").textContent = term.word;
   fillStatuses($("term-status"), term.lifecycle_status_id);
   $("term-status").disabled = state.termEditing;
   $("term-edit").hidden = state.termEditing;
@@ -963,13 +1104,20 @@ function drawTerm() {
   $("term-cancel").hidden = !state.termEditing;
   $("term-delete").hidden = state.termEditing;
 
-  const crumb = $("term-crumb");
-  crumb.innerHTML = "";
-  const back = document.createElement("a");
-  back.href = addressOf(system.id, null);
-  back.textContent = system.knowledge_based_system_name;
-  back.onclick = (event) => { event.preventDefault(); showList(); };
-  crumb.append(back, document.createTextNode(" / " + term.word));
+  const trail = $("term-trail");
+  trail.innerHTML = "";
+  const up = document.createElement("a");
+  up.href = addressOf(system.id, null);
+  up.textContent = system.knowledge_based_system_name;
+  up.title = "Back to " + system.knowledge_based_system_name;
+  up.onclick = (event) => { event.preventDefault(); showList(); };
+  const sep = document.createElement("span");
+  sep.className = "sep";
+  sep.textContent = "/";
+  const leaf = document.createElement("span");
+  leaf.className = "leaf";
+  leaf.textContent = term.word;
+  trail.append(up, sep, leaf);
 
   const word = $("term-word");
   const definition = $("term-def");
@@ -994,19 +1142,22 @@ function drawTerm() {
 
   const facts = $("term-facts");
   facts.innerHTML = "";
-  const rows = [
+  for (const [label, value] of [
     ["Status", statusName(term.lifecycle_status_id)],
     ["In", system.knowledge_based_system_name],
     ["Language", system.supported_language],
     ["Id", term.id],
-  ];
-  for (const [label, value] of rows) {
+  ]) {
     const cell = document.createElement("div");
     const name = document.createElement("b");
     name.textContent = label + ": ";
-    const body = label === "Id" ? document.createElement("code") : document.createTextNode(value);
-    if (label === "Id") body.textContent = value;
-    cell.append(name, body);
+    if (label === "Id") {
+      const code = document.createElement("code");
+      code.textContent = value;
+      cell.append(name, code);
+    } else {
+      cell.append(name, document.createTextNode(value));
+    }
     facts.appendChild(cell);
   }
 
@@ -1018,8 +1169,7 @@ function drawHistory() {
   box.innerHTML = "";
   if (!state.versions.length) {
     const empty = document.createElement("div");
-    empty.className = "blank";
-    empty.style.padding = "26px 20px";
+    empty.className = "none";
     empty.textContent = "No history yet.";
     box.appendChild(empty);
     return;
@@ -1027,7 +1177,7 @@ function drawHistory() {
 
   const table = document.createElement("table");
   table.innerHTML =
-    "<thead><tr><th>V</th><th>When</th><th>Word</th><th>Definition</th><th></th></tr></thead>";
+    "<thead><tr><th>V</th><th>When</th><th>Who</th><th>Word</th><th>Definition</th><th></th></tr></thead>";
   const body = document.createElement("tbody");
   const newest = state.versions[state.versions.length - 1].version_number;
 
@@ -1048,6 +1198,17 @@ function drawHistory() {
     const when = document.createElement("td");
     when.className = "when";
     when.textContent = whenText(version.changed_at);
+    when.title = "Stored as " + version.changed_at + " (UTC), shown in your time zone";
+
+    const who = document.createElement("td");
+    who.className = "who";
+    if (version.user_id) {
+      who.textContent = version.user_id;
+      who.title = version.user_id;
+    } else {
+      who.innerHTML = '<span class="nobody">not recorded</span>';
+      who.title = "This change was made before Conexus started recording who made it, or by a caller that did not say.";
+    }
 
     const word = document.createElement("td");
     word.className = "wordcol";
@@ -1073,7 +1234,7 @@ function drawHistory() {
       action.appendChild(restore);
     }
 
-    tr.append(number, when, word, definition, action);
+    tr.append(number, when, who, word, definition, action);
     body.appendChild(tr);
   }
   table.appendChild(body);
@@ -1105,26 +1266,15 @@ async function saveTerm() {
   } catch (error) { toast(error.message, true); }
 }
 
-async function deleteTerm(term) {
-  if (!confirm('Delete the term "' + term.word + '"?')) return;
-  try {
-    await api("DELETE", "/v1/knowledge-based-systems/" + state.systemId + "/items/" + term.id);
-    const wasOpen = state.view === "term" && state.termId === term.id;
-    await loadTerms();
-    if (wasOpen) showList();
-    else drawTerms();
-    toast("Deleted " + term.word);
-  } catch (error) { toast(error.message, true); }
-}
-
 /* ---------- wiring ---------- */
 
+$("rail-toggle").onclick = () => setRail(!state.railTight);
 $("new-system").onclick = newSystemDialog;
 $("blank-new").onclick = newSystemDialog;
+$("who-button").onclick = () => askWho(false);
 $("title").onclick = renameInline;
 $("status-select").onchange = (event) => saveSystem({ lifecycle_status_id: event.target.value });
 
-$("term-back").onclick = () => showList();
 $("term-edit").onclick = () => { state.termEditing = true; drawTerm(); };
 $("term-cancel").onclick = () => { state.termEditing = false; drawTerm(); };
 $("term-save").onclick = saveTerm;
@@ -1141,8 +1291,6 @@ $("term-status").onchange = async () => {
   } catch (error) { toast(error.message, true); }
 };
 
-window.onpopstate = () => { applyAddress(); };
-
 $("add-term").onclick = () => {
   state.addingNew = true;
   state.editingId = null;
@@ -1150,6 +1298,7 @@ $("add-term").onclick = () => {
 };
 
 $("search").oninput = (event) => { state.filter = event.target.value; drawTerms(); };
+$("words-search").oninput = (event) => { state.filter = event.target.value; drawWordRail(); };
 
 document.querySelectorAll("thead th.sortable").forEach((th) => {
   th.onclick = () => {
@@ -1184,24 +1333,29 @@ $("system-menu").onclick = (event) => {
   ]);
 };
 
+window.onpopstate = () => { applyAddress(); };
+
 document.addEventListener("keydown", (event) => {
   const typing = event.target.tagName === "INPUT" || event.target.tagName === "TEXTAREA";
-  if (event.key === "/" && !typing && state.view === "list") {
+  if (event.key === "/" && !typing) {
     event.preventDefault();
-    $("search").focus();
+    (state.view === "term" ? $("words-search") : $("search")).focus();
   }
-  if (event.key === "Escape" && state.view === "term") {
+  if (event.key === "Escape" && state.view === "term" && !document.querySelector(".veil")) {
     if (state.termEditing) { state.termEditing = false; drawTerm(); }
-    else if (!document.querySelector(".veil")) showList();
+    else showList();
   }
 });
 
 (async function start() {
+  loadUser();
+  setRail(localStorage.getItem("conexus.railTight") === "1");
   try {
     state.statuses = await api("GET", "/v1/lifecycle-statuses");
     await loadSystems();
     await applyAddress();
     syncAddress(true);
+    if (!state.user) askWho(true);
   } catch (error) {
     toast("Cannot reach the Conexus server: " + error.message, true);
   }

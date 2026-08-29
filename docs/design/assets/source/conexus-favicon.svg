@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Conexus">
+  <title>Conexus</title>
+  <!--
+    THE FAVICON MASTER. Hand drawn. Edit this, then run
+    scripts/build-design-assets.sh to rebuild every favicon file.
+
+    This is the Conexus mark redrawn for small sizes. Same idea as the logo: a C
+    shaped arc, three nodes on it, two links across the opening. Everything is
+    thicker than the logo, the opening is a little wider, and the blank space is
+    trimmed, so the mark still reads in a browser tab.
+
+    Colour comes from the CSS `color` property and every shape uses
+    currentColor. One rule then changes the whole mark, and the arc keeps
+    fill="none" without a fill rule fighting it. The plain `color` attribute on
+    each group is the fallback for any tool that drops the stylesheet.
+
+    Geometry, in the 64 unit box. Angles are clock angles from the arc centre,
+    measured from three o'clock, growing downward.
+
+      arc centre     (38, 32)
+      arc radius     24.66 to the middle of the stroke, stroke 8.7
+      arc opening    104 degrees wide, centred on three o'clock. A dash pattern
+                     cuts the gap: 110.182 on, 44.761 off, offset -22.381.
+      nodes          radius 8.35, centres 21.45 out from the arc centre,
+                     at 108.25, 180 and 251.75 degrees
+      links          node to node, stroke 4.2
+
+    The ink fills x 8.2 to 55.86 and y 2.99 to 61.01, so it is centred in the
+    box with about 3 units of blank space top and bottom.
+  -->
+  <style>
+    .mark { color: #0A4C86; }
+    .link { color: #FF751F; }
+    @media (prefers-color-scheme: dark) {
+      .mark { color: #5AA9E6; }
+    }
+  </style>
+
+  <!-- Links first, so the arc and the nodes cover their ends. -->
+  <g class="link" color="#FF751F" stroke="currentColor" stroke-width="4.2" stroke-linecap="round">
+    <line x1="31.28" y1="11.63" x2="16.55" y2="32.00"/>
+    <line x1="16.55" y1="32.00" x2="31.28" y2="52.37"/>
+  </g>
+
+  <g class="mark" color="#0A4C86">
+    <circle cx="38" cy="32" r="24.66"
+            fill="none" stroke="currentColor" stroke-width="8.7"
+            stroke-dasharray="110.182 44.761" stroke-dashoffset="-22.381"/>
+    <circle cx="31.28" cy="11.63" r="8.35" fill="currentColor"/>
+    <circle cx="16.55" cy="32.00" r="8.35" fill="currentColor"/>
+    <circle cx="31.28" cy="52.37" r="8.35" fill="currentColor"/>
+  </g>
+</svg>

@@ -174,24 +174,28 @@ FROM knowledge_based_system_version
             TYPE_TERMS_LIST,
             "en",
             LIFECYCLE_PUBLISHED_ID,
+            Some("seed"),
         )?;
         let car = self.create_term(
             &system.id,
             "Car",
             "A road vehicle with four wheels that carries people.",
             LIFECYCLE_PUBLISHED_ID,
+            Some("seed"),
         )?;
         let engine = self.create_term(
             &system.id,
             "Engine",
             "The machine that makes a car move.",
             LIFECYCLE_PUBLISHED_ID,
+            Some("seed"),
         )?;
         let tire = self.create_term(
             &system.id,
             "Tire",
             "The rubber covering on a wheel that meets the road.",
             LIFECYCLE_PUBLISHED_ID,
+            Some("seed"),
         )?;
         Ok(TestData {
             system_id: system.id,
@@ -231,6 +235,7 @@ FROM knowledge_based_system_version
         system_type: &str,
         language: &str,
         lifecycle_status_id: &str,
+        user_id: Option<&str>,
     ) -> Result<KnowledgeBasedSystem> {
         let id = Uuid::new_v4().to_string();
         self.conn.execute(
@@ -244,7 +249,7 @@ FROM knowledge_based_system_version
             &system.id,
             OBJECT_KNOWLEDGE_BASED_SYSTEM,
             serde_json::to_string(&system)?,
-            None,
+            user_id,
         )?;
         Ok(system)
     }
@@ -349,6 +354,7 @@ FROM knowledge_based_system_version
         word: &str,
         definition: &str,
         lifecycle_status_id: &str,
+        user_id: Option<&str>,
     ) -> Result<Term> {
         self.require_terms_list(system_id)?;
         let id = Uuid::new_v4().to_string();
@@ -367,7 +373,7 @@ FROM knowledge_based_system_version
             Err(err) => return Err(err.into()),
         }
         let term = self.get_term(system_id, &id)?;
-        self.record_version(&term.id, OBJECT_TERM, serde_json::to_string(&term)?, None)?;
+        self.record_version(&term.id, OBJECT_TERM, serde_json::to_string(&term)?, user_id)?;
         Ok(term)
     }
 
@@ -475,10 +481,15 @@ FROM knowledge_based_system_version
         Ok(term)
     }
 
-    pub fn delete_term(&self, system_id: &str, term_id: &str) -> Result<()> {
+    pub fn delete_term(
+        &self,
+        system_id: &str,
+        term_id: &str,
+        user_id: Option<&str>,
+    ) -> Result<()> {
         self.require_terms_list(system_id)?;
         let term = self.get_term(system_id, term_id)?;
-        self.record_version(&term.id, OBJECT_TERM, serde_json::to_string(&term)?, None)?;
+        self.record_version(&term.id, OBJECT_TERM, serde_json::to_string(&term)?, user_id)?;
         self.conn.execute(
             "DELETE FROM term WHERE id = ?1 AND system_id = ?2",
             params![term_id, system_id],

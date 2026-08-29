@@ -184,6 +184,7 @@ async fn http_serves_versions_and_editor_deep_links() {
                 "/v1/knowledge-based-systems/{system_id}/items/{term_id}"
             ))
             .header("content-type", "application/json")
+            .header("x-conexus-user", "Terry MacGregor")
             .body(Body::from(json!({"definition":"Second."}).to_string()))
             .unwrap(),
         )
@@ -206,9 +207,23 @@ async fn http_serves_versions_and_editor_deep_links() {
     assert_eq!(rows[0]["version_number"], 1);
     assert_eq!(rows[1]["version_number"], 2);
     assert!(rows[1]["state_json"].as_str().unwrap().contains("Second."));
+    // The header says who made the change, and it is kept on that version.
+    assert_eq!(rows[1]["user_id"], "Terry MacGregor");
+    // A caller that says nothing is stored as unknown, not blamed on somebody.
+    assert!(rows[0]["user_id"].is_null());
+    // Stored times are UTC, so a reader can show them in any time zone.
+    let stamp = rows[0]["changed_at"].as_str().unwrap();
+    assert!(
+        stamp.ends_with("+00:00") || stamp.ends_with('Z'),
+        "changed_at should be UTC, got {stamp}"
+    );
 
     // Editor deep links serve the page, and the API keeps its own paths.
-    for path in ["/", &format!("/{system_id}"), &format!("/{system_id}/{term_id}")] {
+    for path in [
+        "/",
+        &format!("/k/{system_id}"),
+        &format!("/k/{system_id}/t/{term_id}"),
+    ] {
         let page = app
             .clone()
             .oneshot(Request::get(path).body(Body::empty()).unwrap())

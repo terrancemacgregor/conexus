@@ -60,7 +60,7 @@ mod tests {
     fn sprint_loop_car_engine_tire() {
         let (conexus, _dir) = open_temp();
         let system = conexus
-            .create_system("Glossary", TYPE_TERMS_LIST, "en", LIFECYCLE_DRAFT_ID)
+            .create_system("Glossary", TYPE_TERMS_LIST, "en", LIFECYCLE_DRAFT_ID, Some("tester"))
             .unwrap();
 
         let car = conexus
@@ -69,6 +69,7 @@ mod tests {
                 "Car",
                 "A road vehicle with four wheels that carries people.",
                 LIFECYCLE_PUBLISHED_ID,
+                Some("tester"),
             )
             .unwrap();
         let engine = conexus
@@ -77,6 +78,7 @@ mod tests {
                 "Engine",
                 "The machine that makes a car move.",
                 LIFECYCLE_PUBLISHED_ID,
+                Some("tester"),
             )
             .unwrap();
         let tire = conexus
@@ -85,6 +87,7 @@ mod tests {
                 "Tire",
                 "The rubber covering on a wheel that meets the road.",
                 LIFECYCLE_PUBLISHED_ID,
+                Some("tester"),
             )
             .unwrap();
 
@@ -114,7 +117,7 @@ mod tests {
             "A rubber wheel covering that meets the road."
         );
 
-        conexus.delete_term(&system.id, &engine.id).unwrap();
+        conexus.delete_term(&system.id, &engine.id, None).unwrap();
         let after_delete = conexus.list_terms(&system.id).unwrap();
         assert_eq!(after_delete.len(), 2);
         assert!(conexus.get_term(&system.id, &engine.id).is_err());
@@ -128,9 +131,9 @@ mod tests {
         assert!(conexus.latest_version_number(&tire.id).unwrap() >= 2);
 
         let other = conexus
-            .create_system("Other", "taxonomy", "en", LIFECYCLE_DRAFT_ID)
+            .create_system("Other", "taxonomy", "en", LIFECYCLE_DRAFT_ID, None)
             .unwrap();
-        let rejected = conexus.create_term(&other.id, "Car", "Should fail.", LIFECYCLE_DRAFT_ID);
+        let rejected = conexus.create_term(&other.id, "Car", "Should fail.", LIFECYCLE_DRAFT_ID, None);
         assert!(matches!(rejected, Err(ConexusError::NotTermsList)));
     }
 
@@ -138,7 +141,7 @@ mod tests {
     fn system_rename_and_delete() {
         let (conexus, _dir) = open_temp();
         let system = conexus
-            .create_system("Old", TYPE_TERMS_LIST, "en", LIFECYCLE_DRAFT_ID)
+            .create_system("Old", TYPE_TERMS_LIST, "en", LIFECYCLE_DRAFT_ID, None)
             .unwrap();
         let renamed = conexus
             .update_system(&system.id, Some("New"), None, None, Some("tester"))
@@ -155,16 +158,16 @@ mod tests {
     fn lookup_stays_inside_one_system() {
         let (conexus, _dir) = open_temp();
         let a = conexus
-            .create_system("A", TYPE_TERMS_LIST, "en", LIFECYCLE_DRAFT_ID)
+            .create_system("A", TYPE_TERMS_LIST, "en", LIFECYCLE_DRAFT_ID, None)
             .unwrap();
         let b = conexus
-            .create_system("B", TYPE_TERMS_LIST, "en", LIFECYCLE_DRAFT_ID)
+            .create_system("B", TYPE_TERMS_LIST, "en", LIFECYCLE_DRAFT_ID, None)
             .unwrap();
         conexus
-            .create_term(&a.id, "Car", "From A.", LIFECYCLE_DRAFT_ID)
+            .create_term(&a.id, "Car", "From A.", LIFECYCLE_DRAFT_ID, None)
             .unwrap();
         conexus
-            .create_term(&b.id, "Car", "From B.", LIFECYCLE_DRAFT_ID)
+            .create_term(&b.id, "Car", "From B.", LIFECYCLE_DRAFT_ID, None)
             .unwrap();
         assert_eq!(
             conexus.get_term_by_word(&a.id, "Car").unwrap().definition,
@@ -190,10 +193,10 @@ mod tests {
     fn restore_term_from_earlier_version() {
         let (conexus, _dir) = open_temp();
         let system = conexus
-            .create_system("Glossary", TYPE_TERMS_LIST, "en", LIFECYCLE_DRAFT_ID)
+            .create_system("Glossary", TYPE_TERMS_LIST, "en", LIFECYCLE_DRAFT_ID, Some("tester"))
             .unwrap();
         let tire = conexus
-            .create_term(&system.id, "Tire", "Original.", LIFECYCLE_PUBLISHED_ID)
+            .create_term(&system.id, "Tire", "Original.", LIFECYCLE_PUBLISHED_ID, None)
             .unwrap();
         conexus
             .update_term(
@@ -222,7 +225,7 @@ mod tests {
         let (conexus, _dir) = open_temp();
         let seeded = conexus.seed_test_data().unwrap();
         conexus
-            .delete_term(&seeded.system_id, &seeded.engine_id)
+            .delete_term(&seeded.system_id, &seeded.engine_id, None)
             .unwrap();
         let html = conexus
             .terms_report_html(
