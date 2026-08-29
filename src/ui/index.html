@@ -218,7 +218,13 @@
   .type.on { border-color: var(--brand); background: var(--brand-soft); }
   .type .mark { font-size: 16px; line-height: 20px; }
   .type .t { font-weight: 600; display: block; }
-  .type .x { font-size: 12px; color: var(--muted); display: block; }
+  .type .x { font-size: 13px; color: #48566a; display: block; margin-top: 2px; }
+  .type .e {
+    display: block; margin-top: 7px; padding-left: 9px;
+    border-left: 2px solid var(--accent);
+    font-size: 12px; color: var(--muted);
+  }
+  .type .e b { font-weight: 600; color: #48566a; }
 
   .toast {
     position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%);
@@ -307,7 +313,14 @@
 /* Knowledge system types. Add an entry here when the API gains a new type.
    `items` says whether the type holds items, which is what the API enforces with a 409. */
 const SYSTEM_TYPES = [
-  { id: "terms-list", label: "Terms list", blurb: "An official word plus what this project means by it.", mark: "\u{1F4D6}", items: true },
+  {
+    id: "terms-list",
+    label: "Terms list",
+    blurb: "A glossary. It holds each word your team uses and the one meaning everybody has agreed on, so nobody has to guess and no two teams use the same word differently.",
+    example: { word: "Tire", definition: "The rubber covering on a wheel that meets the road." },
+    mark: "\u{1F4D6}",
+    items: true,
+  },
 ];
 
 const $ = (id) => document.getElementById(id);
@@ -481,9 +494,16 @@ function newSystemDialog() {
     card.type = "button";
     card.className = "type" + (type.id === chosenType ? " on" : "");
     card.innerHTML =
-      '<span class="mark">' + type.mark + "</span><span><span class=\"t\"></span><span class=\"x\"></span></span>";
+      '<span class="mark">' + type.mark +
+      '</span><span><span class="t"></span><span class="x"></span><span class="e" hidden><b></b> <span class="ed"></span></span></span>';
     card.querySelector(".t").textContent = type.label;
     card.querySelector(".x").textContent = type.blurb;
+    if (type.example) {
+      const example = card.querySelector(".e");
+      example.hidden = false;
+      example.querySelector("b").textContent = type.example.word;
+      example.querySelector(".ed").textContent = type.example.definition;
+    }
     card.onclick = () => {
       chosenType = type.id;
       types.querySelectorAll(".type").forEach((c) => c.classList.remove("on"));

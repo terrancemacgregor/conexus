@@ -2,7 +2,7 @@
 
 Conexus is a local knowledge-based system library. It gives a project one agreed list of words and what they mean, so that people, software, and agents all use the same language.
 
-The first knowledge type is a **terms list**: an official word plus a definition, like a glossary.
+The first knowledge type is a **terms list**, which is a glossary. It holds each word your team uses and the one meaning everybody has agreed on. That way nobody has to guess, and two teams cannot use the same word to mean different things.
 
 Conexus runs on your machine. It stores everything in one SQLite file. It has no cloud service and no account.
 
