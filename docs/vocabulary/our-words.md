@@ -1,4 +1,6 @@
-# ebedded-dictionary vocabulary
+# Our words
+
+[[home]]
 
 A starter SKOS file at `ebedded-dictionary-vocab.ttl`. It has one concept, User, so the
 project has a valid vocabulary on day one.

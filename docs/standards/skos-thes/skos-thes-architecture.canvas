@@ -1,0 +1,23 @@
+{
+	"nodes":[
+		{"id":"machines","type":"group","x":400,"y":230,"width":620,"height":430,"color":"1","label":"Same spec, three files"},
+		{"id":"people","type":"group","x":-250,"y":490,"width":500,"height":300,"color":"5","label":"For people"},
+		{"id":"skos-thes","type":"group","x":0,"y":140,"width":280,"height":240,"color":"6","label":"SKOS-Thes"},
+		{"id":"iso-25964","type":"group","x":-80,"y":-160,"width":280,"height":170,"color":"2","label":"ISO 25964"},
+		{"id":"skos-2009","type":"group","x":500,"y":-160,"width":280,"height":170,"color":"4","label":"SKOS 2009"},
+		{"id":"ttl","type":"file","file":"standards/skos-thes/specification/skos-thes.ttl","x":430,"y":290,"width":530,"height":80},
+		{"id":"rdf","type":"file","file":"standards/skos-thes/specification/skos-thes.rdf","x":430,"y":420,"width":490,"height":80},
+		{"id":"docs","type":"file","file":"standards/skos-thes/specification/skos-thes-documentation.html","x":-220,"y":650,"width":430,"height":80},
+		{"id":"landing","type":"file","file":"standards/skos-thes/specification/skos-thes.html","x":-220,"y":550,"width":410,"height":80},
+		{"id":"nt","type":"file","file":"standards/skos-thes/specification/skos-thes.nt","x":430,"y":560,"width":300,"height":80},
+		{"id":"home-link","type":"text","text":"[[home]]","x":-80,"y":-250,"width":120,"height":50},
+		{"id":"iso-25964-text","type":"text","text":"The official rulebook for writing down words and their definitions.\n\n[[iso-25964]]","x":-65,"y":-115,"width":250,"height":100},
+		{"id":"skos-2009-text","type":"text","text":"A simple format for writing down what our words mean.\n\n[[skos-2009]]","x":515,"y":-115,"width":250,"height":100},
+		{"id":"skos-thes-text","type":"text","text":"Extra links for kind of, part of, and one example of.\n\n[[skos-thes-overview]]","x":15,"y":185,"width":265,"height":110}
+	],
+	"edges":[
+		{"id":"iso-to-thes","fromNode":"iso-25964","fromSide":"bottom","toNode":"skos-thes","toSide":"top"},
+		{"id":"skos-to-thes","fromNode":"skos-2009","fromSide":"bottom","toNode":"skos-thes","toSide":"top"},
+		{"id":"thes-to-people","fromNode":"skos-thes","fromSide":"bottom","toNode":"people","toSide":"top"}
+	]
+}

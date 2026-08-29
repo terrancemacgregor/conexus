@@ -1,0 +1,256 @@
+openapi: 3.1.0
+info:
+  title: Knowledge-based system API
+  version: 0.1.0
+  description: >
+    An HTTP interface in front of a knowledge-based system.
+    The first system type is a terms list. A term is an official word plus a definition.
+    Other system types can be added later.
+
+servers:
+  - url: /v1
+
+paths:
+  /knowledge-based-systems:
+    get:
+      summary: List knowledge-based systems
+      operationId: listSystems
+      responses:
+        "200":
+          description: A list of systems
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/KnowledgeBasedSystem"
+    post:
+      summary: Create a knowledge-based system
+      operationId: createSystem
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/KnowledgeBasedSystemCreate"
+      responses:
+        "201":
+          description: The new system
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KnowledgeBasedSystem"
+
+  /knowledge-based-systems/{systemId}:
+    parameters:
+      - $ref: "#/components/parameters/systemId"
+    get:
+      summary: Get a knowledge-based system
+      operationId: getSystem
+      responses:
+        "200":
+          description: The system
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KnowledgeBasedSystem"
+        "404":
+          description: Not found
+    patch:
+      summary: Update a knowledge-based system
+      operationId: updateSystem
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/KnowledgeBasedSystemUpdate"
+      responses:
+        "200":
+          description: The updated system
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KnowledgeBasedSystem"
+        "404":
+          description: Not found
+    delete:
+      summary: Delete a knowledge-based system
+      operationId: deleteSystem
+      responses:
+        "204":
+          description: Deleted
+        "404":
+          description: Not found
+
+  /knowledge-based-systems/{systemId}/terms:
+    parameters:
+      - $ref: "#/components/parameters/systemId"
+    get:
+      summary: List terms
+      operationId: listTerms
+      responses:
+        "200":
+          description: Terms in this system
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Term"
+        "404":
+          description: System not found
+        "409":
+          description: This system is not a terms list
+    post:
+      summary: Create a term
+      operationId: createTerm
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TermCreate"
+      responses:
+        "201":
+          description: The new term
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Term"
+        "404":
+          description: System not found
+        "409":
+          description: This system is not a terms list
+
+  /knowledge-based-systems/{systemId}/terms/{termId}:
+    parameters:
+      - $ref: "#/components/parameters/systemId"
+      - $ref: "#/components/parameters/termId"
+    get:
+      summary: Get a term
+      operationId: getTerm
+      responses:
+        "200":
+          description: The term
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Term"
+        "404":
+          description: Not found
+    patch:
+      summary: Update a term
+      operationId: updateTerm
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TermUpdate"
+      responses:
+        "200":
+          description: The updated term
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Term"
+        "404":
+          description: Not found
+    delete:
+      summary: Delete a term
+      operationId: deleteTerm
+      responses:
+        "204":
+          description: Deleted
+        "404":
+          description: Not found
+
+components:
+  parameters:
+    systemId:
+      name: systemId
+      in: path
+      required: true
+      schema:
+        type: string
+    termId:
+      name: termId
+      in: path
+      required: true
+      schema:
+        type: string
+
+  schemas:
+    SystemType:
+      type: string
+      description: The kind of knowledge-based system. Only terms-list is supported in this version.
+      enum:
+        - terms-list
+
+    KnowledgeBasedSystem:
+      type: object
+      required:
+        - id
+        - name
+        - type
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        type:
+          $ref: "#/components/schemas/SystemType"
+
+    KnowledgeBasedSystemCreate:
+      type: object
+      required:
+        - name
+        - type
+      properties:
+        name:
+          type: string
+        type:
+          $ref: "#/components/schemas/SystemType"
+
+    KnowledgeBasedSystemUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+
+    Term:
+      type: object
+      description: An official word plus its definition.
+      required:
+        - id
+        - word
+        - definition
+      properties:
+        id:
+          type: string
+        word:
+          type: string
+          description: The official word for this term.
+        definition:
+          type: string
+          description: What this project means by that word.
+
+    TermCreate:
+      type: object
+      required:
+        - word
+        - definition
+      properties:
+        word:
+          type: string
+        definition:
+          type: string
+
+    TermUpdate:
+      type: object
+      properties:
+        word:
+          type: string
+        definition:
+          type: string

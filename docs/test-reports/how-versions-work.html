@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>How versions work - Conexus</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: #fff;
+    color: #1e293b;
+    line-height: 1.55;
+  }
+  .wrap { max-width: 880px; margin: 0 auto; padding: 40px 24px 56px; }
+  h1 { font-size: 26px; color: #0f172a; margin-bottom: 8px; }
+  .lede { color: #64748b; margin-bottom: 28px; }
+  h2 { font-size: 16px; color: #0f172a; margin: 28px 0 10px; }
+  p { margin: 8px 0; }
+  .diagram {
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 20px;
+    background: #f8fafc;
+    margin: 16px 0 24px;
+  }
+  .row { display: flex; gap: 16px; align-items: stretch; flex-wrap: wrap; }
+  .box {
+    flex: 1;
+    min-width: 240px;
+    background: #fff;
+    border: 1px solid #cbd5e1;
+    border-radius: 10px;
+    padding: 14px 16px;
+  }
+  .box h3 {
+    font-size: 11px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: #64748b;
+    margin-bottom: 8px;
+  }
+  .live { border-color: #2563eb; box-shadow: 0 0 0 3px rgba(37,99,235,0.12); }
+  .live h3 { color: #2563eb; }
+  .snap {
+    font-family: 'SF Mono', Menlo, monospace;
+    font-size: 12px;
+    background: #f1f5f9;
+    border-radius: 6px;
+    padding: 8px 10px;
+    margin: 6px 0;
+  }
+  .arrow {
+    flex: 0 0 100%;
+    text-align: center;
+    color: #2563eb;
+    font-size: 13px;
+    font-weight: 600;
+    padding: 4px 0;
+  }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; margin: 12px 0 8px; }
+  th { text-align: left; padding: 8px 10px; background: #f8fafc; border-bottom: 2px solid #e2e8f0; font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; color: #475569; }
+  td { padding: 8px 10px; border-bottom: 1px solid #f1f5f9; font-family: 'SF Mono', Menlo, monospace; font-size: 12px; }
+  .note { color: #64748b; font-size: 14px; }
+  ol { padding-left: 22px; margin: 8px 0; }
+  li { margin: 6px 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>How versions work</h1>
+  <p class="lede">Conexus keeps a snapshot of every item when it changes. Systems, terms, and later types all use the same <code>version</code> table. This page does not change. Press the board button again and you get this same picture.</p>
+
+  <h2>The two places data lives</h2>
+  <div class="diagram">
+    <div class="row">
+      <div class="box live">
+        <h3>Live row now</h3>
+        <div class="snap">table: term<br>id: aaa-111<br>word: Tire<br>definition: A rubber covering that meets the road.</div>
+        <p class="note">This is what lookup returns today.</p>
+      </div>
+      <div class="box">
+        <h3>History rows</h3>
+        <div class="snap">table: version<br>object_id: aaa-111<br>object_type: term<br>v1: original definition<br>v2: the live definition</div>
+        <p class="note">These rows are never overwritten.</p>
+      </div>
+    </div>
+    <div class="arrow">object_id on version is the same uuid as term.id. There is no foreign key, because one history table covers many object types.</div>
+  </div>
+
+  <h2>What happens on an edit</h2>
+  <ol>
+    <li>You change Tire's definition through the API.</li>
+    <li>The live <code>term</code> row is updated.</li>
+    <li>A new <code>version</code> row is appended for that term id. Version number goes up by one. The JSON blob is the term after the change.</li>
+  </ol>
+
+  <h2>How you go back</h2>
+  <div class="diagram">
+    <div class="row">
+      <div class="box">
+        <h3>1. Pick a snapshot</h3>
+        <div class="snap">SELECT * FROM version<br>WHERE object_id = 'aaa-111'<br>ORDER BY version_number</div>
+      </div>
+      <div class="box">
+        <h3>2. Copy it onto the live row</h3>
+        <div class="snap">Write v1 JSON back onto term aaa-111</div>
+      </div>
+      <div class="box">
+        <h3>3. Record that you restored</h3>
+        <div class="snap">Append v3: restored from v1<br>Do not delete v1 or v2</div>
+      </div>
+    </div>
+    <div class="arrow">Restore is not an API call yet. The table is ready for it. Going back writes a new version. History stays complete.</div>
+  </div>
+
+  <h2>The version table</h2>
+  <table>
+    <thead>
+      <tr><th>Column</th><th>Meaning</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>id</td><td>This history row</td></tr>
+      <tr><td>object_id</td><td>The uuid of the live object (system or term)</td></tr>
+      <tr><td>object_type</td><td>knowledge-based-system or term (and later types)</td></tr>
+      <tr><td>version_number</td><td>1, 2, 3... for that object only</td></tr>
+      <tr><td>changed_at</td><td>When this snapshot was written</td></tr>
+      <tr><td>state_json</td><td>The object at that moment</td></tr>
+      <tr><td>user_id</td><td>Who changed it, if we know</td></tr>
+    </tbody>
+  </table>
+  <p class="note">There is no foreign key. One table cannot point at term and knowledge_based_system at once. The library matches object_id to the right live row using object_type.</p>
+</div>
+</body>
+</html>

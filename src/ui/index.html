@@ -1,0 +1,834 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Conexus</title>
+<link rel="icon" href="/logo.png">
+<style>
+  :root {
+    --brand: #0a4c86;
+    --brand-soft: #e8f0f8;
+    --accent: #ff751f;
+    --bg: #f6f7f9;
+    --panel: #ffffff;
+    --edge: #e3e7ec;
+    --edge-soft: #eef1f4;
+    --text: #16202b;
+    --muted: #6b7785;
+    --danger: #b91c1c;
+    --ok: #15803d;
+    --warn: #a16207;
+    --head: 48px;
+    --bar: 44px;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    overflow: hidden;
+  }
+  button { font: inherit; cursor: pointer; }
+  input, select, textarea { font: inherit; color: var(--text); }
+
+  /* Masthead */
+  .mast {
+    height: var(--head);
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 0 14px;
+    background: var(--panel);
+    border-bottom: 1px solid var(--edge);
+  }
+  .mast img { height: 24px; width: auto; display: block; }
+  .mast .name { font-size: 15px; font-weight: 700; letter-spacing: -0.2px; color: var(--brand); }
+  .mast .name em { font-style: normal; color: var(--accent); }
+  .mast .spacer { flex: 1; }
+  .mast a { color: var(--muted); font-size: 13px; text-decoration: none; padding: 5px 9px; border-radius: 6px; }
+  .mast a:hover { background: var(--edge-soft); color: var(--text); }
+
+  /* Frame */
+  .frame { display: flex; height: calc(100% - var(--head)); }
+
+  /* Rail */
+  .rail {
+    width: 232px;
+    flex: none;
+    background: var(--panel);
+    border-right: 1px solid var(--edge);
+    display: flex;
+    flex-direction: column;
+  }
+  .rail-head {
+    height: var(--bar);
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 0 8px 0 14px;
+    border-bottom: 1px solid var(--edge-soft);
+  }
+  .rail-head h2 {
+    margin: 0; flex: 1;
+    font-size: 11px; font-weight: 700; letter-spacing: 0.8px;
+    text-transform: uppercase; color: var(--muted);
+  }
+  .rail-list { flex: 1; overflow-y: auto; padding: 6px; }
+  .rail-list button.sys {
+    display: block; width: 100%; text-align: left;
+    background: transparent; border: 0; border-radius: 6px;
+    padding: 6px 9px; color: var(--text); line-height: 1.3;
+  }
+  .rail-list button.sys:hover { background: var(--edge-soft); }
+  .rail-list button.sys.on { background: var(--brand-soft); color: var(--brand); font-weight: 600; }
+  .rail-list .sys .n { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .rail-list .sys .m { display: block; font-size: 11px; color: var(--muted); font-weight: 400; }
+  .rail-foot { flex: none; padding: 8px 14px; border-top: 1px solid var(--edge-soft); font-size: 11px; color: var(--muted); }
+
+  /* Icon button */
+  .icon {
+    background: transparent; border: 1px solid transparent; border-radius: 6px;
+    color: var(--muted); padding: 3px 7px; font-size: 15px; line-height: 20px;
+  }
+  .icon:hover { background: var(--edge-soft); color: var(--text); }
+  .icon.on { background: var(--brand-soft); color: var(--brand); }
+
+  /* Work area */
+  .work { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .bar {
+    height: var(--bar);
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0 12px;
+    background: var(--panel);
+    border-bottom: 1px solid var(--edge);
+  }
+  .bar h1 {
+    margin: 0; font-size: 14px; font-weight: 600;
+    max-width: 30ch; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    padding: 3px 6px; border-radius: 5px; border: 1px solid transparent; cursor: text;
+  }
+  .bar h1:hover { border-color: var(--edge); }
+  .bar h1.editing { cursor: auto; }
+  .bar .spacer { flex: 1; }
+  .bar .count { font-size: 12px; color: var(--muted); white-space: nowrap; }
+  .search { position: relative; }
+  .search input {
+    width: 200px; padding: 5px 9px 5px 28px;
+    border: 1px solid var(--edge); border-radius: 6px; background: #fff;
+  }
+  .search input:focus { outline: 2px solid var(--brand-soft); border-color: var(--brand); }
+  .search .mag { position: absolute; left: 8px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; display: block; }
+  .btn {
+    background: var(--brand); color: #fff; border: 0; border-radius: 6px;
+    padding: 6px 12px; font-weight: 600; white-space: nowrap;
+  }
+  .btn:hover { background: #0d5b9f; }
+  .btn.ghost { background: transparent; color: var(--muted); border: 1px solid var(--edge); font-weight: 500; }
+  .btn.ghost:hover { background: var(--edge-soft); color: var(--text); }
+  .btn.danger { background: transparent; color: var(--danger); border: 1px solid #f3c9c9; font-weight: 500; }
+  .btn.danger:hover { background: #fef2f2; }
+  .btn.sm { padding: 4px 9px; font-size: 13px; }
+
+  /* Table */
+  .sheet { flex: 1; overflow: auto; }
+  table { width: 100%; border-collapse: collapse; background: var(--panel); }
+  thead th {
+    position: sticky; top: 0; z-index: 2;
+    text-align: left; padding: 7px 12px;
+    background: #fbfcfd; border-bottom: 1px solid var(--edge);
+    font-size: 11px; font-weight: 700; letter-spacing: 0.6px; text-transform: uppercase; color: var(--muted);
+    white-space: nowrap; user-select: none;
+  }
+  thead th.sortable { cursor: pointer; }
+  thead th.sortable:hover { color: var(--text); }
+  thead th .arrow { opacity: 0.35; margin-left: 3px; }
+  thead th.sorted .arrow { opacity: 1; color: var(--brand); }
+  tbody td { padding: 6px 12px; border-bottom: 1px solid var(--edge-soft); vertical-align: top; }
+  tbody tr:hover { background: #fbfcfd; }
+  td.w { width: 20%; font-weight: 600; word-break: break-word; }
+  td.d { color: #33414f; }
+  td.s { width: 118px; }
+  td.a { width: 86px; text-align: right; white-space: nowrap; }
+  td.a .icon { visibility: hidden; }
+  tr:hover td.a .icon, tr.edit td.a .icon { visibility: visible; }
+  tr.edit { background: #fffdf6; }
+  tr.edit td { padding: 6px 10px; }
+  tr.edit input, tr.edit textarea, tr.edit select {
+    width: 100%; padding: 5px 8px; border: 1px solid var(--edge); border-radius: 5px; background: #fff;
+  }
+  tr.edit textarea { resize: vertical; min-height: 30px; height: 30px; line-height: 1.4; }
+  tr.edit input:focus, tr.edit textarea:focus, tr.edit select:focus { outline: 2px solid var(--brand-soft); border-color: var(--brand); }
+
+  .pill {
+    display: inline-block; font-size: 11px; font-weight: 600;
+    padding: 1px 8px; border-radius: 999px;
+    background: var(--edge-soft); border: 1px solid var(--edge); color: var(--muted);
+  }
+  .pill.published { background: #f0fdf4; border-color: #c3ebd0; color: var(--ok); }
+  .pill.deprecation { background: #fefce8; border-color: #f0e0a8; color: var(--warn); }
+  select.pill-select {
+    font-size: 12px; padding: 3px 6px; border: 1px solid var(--edge);
+    border-radius: 6px; background: #fff; color: var(--muted); max-width: 130px;
+  }
+
+  .blank { padding: 48px 24px; text-align: center; color: var(--muted); }
+  .blank h3 { margin: 0 0 6px; font-size: 15px; font-weight: 600; color: var(--text); }
+  .blank p { margin: 0 0 14px; font-size: 13px; }
+
+  /* Menu and modal */
+  .menu {
+    position: absolute; z-index: 40; min-width: 190px;
+    background: var(--panel); border: 1px solid var(--edge); border-radius: 8px;
+    box-shadow: 0 8px 24px rgba(16, 32, 48, 0.14); padding: 4px;
+  }
+  .menu button {
+    display: block; width: 100%; text-align: left; background: transparent;
+    border: 0; border-radius: 5px; padding: 7px 10px; color: var(--text);
+  }
+  .menu button:hover { background: var(--edge-soft); }
+  .menu button.danger { color: var(--danger); }
+  .menu button:disabled { color: #b6bec7; cursor: not-allowed; }
+  .menu .sep { height: 1px; background: var(--edge-soft); margin: 4px 0; }
+  .menu .label { padding: 6px 10px 3px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.7px; color: var(--muted); font-weight: 700; }
+
+  .veil { position: fixed; inset: 0; background: rgba(16, 32, 48, 0.34); z-index: 50; display: flex; align-items: center; justify-content: center; }
+  .modal { background: var(--panel); border-radius: 12px; width: 440px; max-width: calc(100vw - 32px); box-shadow: 0 20px 50px rgba(16, 32, 48, 0.25); }
+  .modal h3 { margin: 0; padding: 14px 18px; font-size: 15px; border-bottom: 1px solid var(--edge-soft); }
+  .modal .body { padding: 16px 18px; }
+  .modal .foot { padding: 12px 18px; border-top: 1px solid var(--edge-soft); display: flex; gap: 8px; justify-content: flex-end; }
+  .modal label { display: block; font-size: 11px; font-weight: 700; letter-spacing: 0.6px; text-transform: uppercase; color: var(--muted); margin: 0 0 5px; }
+  .modal .field { margin-bottom: 14px; }
+  .modal .field:last-child { margin-bottom: 0; }
+  .modal input, .modal select { width: 100%; padding: 8px 10px; border: 1px solid var(--edge); border-radius: 7px; background: #fff; }
+  .modal .two { display: flex; gap: 12px; }
+  .modal .two .field { flex: 1; }
+  .types { display: grid; gap: 8px; }
+  .type {
+    display: flex; gap: 10px; align-items: flex-start; text-align: left;
+    padding: 10px 12px; border: 1px solid var(--edge); border-radius: 8px; background: #fff; width: 100%;
+  }
+  .type:hover { border-color: var(--brand); }
+  .type.on { border-color: var(--brand); background: var(--brand-soft); }
+  .type .mark { font-size: 16px; line-height: 20px; }
+  .type .t { font-weight: 600; display: block; }
+  .type .x { font-size: 12px; color: var(--muted); display: block; }
+
+  .toast {
+    position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%);
+    background: var(--text); color: #fff; padding: 8px 16px; border-radius: 7px;
+    font-size: 13px; z-index: 60; opacity: 0; transition: opacity 0.18s; pointer-events: none;
+  }
+  .toast.show { opacity: 1; }
+  .toast.bad { background: var(--danger); }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+</style>
+</head>
+<body>
+
+<div class="mast">
+  <img src="/logo.png" alt="Conexus">
+  <span class="name">Con<em>e</em>xus</span>
+  <span class="spacer"></span>
+  <a href="/v1/reports/overview" target="_blank">Overview report</a>
+</div>
+
+<div class="frame">
+  <nav class="rail">
+    <div class="rail-head">
+      <h2>Knowledge systems</h2>
+      <button class="icon" id="new-system" title="New knowledge system" aria-label="New knowledge system">+</button>
+    </div>
+    <div class="rail-list" id="rail-list"></div>
+    <div class="rail-foot" id="rail-foot"></div>
+  </nav>
+
+  <main class="work">
+    <div class="bar" id="bar" hidden>
+      <h1 id="title" title="Click to rename"></h1>
+      <span class="pill" id="type-pill"></span>
+      <select class="pill-select" id="status-select" title="Lifecycle status"></select>
+      <span class="spacer"></span>
+      <span class="count" id="count"></span>
+      <div class="search">
+        <svg class="mag" width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+          <circle cx="7" cy="7" r="4.5"></circle><path d="M10.5 10.5 14 14"></path>
+        </svg>
+        <input id="search" type="search" placeholder="Search terms" title="Search terms. Press / to jump here." aria-label="Search terms">
+      </div>
+      <button class="btn" id="add-term">Add term</button>
+      <button class="icon" id="system-menu" title="More" aria-label="More actions">&#8943;</button>
+    </div>
+
+    <div class="sheet" id="sheet">
+      <div class="blank" id="blank">
+        <h3>No knowledge system selected</h3>
+        <p>Pick one on the left, or make a new one.</p>
+        <button class="btn" id="blank-new">New knowledge system</button>
+      </div>
+      <table id="table" hidden>
+        <thead>
+          <tr>
+            <th class="sortable" data-key="word">Word <span class="arrow">&#8645;</span></th>
+            <th class="sortable" data-key="definition">Definition <span class="arrow">&#8645;</span></th>
+            <th class="sortable" data-key="status">Status <span class="arrow">&#8645;</span></th>
+            <th><span class="sr">Actions</span></th>
+          </tr>
+        </thead>
+        <tbody id="rows"></tbody>
+      </table>
+      <div class="blank" id="no-terms" hidden>
+        <h3>No terms yet</h3>
+        <p>Add the first word and what this project means by it.</p>
+      </div>
+      <div class="blank" id="no-match" hidden>
+        <h3>Nothing matches</h3>
+        <p>No term matches that search.</p>
+      </div>
+      <div class="blank" id="no-items" hidden>
+        <h3>This type does not hold terms</h3>
+        <p>Only a terms list holds words and definitions.</p>
+      </div>
+    </div>
+  </main>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+"use strict";
+
+/* Knowledge system types. Add an entry here when the API gains a new type.
+   `items` says whether the type holds items, which is what the API enforces with a 409. */
+const SYSTEM_TYPES = [
+  { id: "terms-list", label: "Terms list", blurb: "An official word plus what this project means by it.", mark: "\u{1F4D6}", items: true },
+];
+
+const $ = (id) => document.getElementById(id);
+const state = {
+  statuses: [],
+  systems: [],
+  systemId: null,
+  terms: [],
+  filter: "",
+  sortKey: "word",
+  sortDir: 1,
+  editingId: null,
+  addingNew: false,
+};
+
+/* ---------- helpers ---------- */
+
+function toast(message, bad) {
+  const el = $("toast");
+  el.textContent = message;
+  el.className = "toast show" + (bad ? " bad" : "");
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(() => { el.className = "toast"; }, 2600);
+}
+
+async function api(method, path, body) {
+  const options = { method, headers: {} };
+  if (body !== undefined) {
+    options.headers["content-type"] = "application/json";
+    options.body = JSON.stringify(body);
+  }
+  const response = await fetch(path, options);
+  if (response.status === 204) return null;
+  const text = await response.text();
+  const data = text ? JSON.parse(text) : null;
+  if (!response.ok) throw new Error((data && data.error) || response.statusText);
+  return data;
+}
+
+const typeOf = (id) => SYSTEM_TYPES.find((t) => t.id === id) || { id, label: id, items: false };
+const statusName = (id) => (state.statuses.find((s) => s.id === id) || {}).lifecycle_status_name || "unknown";
+const statusId = (name) => (state.statuses.find((s) => s.lifecycle_status_name === name) || {}).id;
+const currentSystem = () => state.systems.find((s) => s.id === state.systemId);
+
+function fillStatuses(select, selected) {
+  select.innerHTML = "";
+  for (const status of state.statuses) {
+    const option = document.createElement("option");
+    option.value = status.id;
+    option.textContent = status.lifecycle_status_name;
+    if (status.id === selected) option.selected = true;
+    select.appendChild(option);
+  }
+  return select;
+}
+
+function statusPill(id) {
+  const name = statusName(id);
+  const span = document.createElement("span");
+  span.className = "pill " + name;
+  span.textContent = name;
+  return span;
+}
+
+function closeMenus() {
+  document.querySelectorAll(".menu").forEach((m) => m.remove());
+}
+
+function openMenu(anchor, entries) {
+  closeMenus();
+  const menu = document.createElement("div");
+  menu.className = "menu";
+  for (const entry of entries) {
+    if (entry.sep) { const d = document.createElement("div"); d.className = "sep"; menu.appendChild(d); continue; }
+    if (entry.label) { const d = document.createElement("div"); d.className = "label"; d.textContent = entry.label; menu.appendChild(d); continue; }
+    const button = document.createElement("button");
+    button.textContent = entry.text;
+    if (entry.danger) button.className = "danger";
+    button.disabled = !!entry.disabled;
+    button.onclick = () => { closeMenus(); entry.run(); };
+    menu.appendChild(button);
+  }
+  document.body.appendChild(menu);
+  const box = anchor.getBoundingClientRect();
+  menu.style.top = box.bottom + 4 + "px";
+  menu.style.left = Math.max(8, Math.min(box.right - menu.offsetWidth, window.innerWidth - menu.offsetWidth - 8)) + "px";
+  setTimeout(() => document.addEventListener("click", closeMenus, { once: true }), 0);
+}
+
+function closeModal() {
+  const veil = document.querySelector(".veil");
+  if (veil) veil.remove();
+}
+
+function openModal(title, bodyNode, confirmText, onConfirm) {
+  closeModal();
+  const veil = document.createElement("div");
+  veil.className = "veil";
+  veil.onclick = (event) => { if (event.target === veil) closeModal(); };
+
+  const modal = document.createElement("div");
+  modal.className = "modal";
+  const head = document.createElement("h3");
+  head.textContent = title;
+  const body = document.createElement("div");
+  body.className = "body";
+  body.appendChild(bodyNode);
+  const foot = document.createElement("div");
+  foot.className = "foot";
+  const cancel = document.createElement("button");
+  cancel.className = "btn ghost";
+  cancel.textContent = "Cancel";
+  cancel.onclick = closeModal;
+  const confirm = document.createElement("button");
+  confirm.className = "btn";
+  confirm.textContent = confirmText;
+  confirm.onclick = () => onConfirm();
+  foot.append(cancel, confirm);
+  modal.append(head, body, foot);
+  veil.appendChild(modal);
+  document.body.appendChild(veil);
+
+  veil.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") closeModal();
+    if (event.key === "Enter" && event.target.tagName !== "TEXTAREA") { event.preventDefault(); onConfirm(); }
+  });
+  const first = body.querySelector("input, select");
+  if (first) first.focus();
+}
+
+/* ---------- knowledge systems ---------- */
+
+function drawRail() {
+  const list = $("rail-list");
+  list.innerHTML = "";
+  for (const system of state.systems) {
+    const button = document.createElement("button");
+    button.className = "sys" + (system.id === state.systemId ? " on" : "");
+    const name = document.createElement("span");
+    name.className = "n";
+    name.textContent = system.knowledge_based_system_name;
+    const meta = document.createElement("span");
+    meta.className = "m";
+    meta.textContent = typeOf(system.type).label + " · " + statusName(system.lifecycle_status_id);
+    button.append(name, meta);
+    button.onclick = () => pickSystem(system.id);
+    list.appendChild(button);
+  }
+  if (!state.systems.length) {
+    const empty = document.createElement("div");
+    empty.style.cssText = "padding:10px 9px;font-size:13px;color:var(--muted)";
+    empty.textContent = "None yet.";
+    list.appendChild(empty);
+  }
+  $("rail-foot").textContent =
+    state.systems.length + (state.systems.length === 1 ? " system" : " systems");
+}
+
+function newSystemDialog() {
+  const wrap = document.createElement("div");
+
+  const typeField = document.createElement("div");
+  typeField.className = "field";
+  const typeLabel = document.createElement("label");
+  typeLabel.textContent = "Type";
+  const types = document.createElement("div");
+  types.className = "types";
+  let chosenType = SYSTEM_TYPES[0].id;
+  for (const type of SYSTEM_TYPES) {
+    const card = document.createElement("button");
+    card.type = "button";
+    card.className = "type" + (type.id === chosenType ? " on" : "");
+    card.innerHTML =
+      '<span class="mark">' + type.mark + "</span><span><span class=\"t\"></span><span class=\"x\"></span></span>";
+    card.querySelector(".t").textContent = type.label;
+    card.querySelector(".x").textContent = type.blurb;
+    card.onclick = () => {
+      chosenType = type.id;
+      types.querySelectorAll(".type").forEach((c) => c.classList.remove("on"));
+      card.classList.add("on");
+    };
+    types.appendChild(card);
+  }
+  typeField.append(typeLabel, types);
+
+  const nameField = document.createElement("div");
+  nameField.className = "field";
+  const nameLabel = document.createElement("label");
+  nameLabel.textContent = "Name";
+  const nameInput = document.createElement("input");
+  nameInput.placeholder = "Acme terms";
+  nameField.append(nameLabel, nameInput);
+
+  const two = document.createElement("div");
+  two.className = "two";
+  const langField = document.createElement("div");
+  langField.className = "field";
+  const langLabel = document.createElement("label");
+  langLabel.textContent = "Language";
+  const langInput = document.createElement("input");
+  langInput.value = "en";
+  langField.append(langLabel, langInput);
+  const statusField = document.createElement("div");
+  statusField.className = "field";
+  const statusLabel = document.createElement("label");
+  statusLabel.textContent = "Status";
+  const statusSelect = fillStatuses(document.createElement("select"), statusId("draft"));
+  statusField.append(statusLabel, statusSelect);
+  two.append(langField, statusField);
+
+  wrap.append(typeField, nameField, two);
+
+  openModal("New knowledge system", wrap, "Create", async () => {
+    const name = nameInput.value.trim();
+    if (!name) { toast("Give it a name.", true); nameInput.focus(); return; }
+    try {
+      const created = await api("POST", "/v1/knowledge-based-systems", {
+        name,
+        type: chosenType,
+        supported_language: langInput.value.trim() || "en",
+        lifecycle_status_id: statusSelect.value,
+      });
+      closeModal();
+      await loadSystems();
+      await pickSystem(created.id);
+      toast("Created " + name);
+    } catch (error) { toast(error.message, true); }
+  });
+}
+
+async function loadSystems() {
+  state.systems = await api("GET", "/v1/knowledge-based-systems");
+  drawRail();
+}
+
+async function pickSystem(id) {
+  state.systemId = id;
+  state.filter = "";
+  state.editingId = null;
+  state.addingNew = false;
+  $("search").value = "";
+  const system = currentSystem();
+  $("bar").hidden = false;
+  $("blank").hidden = true;
+  $("title").textContent = system.knowledge_based_system_name;
+  $("type-pill").textContent = typeOf(system.type).label;
+  fillStatuses($("status-select"), system.lifecycle_status_id);
+  drawRail();
+  await loadTerms();
+}
+
+async function saveSystem(patch) {
+  try {
+    await api("PATCH", "/v1/knowledge-based-systems/" + state.systemId, patch);
+    await loadSystems();
+    toast("Saved");
+  } catch (error) { toast(error.message, true); }
+}
+
+function renameInline() {
+  const title = $("title");
+  if (title.classList.contains("editing")) return;
+  const original = title.textContent;
+  title.classList.add("editing");
+  title.contentEditable = "true";
+  title.focus();
+  document.execCommand("selectAll", false, null);
+  const finish = async (keep) => {
+    title.contentEditable = "false";
+    title.classList.remove("editing");
+    const value = title.textContent.trim();
+    if (!keep || !value || value === original) { title.textContent = original; return; }
+    await saveSystem({ name: value });
+  };
+  title.onkeydown = (event) => {
+    if (event.key === "Enter") { event.preventDefault(); title.blur(); }
+    if (event.key === "Escape") { title.textContent = original; title.blur(); }
+  };
+  title.onblur = () => finish(true);
+}
+
+/* ---------- terms ---------- */
+
+async function loadTerms() {
+  const system = currentSystem();
+  const holdsItems = typeOf(system.type).items;
+  $("no-items").hidden = holdsItems;
+  $("add-term").hidden = !holdsItems;
+  if (!holdsItems) {
+    state.terms = [];
+    $("table").hidden = true;
+    $("no-terms").hidden = true;
+    $("no-match").hidden = true;
+    $("count").textContent = "";
+    return;
+  }
+  state.terms = await api("GET", "/v1/knowledge-based-systems/" + system.id + "/items");
+  drawTerms();
+}
+
+function visibleTerms() {
+  const needle = state.filter.trim().toLowerCase();
+  let rows = state.terms;
+  if (needle) {
+    rows = rows.filter(
+      (t) => t.word.toLowerCase().includes(needle) || t.definition.toLowerCase().includes(needle)
+    );
+  }
+  const key = state.sortKey;
+  return rows.slice().sort((a, b) => {
+    const left = key === "status" ? statusName(a.lifecycle_status_id) : a[key];
+    const right = key === "status" ? statusName(b.lifecycle_status_id) : b[key];
+    return left.localeCompare(right, undefined, { sensitivity: "base" }) * state.sortDir;
+  });
+}
+
+function drawTerms() {
+  const rows = visibleTerms();
+  const body = $("rows");
+  body.innerHTML = "";
+
+  $("count").textContent =
+    state.filter && rows.length !== state.terms.length
+      ? rows.length + " of " + state.terms.length
+      : state.terms.length + (state.terms.length === 1 ? " term" : " terms");
+
+  const anyRows = rows.length > 0 || state.addingNew;
+  $("table").hidden = !anyRows;
+  $("no-terms").hidden = !(state.terms.length === 0 && !state.addingNew);
+  $("no-match").hidden = !(state.terms.length > 0 && rows.length === 0 && !state.addingNew);
+
+  if (state.addingNew) body.appendChild(editRow(null));
+  for (const term of rows) {
+    body.appendChild(term.id === state.editingId ? editRow(term) : readRow(term));
+  }
+
+  document.querySelectorAll("thead th.sortable").forEach((th) => {
+    const on = th.dataset.key === state.sortKey;
+    th.classList.toggle("sorted", on);
+    th.querySelector(".arrow").innerHTML = on ? (state.sortDir === 1 ? "&#8593;" : "&#8595;") : "&#8645;";
+  });
+}
+
+function readRow(term) {
+  const tr = document.createElement("tr");
+
+  const word = document.createElement("td");
+  word.className = "w";
+  word.textContent = term.word;
+
+  const definition = document.createElement("td");
+  definition.className = "d";
+  definition.textContent = term.definition;
+
+  const status = document.createElement("td");
+  status.className = "s";
+  status.appendChild(statusPill(term.lifecycle_status_id));
+
+  const actions = document.createElement("td");
+  actions.className = "a";
+  const edit = document.createElement("button");
+  edit.className = "icon";
+  edit.title = "Edit";
+  edit.innerHTML = "&#9998;";
+  edit.onclick = () => { state.addingNew = false; state.editingId = term.id; drawTerms(); };
+  const remove = document.createElement("button");
+  remove.className = "icon";
+  remove.title = "Delete";
+  remove.innerHTML = "&#10005;";
+  remove.onclick = () => deleteTerm(term);
+  actions.append(edit, remove);
+
+  tr.append(word, definition, status, actions);
+  tr.ondblclick = () => { state.addingNew = false; state.editingId = term.id; drawTerms(); };
+  return tr;
+}
+
+function editRow(term) {
+  const tr = document.createElement("tr");
+  tr.className = "edit";
+
+  const wordCell = document.createElement("td");
+  wordCell.className = "w";
+  const wordInput = document.createElement("input");
+  wordInput.value = term ? term.word : "";
+  wordInput.placeholder = "Word";
+  wordCell.appendChild(wordInput);
+
+  const defCell = document.createElement("td");
+  const defInput = document.createElement("textarea");
+  defInput.value = term ? term.definition : "";
+  defInput.placeholder = "What this project means by it";
+  defInput.rows = 1;
+  defInput.oninput = () => { defInput.style.height = "auto"; defInput.style.height = defInput.scrollHeight + "px"; };
+  defCell.appendChild(defInput);
+
+  const statusCell = document.createElement("td");
+  statusCell.className = "s";
+  const statusSelect = fillStatuses(
+    document.createElement("select"),
+    term ? term.lifecycle_status_id : statusId("draft")
+  );
+  statusCell.appendChild(statusSelect);
+
+  const actions = document.createElement("td");
+  actions.className = "a";
+  const save = document.createElement("button");
+  save.className = "btn sm";
+  save.textContent = "Save";
+  const cancel = document.createElement("button");
+  cancel.className = "icon";
+  cancel.title = "Cancel";
+  cancel.innerHTML = "&#10005;";
+  cancel.onclick = () => { state.editingId = null; state.addingNew = false; drawTerms(); };
+  actions.append(save, cancel);
+
+  const commit = async () => {
+    const word = wordInput.value.trim();
+    const definition = defInput.value.trim();
+    if (!word || !definition) { toast("A term needs a word and a definition.", true); return; }
+    const payload = { word, definition, lifecycle_status_id: statusSelect.value };
+    const base = "/v1/knowledge-based-systems/" + state.systemId + "/items";
+    try {
+      if (term) await api("PATCH", base + "/" + term.id, payload);
+      else await api("POST", base, payload);
+      state.editingId = null;
+      state.addingNew = false;
+      await loadTerms();
+      toast((term ? "Saved " : "Added ") + word);
+    } catch (error) { toast(error.message, true); }
+  };
+  save.onclick = commit;
+
+  const keys = (event) => {
+    if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); commit(); }
+    if (event.key === "Escape") { state.editingId = null; state.addingNew = false; drawTerms(); }
+  };
+  wordInput.onkeydown = keys;
+  defInput.onkeydown = keys;
+
+  tr.append(wordCell, defCell, statusCell, actions);
+  setTimeout(() => { wordInput.focus(); defInput.style.height = defInput.scrollHeight + "px"; }, 0);
+  return tr;
+}
+
+async function deleteTerm(term) {
+  if (!confirm('Delete the term "' + term.word + '"?')) return;
+  try {
+    await api("DELETE", "/v1/knowledge-based-systems/" + state.systemId + "/items/" + term.id);
+    await loadTerms();
+    toast("Deleted " + term.word);
+  } catch (error) { toast(error.message, true); }
+}
+
+/* ---------- wiring ---------- */
+
+$("new-system").onclick = newSystemDialog;
+$("blank-new").onclick = newSystemDialog;
+$("title").onclick = renameInline;
+$("status-select").onchange = (event) => saveSystem({ lifecycle_status_id: event.target.value });
+
+$("add-term").onclick = () => {
+  state.addingNew = true;
+  state.editingId = null;
+  drawTerms();
+};
+
+$("search").oninput = (event) => { state.filter = event.target.value; drawTerms(); };
+
+document.querySelectorAll("thead th.sortable").forEach((th) => {
+  th.onclick = () => {
+    const key = th.dataset.key;
+    if (state.sortKey === key) state.sortDir = -state.sortDir;
+    else { state.sortKey = key; state.sortDir = 1; }
+    drawTerms();
+  };
+});
+
+$("system-menu").onclick = (event) => {
+  event.stopPropagation();
+  const system = currentSystem();
+  openMenu(event.currentTarget, [
+    { text: "Open report", run: () => window.open("/v1/knowledge-based-systems/" + system.id + "/report", "_blank") },
+    { text: "Rename", run: renameInline },
+    { sep: true },
+    {
+      text: "Delete this system",
+      danger: true,
+      run: async () => {
+        if (!confirm('Delete "' + system.knowledge_based_system_name + '" and everything in it?')) return;
+        try {
+          await api("DELETE", "/v1/knowledge-based-systems/" + system.id);
+          state.systemId = null;
+          $("bar").hidden = true;
+          $("table").hidden = true;
+          ["no-terms", "no-match", "no-items"].forEach((id) => { $(id).hidden = true; });
+          $("blank").hidden = false;
+          await loadSystems();
+          toast("Deleted the system");
+        } catch (error) { toast(error.message, true); }
+      },
+    },
+  ]);
+};
+
+document.addEventListener("keydown", (event) => {
+  if (event.key === "/" && event.target.tagName !== "INPUT" && event.target.tagName !== "TEXTAREA") {
+    event.preventDefault();
+    $("search").focus();
+  }
+});
+
+(async function start() {
+  try {
+    state.statuses = await api("GET", "/v1/lifecycle-statuses");
+    await loadSystems();
+    if (state.systems.length) await pickSystem(state.systems[0].id);
+  } catch (error) {
+    toast("Cannot reach the Conexus server: " + error.message, true);
+  }
+})();
+</script>
+</body>
+</html>

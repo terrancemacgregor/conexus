@@ -1,0 +1,627 @@
+use std::path::{Path, PathBuf};
+
+use rusqlite::{params, Connection, OptionalExtension};
+use uuid::Uuid;
+
+use crate::error::{ConexusError, Result};
+use crate::models::{
+    KnowledgeBasedSystem, LifecycleStatus, Term, TestData, LIFECYCLE_DEPRECATION,
+    LIFECYCLE_DEPRECATION_ID, LIFECYCLE_DRAFT, LIFECYCLE_DRAFT_ID, LIFECYCLE_PUBLISHED,
+    LIFECYCLE_PUBLISHED_ID, OBJECT_KNOWLEDGE_BASED_SYSTEM, OBJECT_TERM, TYPE_TERMS_LIST,
+};
+
+const MIGRATION_001: &str = r#"
+CREATE TABLE lifecycle_status (
+    id TEXT PRIMARY KEY,
+    lifecycle_status_name TEXT NOT NULL UNIQUE
+);
+
+CREATE TABLE knowledge_based_system (
+    id TEXT PRIMARY KEY,
+    knowledge_based_system_name TEXT NOT NULL,
+    type TEXT NOT NULL,
+    supported_language TEXT NOT NULL,
+    lifecycle_status_id TEXT NOT NULL REFERENCES lifecycle_status(id)
+);
+
+CREATE TABLE term (
+    id TEXT PRIMARY KEY,
+    system_id TEXT NOT NULL REFERENCES knowledge_based_system(id) ON DELETE CASCADE,
+    word TEXT NOT NULL,
+    definition TEXT NOT NULL,
+    lifecycle_status_id TEXT NOT NULL REFERENCES lifecycle_status(id),
+    UNIQUE (system_id, word)
+);
+
+CREATE TABLE version (
+    id TEXT PRIMARY KEY,
+    object_id TEXT NOT NULL,
+    object_type TEXT NOT NULL,
+    version_number INTEGER NOT NULL,
+    changed_at TEXT NOT NULL,
+    state_json TEXT NOT NULL,
+    user_id TEXT,
+    UNIQUE (object_id, version_number)
+);
+"#;
+
+pub fn default_db_path() -> PathBuf {
+    std::env::current_dir()
+        .unwrap_or_else(|_| PathBuf::from("."))
+        .join("conexus.sqlite")
+}
+
+pub struct Conexus {
+    conn: Connection,
+}
+
+impl Conexus {
+    pub fn open_default() -> Result<Self> {
+        Self::open_path(default_db_path())
+    }
+
+    pub fn open_path(path: impl AsRef<Path>) -> Result<Self> {
+        let path = path.as_ref();
+        if let Some(parent) = path.parent() {
+            if !parent.as_os_str().is_empty() {
+                std::fs::create_dir_all(parent)?;
+            }
+        }
+        let conn = Connection::open(path)?;
+        conn.execute("PRAGMA foreign_keys = ON", [])?;
+        let conexus = Self { conn };
+        conexus.migrate()?;
+        Ok(conexus)
+    }
+
+    fn migrate(&self) -> Result<()> {
+        self.conn.execute(
+            "CREATE TABLE IF NOT EXISTS schema_migrations (version INTEGER PRIMARY KEY)",
+            [],
+        )?;
+        let mut current: i64 = self
+            .conn
+            .query_row(
+                "SELECT COALESCE(MAX(version), 0) FROM schema_migrations",
+                [],
+                |row| row.get(0),
+            )?;
+        if current < 1 {
+            self.conn.execute_batch(MIGRATION_001)?;
+            self.conn
+                .execute("INSERT INTO schema_migrations (version) VALUES (1)", [])?;
+            current = 1;
+        }
+        if current < 2 {
+            self.migrate_to_generic_version_table()?;
+            self.conn
+                .execute("INSERT INTO schema_migrations (version) VALUES (2)", [])?;
+        }
+        Ok(())
+    }
+
+    fn migrate_to_generic_version_table(&self) -> Result<()> {
+        self.conn.execute_batch(
+            r#"
+CREATE TABLE IF NOT EXISTS version (
+    id TEXT PRIMARY KEY,
+    object_id TEXT NOT NULL,
+    object_type TEXT NOT NULL,
+    version_number INTEGER NOT NULL,
+    changed_at TEXT NOT NULL,
+    state_json TEXT NOT NULL,
+    user_id TEXT,
+    UNIQUE (object_id, version_number)
+);
+"#,
+        )?;
+        let old_exists: i64 = self.conn.query_row(
+            "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'knowledge_based_system_version'",
+            [],
+            |row| row.get(0),
+        )?;
+        if old_exists > 0 {
+            self.conn.execute(
+                r#"
+INSERT OR IGNORE INTO version (id, object_id, object_type, version_number, changed_at, state_json, user_id)
+SELECT id, knowledge_based_system_id, 'knowledge-based-system', version_number, changed_at, state_json, user_id
+FROM knowledge_based_system_version
+"#,
+                [],
+            )?;
+            self.conn
+                .execute("DROP TABLE knowledge_based_system_version", [])?;
+        }
+        Ok(())
+    }
+
+    pub fn schema_version(&self) -> Result<i64> {
+        let version = self.conn.query_row(
+            "SELECT COALESCE(MAX(version), 0) FROM schema_migrations",
+            [],
+            |row| row.get(0),
+        )?;
+        Ok(version)
+    }
+
+    pub fn seed_lookups(&self) -> Result<()> {
+        let rows = [
+            (LIFECYCLE_DRAFT_ID, LIFECYCLE_DRAFT),
+            (LIFECYCLE_PUBLISHED_ID, LIFECYCLE_PUBLISHED),
+            (LIFECYCLE_DEPRECATION_ID, LIFECYCLE_DEPRECATION),
+        ];
+        for (id, name) in rows {
+            self.conn.execute(
+                "INSERT OR IGNORE INTO lifecycle_status (id, lifecycle_status_name) VALUES (?1, ?2)",
+                params![id, name],
+            )?;
+        }
+        Ok(())
+    }
+
+    pub fn clear_lookups(&self) -> Result<()> {
+        self.conn.execute("DELETE FROM version", [])?;
+        self.conn.execute("DELETE FROM term", [])?;
+        self.conn.execute("DELETE FROM knowledge_based_system", [])?;
+        self.conn.execute("DELETE FROM lifecycle_status", [])?;
+        Ok(())
+    }
+
+    pub fn seed_test_data(&self) -> Result<TestData> {
+        self.seed_lookups()?;
+        let system = self.create_system(
+            "Test terms",
+            TYPE_TERMS_LIST,
+            "en",
+            LIFECYCLE_PUBLISHED_ID,
+        )?;
+        let car = self.create_term(
+            &system.id,
+            "Car",
+            "A road vehicle with four wheels that carries people.",
+            LIFECYCLE_PUBLISHED_ID,
+        )?;
+        let engine = self.create_term(
+            &system.id,
+            "Engine",
+            "The machine that makes a car move.",
+            LIFECYCLE_PUBLISHED_ID,
+        )?;
+        let tire = self.create_term(
+            &system.id,
+            "Tire",
+            "The rubber covering on a wheel that meets the road.",
+            LIFECYCLE_PUBLISHED_ID,
+        )?;
+        Ok(TestData {
+            system_id: system.id,
+            car_id: car.id,
+            engine_id: engine.id,
+            tire_id: tire.id,
+        })
+    }
+
+    pub fn clear_test_data(&self) -> Result<()> {
+        self.conn.execute("DELETE FROM version", [])?;
+        self.conn.execute("DELETE FROM term", [])?;
+        self.conn.execute("DELETE FROM knowledge_based_system", [])?;
+        Ok(())
+    }
+
+    pub fn list_lifecycle_statuses(&self) -> Result<Vec<LifecycleStatus>> {
+        let mut stmt = self
+            .conn
+            .prepare("SELECT id, lifecycle_status_name FROM lifecycle_status ORDER BY lifecycle_status_name")?;
+        let rows = stmt.query_map([], |row| {
+            Ok(LifecycleStatus {
+                id: row.get(0)?,
+                lifecycle_status_name: row.get(1)?,
+            })
+        })?;
+        let mut out = Vec::new();
+        for row in rows {
+            out.push(row?);
+        }
+        Ok(out)
+    }
+
+    pub fn create_system(
+        &self,
+        name: &str,
+        system_type: &str,
+        language: &str,
+        lifecycle_status_id: &str,
+    ) -> Result<KnowledgeBasedSystem> {
+        let id = Uuid::new_v4().to_string();
+        self.conn.execute(
+            "INSERT INTO knowledge_based_system
+                (id, knowledge_based_system_name, type, supported_language, lifecycle_status_id)
+             VALUES (?1, ?2, ?3, ?4, ?5)",
+            params![id, name, system_type, language, lifecycle_status_id],
+        )?;
+        let system = self.get_system(&id)?;
+        self.record_version(
+            &system.id,
+            OBJECT_KNOWLEDGE_BASED_SYSTEM,
+            serde_json::to_string(&system)?,
+            None,
+        )?;
+        Ok(system)
+    }
+
+    pub fn get_system(&self, id: &str) -> Result<KnowledgeBasedSystem> {
+        let row = self
+            .conn
+            .query_row(
+                "SELECT id, knowledge_based_system_name, type, supported_language, lifecycle_status_id
+                 FROM knowledge_based_system WHERE id = ?1",
+                params![id],
+                |row| {
+                    Ok(KnowledgeBasedSystem {
+                        id: row.get(0)?,
+                        knowledge_based_system_name: row.get(1)?,
+                        system_type: row.get(2)?,
+                        supported_language: row.get(3)?,
+                        lifecycle_status_id: row.get(4)?,
+                    })
+                },
+            )
+            .optional()?;
+        row.ok_or(ConexusError::NotFound)
+    }
+
+    pub fn list_systems(&self) -> Result<Vec<KnowledgeBasedSystem>> {
+        let mut stmt = self.conn.prepare(
+            "SELECT id, knowledge_based_system_name, type, supported_language, lifecycle_status_id
+             FROM knowledge_based_system
+             ORDER BY knowledge_based_system_name",
+        )?;
+        let rows = stmt.query_map([], |row| {
+            Ok(KnowledgeBasedSystem {
+                id: row.get(0)?,
+                knowledge_based_system_name: row.get(1)?,
+                system_type: row.get(2)?,
+                supported_language: row.get(3)?,
+                lifecycle_status_id: row.get(4)?,
+            })
+        })?;
+        let mut out = Vec::new();
+        for row in rows {
+            out.push(row?);
+        }
+        Ok(out)
+    }
+
+    pub fn update_system(
+        &self,
+        id: &str,
+        name: Option<&str>,
+        language: Option<&str>,
+        lifecycle_status_id: Option<&str>,
+        user_id: Option<&str>,
+    ) -> Result<KnowledgeBasedSystem> {
+        let current = self.get_system(id)?;
+        let name = name.unwrap_or(&current.knowledge_based_system_name);
+        let language = language.unwrap_or(&current.supported_language);
+        let lifecycle_status_id = lifecycle_status_id.unwrap_or(&current.lifecycle_status_id);
+        self.conn.execute(
+            "UPDATE knowledge_based_system
+             SET knowledge_based_system_name = ?1, supported_language = ?2, lifecycle_status_id = ?3
+             WHERE id = ?4",
+            params![name, language, lifecycle_status_id, id],
+        )?;
+        let system = self.get_system(id)?;
+        self.record_version(
+            &system.id,
+            OBJECT_KNOWLEDGE_BASED_SYSTEM,
+            serde_json::to_string(&system)?,
+            user_id,
+        )?;
+        Ok(system)
+    }
+
+    pub fn delete_system(&self, id: &str) -> Result<()> {
+        self.get_system(id)?;
+        self.conn.execute(
+            "DELETE FROM version WHERE object_id = ?1 OR object_id IN (SELECT id FROM term WHERE system_id = ?1)",
+            params![id],
+        )?;
+        let changed = self
+            .conn
+            .execute("DELETE FROM knowledge_based_system WHERE id = ?1", params![id])?;
+        if changed == 0 {
+            return Err(ConexusError::NotFound);
+        }
+        Ok(())
+    }
+
+    fn require_terms_list(&self, system_id: &str) -> Result<KnowledgeBasedSystem> {
+        let system = self.get_system(system_id)?;
+        if system.system_type != TYPE_TERMS_LIST {
+            return Err(ConexusError::NotTermsList);
+        }
+        Ok(system)
+    }
+
+    pub fn create_term(
+        &self,
+        system_id: &str,
+        word: &str,
+        definition: &str,
+        lifecycle_status_id: &str,
+    ) -> Result<Term> {
+        self.require_terms_list(system_id)?;
+        let id = Uuid::new_v4().to_string();
+        let insert = self.conn.execute(
+            "INSERT INTO term (id, system_id, word, definition, lifecycle_status_id)
+             VALUES (?1, ?2, ?3, ?4, ?5)",
+            params![id, system_id, word, definition, lifecycle_status_id],
+        );
+        match insert {
+            Ok(_) => {}
+            Err(rusqlite::Error::SqliteFailure(info, _))
+                if info.code == rusqlite::ErrorCode::ConstraintViolation =>
+            {
+                return Err(ConexusError::DuplicateWord);
+            }
+            Err(err) => return Err(err.into()),
+        }
+        let term = self.get_term(system_id, &id)?;
+        self.record_version(&term.id, OBJECT_TERM, serde_json::to_string(&term)?, None)?;
+        Ok(term)
+    }
+
+    pub fn get_term(&self, system_id: &str, term_id: &str) -> Result<Term> {
+        let row = self
+            .conn
+            .query_row(
+                "SELECT id, system_id, word, definition, lifecycle_status_id
+                 FROM term WHERE id = ?1 AND system_id = ?2",
+                params![term_id, system_id],
+                |row| {
+                    Ok(Term {
+                        id: row.get(0)?,
+                        system_id: row.get(1)?,
+                        word: row.get(2)?,
+                        definition: row.get(3)?,
+                        lifecycle_status_id: row.get(4)?,
+                    })
+                },
+            )
+            .optional()?;
+        row.ok_or(ConexusError::NotFound)
+    }
+
+    pub fn get_term_by_word(&self, system_id: &str, word: &str) -> Result<Term> {
+        self.require_terms_list(system_id)?;
+        let row = self
+            .conn
+            .query_row(
+                "SELECT id, system_id, word, definition, lifecycle_status_id
+                 FROM term WHERE system_id = ?1 AND word = ?2",
+                params![system_id, word],
+                |row| {
+                    Ok(Term {
+                        id: row.get(0)?,
+                        system_id: row.get(1)?,
+                        word: row.get(2)?,
+                        definition: row.get(3)?,
+                        lifecycle_status_id: row.get(4)?,
+                    })
+                },
+            )
+            .optional()?;
+        row.ok_or(ConexusError::NotFound)
+    }
+
+    pub fn list_terms(&self, system_id: &str) -> Result<Vec<Term>> {
+        self.get_system(system_id)?;
+        let mut stmt = self.conn.prepare(
+            "SELECT id, system_id, word, definition, lifecycle_status_id
+             FROM term WHERE system_id = ?1 ORDER BY word",
+        )?;
+        let rows = stmt.query_map(params![system_id], |row| {
+            Ok(Term {
+                id: row.get(0)?,
+                system_id: row.get(1)?,
+                word: row.get(2)?,
+                definition: row.get(3)?,
+                lifecycle_status_id: row.get(4)?,
+            })
+        })?;
+        let mut out = Vec::new();
+        for row in rows {
+            out.push(row?);
+        }
+        Ok(out)
+    }
+
+    pub fn update_term(
+        &self,
+        system_id: &str,
+        term_id: &str,
+        word: Option<&str>,
+        definition: Option<&str>,
+        lifecycle_status_id: Option<&str>,
+        user_id: Option<&str>,
+    ) -> Result<Term> {
+        self.require_terms_list(system_id)?;
+        let current = self.get_term(system_id, term_id)?;
+        let word = word.unwrap_or(&current.word);
+        let definition = definition.unwrap_or(&current.definition);
+        let lifecycle_status_id = lifecycle_status_id.unwrap_or(&current.lifecycle_status_id);
+        let update = self.conn.execute(
+            "UPDATE term SET word = ?1, definition = ?2, lifecycle_status_id = ?3
+             WHERE id = ?4 AND system_id = ?5",
+            params![word, definition, lifecycle_status_id, term_id, system_id],
+        );
+        match update {
+            Ok(0) => return Err(ConexusError::NotFound),
+            Ok(_) => {}
+            Err(rusqlite::Error::SqliteFailure(info, _))
+                if info.code == rusqlite::ErrorCode::ConstraintViolation =>
+            {
+                return Err(ConexusError::DuplicateWord);
+            }
+            Err(err) => return Err(err.into()),
+        }
+        let term = self.get_term(system_id, term_id)?;
+        self.record_version(
+            &term.id,
+            OBJECT_TERM,
+            serde_json::to_string(&term)?,
+            user_id,
+        )?;
+        Ok(term)
+    }
+
+    pub fn delete_term(&self, system_id: &str, term_id: &str) -> Result<()> {
+        self.require_terms_list(system_id)?;
+        let term = self.get_term(system_id, term_id)?;
+        self.record_version(&term.id, OBJECT_TERM, serde_json::to_string(&term)?, None)?;
+        self.conn.execute(
+            "DELETE FROM term WHERE id = ?1 AND system_id = ?2",
+            params![term_id, system_id],
+        )?;
+        Ok(())
+    }
+
+    fn record_version(
+        &self,
+        object_id: &str,
+        object_type: &str,
+        state_json: String,
+        user_id: Option<&str>,
+    ) -> Result<()> {
+        let next: i64 = self.conn.query_row(
+            "SELECT COALESCE(MAX(version_number), 0) + 1
+             FROM version
+             WHERE object_id = ?1",
+            params![object_id],
+            |row| row.get(0),
+        )?;
+        let id = Uuid::new_v4().to_string();
+        let changed_at = chrono::Utc::now().to_rfc3339();
+        self.conn.execute(
+            "INSERT INTO version
+                (id, object_id, object_type, version_number, changed_at, state_json, user_id)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+            params![id, object_id, object_type, next, changed_at, state_json, user_id],
+        )?;
+        Ok(())
+    }
+
+    pub fn latest_version_number(&self, object_id: &str) -> Result<i64> {
+        let number = self.conn.query_row(
+            "SELECT COALESCE(MAX(version_number), 0)
+             FROM version
+             WHERE object_id = ?1",
+            params![object_id],
+            |row| row.get(0),
+        )?;
+        Ok(number)
+    }
+
+    pub fn list_versions(&self, object_id: &str) -> Result<Vec<crate::models::VersionRow>> {
+        let mut stmt = self.conn.prepare(
+            "SELECT id, object_id, object_type, version_number, changed_at, state_json, user_id
+             FROM version WHERE object_id = ?1 ORDER BY version_number",
+        )?;
+        let rows = stmt.query_map(params![object_id], |row| {
+            Ok(crate::models::VersionRow {
+                id: row.get(0)?,
+                object_id: row.get(1)?,
+                object_type: row.get(2)?,
+                version_number: row.get(3)?,
+                changed_at: row.get(4)?,
+                state_json: row.get(5)?,
+                user_id: row.get(6)?,
+            })
+        })?;
+        let mut out = Vec::new();
+        for row in rows {
+            out.push(row?);
+        }
+        Ok(out)
+    }
+
+    pub fn lifecycle_name(&self, lifecycle_status_id: &str) -> Result<String> {
+        let name = self
+            .conn
+            .query_row(
+                "SELECT lifecycle_status_name FROM lifecycle_status WHERE id = ?1",
+                params![lifecycle_status_id],
+                |row| row.get(0),
+            )
+            .optional()?;
+        name.ok_or(ConexusError::NotFound)
+    }
+
+    pub fn restore_version(
+        &self,
+        object_id: &str,
+        version_number: i64,
+        user_id: Option<&str>,
+    ) -> Result<()> {
+        let (object_type, state_json): (String, String) = self
+            .conn
+            .query_row(
+                "SELECT object_type, state_json FROM version
+                 WHERE object_id = ?1 AND version_number = ?2",
+                params![object_id, version_number],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )
+            .optional()?
+            .ok_or(ConexusError::NotFound)?;
+        match object_type.as_str() {
+            OBJECT_TERM => {
+                let term: Term = serde_json::from_str(&state_json)?;
+                self.require_terms_list(&term.system_id)?;
+                match self.get_term(&term.system_id, &term.id) {
+                    Ok(_) => {
+                        self.update_term(
+                            &term.system_id,
+                            &term.id,
+                            Some(&term.word),
+                            Some(&term.definition),
+                            Some(&term.lifecycle_status_id),
+                            user_id,
+                        )?;
+                    }
+                    Err(ConexusError::NotFound) => {
+                        self.conn.execute(
+                            "INSERT INTO term (id, system_id, word, definition, lifecycle_status_id)
+                             VALUES (?1, ?2, ?3, ?4, ?5)",
+                            params![
+                                term.id,
+                                term.system_id,
+                                term.word,
+                                term.definition,
+                                term.lifecycle_status_id
+                            ],
+                        )?;
+                        self.record_version(
+                            &term.id,
+                            OBJECT_TERM,
+                            serde_json::to_string(&term)?,
+                            user_id,
+                        )?;
+                    }
+                    Err(err) => return Err(err),
+                }
+            }
+            OBJECT_KNOWLEDGE_BASED_SYSTEM => {
+                let system: KnowledgeBasedSystem = serde_json::from_str(&state_json)?;
+                self.update_system(
+                    &system.id,
+                    Some(&system.knowledge_based_system_name),
+                    Some(&system.supported_language),
+                    Some(&system.lifecycle_status_id),
+                    user_id,
+                )?;
+            }
+            _ => return Err(ConexusError::UnknownObjectType),
+        }
+        Ok(())
+    }
+}

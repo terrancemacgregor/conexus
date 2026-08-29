@@ -2,3 +2,11 @@ docs/.obsidian/workspace.json
 docs/.obsidian/workspace-mobile.json
 docs/.obsidian/.vault-bound
 docs/.obsidian/cache
+/target
+conexus.sqlite
+*.sqlite
+*.sqlite-journal
+*.sqlite-wal
+*.sqlite-shm
+.DS_Store
+scripts/test-page/.server/

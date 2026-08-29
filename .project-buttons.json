@@ -1,15 +1,6 @@
 {
   "buttons": [
     {
-      "id": "obsidian",
-      "button-tile-agent-author": "project-lister",
-      "label": "Obsidian",
-      "verb": "script",
-      "script": "./scripts/open-obsidian.sh",
-      "icon": "book.closed",
-      "category": "program"
-    },
-    {
       "id": "open-db",
       "template": "database",
       "entry": "dbeaver",
@@ -21,6 +12,268 @@
       "icon": "cylinder.split.1x2",
       "group": "Data",
       "category": "data"
+    },
+    {
+      "id": "rust-test-page",
+      "button-tile-agent-author": "new-button-tile",
+      "label": "Test Page",
+      "note": "Opens a local page with one button that runs cargo test against the conexus library and shows the result.",
+      "verb": "agent",
+      "instructions": "This project has no test page yet, so build one and then run it. Create a small self-contained page at scripts/test-page/ that serves index.html on a free local port and has one button labelled 'Run tests'. When that button is pressed, the little local server runs 'cargo test' in the project root and returns the exit code plus the captured stdout and stderr, and the page shows a clear PASS or FAIL banner with the raw cargo output underneath. Reuse the page and server if they already exist rather than rewriting them. Start the server, open the page in Chrome, and leave the server running in this window so the button keeps working. The library under test is the conexus crate in src/, whose tests live in src/lib.rs.",
+      "icon": "sparkles",
+      "group": "Data",
+      "category": "test"
+    },
+    {
+      "id": "how-versions-work",
+      "button-tile-agent-author": "new-button-tile",
+      "label": "How Versions Work",
+      "note": "Opens a fixed HTML page that explains the generic version table, how an edit writes a snapshot, and how a restore would copy an old snapshot back.",
+      "verb": "script",
+      "script": "./scripts/open-version-explainer.sh",
+      "icon": "books.vertical",
+      "group": "Data",
+      "category": "report"
+    },
+    {
+      "id": "open-vscode",
+      "template": "template-2",
+      "entry": "tile",
+      "button-tile-agent-author": "project-buttons",
+      "label": "Open VS Code",
+      "verb": "shell",
+      "command": "code .",
+      "icon": "chevron.left.forwardslash.chevron.right",
+      "group": "Dev",
+      "category": "dev"
+    },
+    {
+      "id": "link-github-repo",
+      "button-tile-agent-author": "collect-links",
+      "label": "GitHub Repo",
+      "note": "From the git remote and the repository field in Cargo.toml.",
+      "verb": "url",
+      "url": "https://github.com/terrancemacgregor/ebedded-dictionary",
+      "icon": "safari",
+      "group": "Dev",
+      "category": "link"
+    },
+    {
+      "id": "obsidian",
+      "button-tile-agent-author": "project-lister",
+      "label": "Obsidian",
+      "verb": "script",
+      "script": "./scripts/open-obsidian.sh",
+      "icon": "book.closed",
+      "group": "Dev",
+      "category": "program"
+    },
+    {
+      "id": "link-swd-group",
+      "button-tile-agent-author": "collect-links",
+      "label": "SWD Group",
+      "note": "From docs/home.md, the W3C Semantic Web Deployment Working Group that produced SKOS.",
+      "verb": "url",
+      "url": "https://www.w3.org/2006/07/SWD/",
+      "icon": "safari",
+      "group": "Links",
+      "category": "link"
+    },
+    {
+      "id": "link-skos-primer",
+      "button-tile-agent-author": "collect-links",
+      "label": "SKOS Primer",
+      "note": "From docs/standards/skos-2009/skos-2009.md, the readable SKOS guide.",
+      "verb": "url",
+      "url": "https://www.w3.org/TR/2009/NOTE-skos-primer-20090818/",
+      "icon": "safari",
+      "group": "Links",
+      "category": "link"
+    },
+    {
+      "id": "link-skos-reference",
+      "button-tile-agent-author": "collect-links",
+      "label": "SKOS Reference",
+      "note": "From docs/standards/skos-2009/skos-2009.md, the formal SKOS specification.",
+      "verb": "url",
+      "url": "https://www.w3.org/TR/skos-reference/",
+      "icon": "safari",
+      "group": "Links",
+      "category": "link"
+    },
+    {
+      "id": "link-skos-thes-spec",
+      "button-tile-agent-author": "collect-links",
+      "label": "SKOS-Thes Spec",
+      "note": "From docs/standards/skos-thes/skos-thes-overview.md, the Dublin Core SKOS-Thes specification.",
+      "verb": "url",
+      "url": "https://www.dublincore.org/specifications/skos-thes/",
+      "icon": "safari",
+      "group": "Links",
+      "category": "link"
+    },
+    {
+      "id": "link-iso-25964",
+      "button-tile-agent-author": "collect-links",
+      "label": "ISO 25964",
+      "note": "From docs/standards/iso-25964.md, the NISO schema page for the thesaurus standard.",
+      "verb": "url",
+      "url": "https://www.niso.org/schemas/iso25964",
+      "icon": "safari",
+      "group": "Links",
+      "category": "link"
+    },
+    {
+      "id": "link-iso-3166",
+      "button-tile-agent-author": "collect-links",
+      "label": "ISO 3166",
+      "note": "From docs/standards/knowledge-based-systems.md, the country code list example.",
+      "verb": "url",
+      "url": "https://www.iso.org/iso-3166-country-codes.html",
+      "icon": "safari",
+      "group": "Links",
+      "category": "link"
+    },
+    {
+      "id": "link-loc-names",
+      "button-tile-agent-author": "collect-links",
+      "label": "LoC Names",
+      "note": "From docs/standards/knowledge-based-systems.md, the Library of Congress name authority.",
+      "verb": "url",
+      "url": "https://id.loc.gov/authorities/names.html",
+      "icon": "safari",
+      "group": "Links",
+      "category": "link"
+    },
+    {
+      "id": "link-loc-subjects",
+      "button-tile-agent-author": "collect-links",
+      "label": "LoC Subjects",
+      "note": "From docs/standards/knowledge-based-systems.md, the Library of Congress subject headings.",
+      "verb": "url",
+      "url": "https://id.loc.gov/authorities/subjects.html",
+      "icon": "safari",
+      "group": "Links",
+      "category": "link"
+    },
+    {
+      "id": "link-loc-class",
+      "button-tile-agent-author": "collect-links",
+      "label": "LoC Class",
+      "note": "From docs/standards/knowledge-based-systems.md, the Library of Congress classification.",
+      "verb": "url",
+      "url": "https://id.loc.gov/authorities/classification",
+      "icon": "safari",
+      "group": "Links",
+      "category": "link"
+    },
+    {
+      "id": "link-wordnet",
+      "button-tile-agent-author": "collect-links",
+      "label": "WordNet",
+      "note": "From docs/standards/knowledge-based-systems.md, the Princeton WordNet home page.",
+      "verb": "url",
+      "url": "https://wordnet.princeton.edu/",
+      "icon": "safari",
+      "group": "Links",
+      "category": "link"
+    },
+    {
+      "id": "link-wordnet-car",
+      "button-tile-agent-author": "collect-links",
+      "label": "WordNet: car",
+      "note": "From docs/standards/knowledge-based-systems.md, the WordNet web entry for the word car.",
+      "verb": "url",
+      "url": "http://wordnetweb.princeton.edu/perl/webwn?s=car",
+      "icon": "safari",
+      "group": "Links",
+      "category": "link"
+    },
+    {
+      "id": "link-google-taxonomy",
+      "button-tile-agent-author": "collect-links",
+      "label": "Google Taxonomy",
+      "note": "From docs/standards/knowledge-based-systems.md, the Google product taxonomy example.",
+      "verb": "url",
+      "url": "https://support.google.com/merchants/answer/6324436",
+      "icon": "safari",
+      "group": "Links",
+      "category": "link"
+    },
+    {
+      "id": "link-unesco-thes",
+      "button-tile-agent-author": "collect-links",
+      "label": "UNESCO Thes",
+      "note": "From docs/standards/knowledge-based-systems.md, the UNESCO Thesaurus entry for Primary education.",
+      "verb": "url",
+      "url": "https://vocabularies.unesco.org/browser/thesaurus/en/page/?uri=http://vocabularies.unesco.org/thesaurus/concept9290",
+      "icon": "safari",
+      "group": "Links",
+      "category": "link"
+    },
+    {
+      "id": "link-flickr-tags",
+      "button-tile-agent-author": "collect-links",
+      "label": "Flickr Tags",
+      "note": "From docs/standards/knowledge-based-systems.md, the free tagging example.",
+      "verb": "url",
+      "url": "https://www.flickr.com/photos/tags",
+      "icon": "safari",
+      "group": "Links",
+      "category": "link"
+    },
+    {
+      "id": "link-schema-org-car",
+      "button-tile-agent-author": "collect-links",
+      "label": "schema.org Car",
+      "note": "From docs/standards/knowledge-based-systems.md, the schema.org Car type page.",
+      "verb": "url",
+      "url": "https://schema.org/Car",
+      "icon": "safari",
+      "group": "Links",
+      "category": "link"
+    },
+    {
+      "id": "link-sprint-1-report",
+      "button-tile-agent-author": "collect-links",
+      "label": "Sprint 1 Report",
+      "note": "Local test report file on disk at docs/test-reports/sprint-1-report.html.",
+      "verb": "url",
+      "url": "./docs/test-reports/sprint-1-report.html",
+      "icon": "safari",
+      "group": "Links",
+      "category": "link"
+    },
+    {
+      "id": "link-how-versions-report",
+      "button-tile-agent-author": "collect-links",
+      "label": "Versions Report",
+      "note": "Local test report file on disk at docs/test-reports/how-versions-work.html.",
+      "verb": "url",
+      "url": "./docs/test-reports/how-versions-work.html",
+      "icon": "safari",
+      "group": "Links",
+      "category": "link"
+    },
+    {
+      "id": "serve-local",
+      "button-tile-agent-author": "new-button-tile",
+      "label": "Serve",
+      "note": "Starts conexus serve on 127.0.0.1:8787. No authentication.",
+      "verb": "iterm",
+      "command": "cargo run --bin conexus -- serve --bind 127.0.0.1:8787",
+      "icon": "play.fill",
+      "category": "dev"
+    },
+    {
+      "id": "operator-ui",
+      "button-tile-agent-author": "new-button-tile",
+      "label": "Operator UI",
+      "note": "Opens the local Conexus operator page at http://127.0.0.1:8787/.",
+      "verb": "url",
+      "url": "http://127.0.0.1:8787/",
+      "icon": "safari",
+      "category": "link"
     }
   ],
   "templates": [
@@ -35,6 +288,12 @@
       "applied": "2026-08-28",
       "name": "Database",
       "version": 2
+    },
+    {
+      "id": "template-2",
+      "applied": "2026-08-28",
+      "name": "Developer",
+      "version": 1
     }
   ]
 }

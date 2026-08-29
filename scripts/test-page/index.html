@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>conexus - test runner</title>
+<style>
+  :root {
+    --bg: #12141a;
+    --panel: #1b1e26;
+    --edge: #2c313d;
+    --text: #e6e8ee;
+    --muted: #99a0b0;
+    --pass: #1f8f4e;
+    --fail: #c2352f;
+    --accent: #4f7cff;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 32px 24px 48px;
+    background: var(--bg);
+    color: var(--text);
+    font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+  }
+  .wrap { max-width: 980px; margin: 0 auto; }
+  h1 { margin: 0 0 4px; font-size: 22px; font-weight: 600; }
+  .sub { margin: 0 0 24px; color: var(--muted); font-size: 13px; }
+  button {
+    background: var(--accent);
+    color: #fff;
+    border: 0;
+    border-radius: 8px;
+    padding: 12px 22px;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  button:hover { filter: brightness(1.1); }
+  button:disabled { opacity: 0.55; cursor: progress; }
+  #banner {
+    display: none;
+    margin: 24px 0 16px;
+    padding: 20px 24px;
+    border-radius: 10px;
+    font-size: 28px;
+    font-weight: 700;
+    letter-spacing: 1px;
+  }
+  #banner.pass { display: block; background: var(--pass); }
+  #banner.fail { display: block; background: var(--fail); }
+  #banner.busy { display: block; background: var(--panel); border: 1px solid var(--edge); color: var(--muted); font-size: 18px; letter-spacing: 0; }
+  #banner .meta { display: block; margin-top: 6px; font-size: 13px; font-weight: 400; letter-spacing: 0; opacity: 0.9; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); margin: 22px 0 8px; }
+  pre {
+    background: var(--panel);
+    border: 1px solid var(--edge);
+    border-radius: 8px;
+    padding: 16px;
+    margin: 0;
+    overflow-x: auto;
+    white-space: pre-wrap;
+    word-break: break-word;
+    font: 12.5px/1.55 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    color: #cfd4e0;
+  }
+  .empty { color: var(--muted); font-style: italic; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>conexus test runner</h1>
+  <p class="sub">Runs <code>cargo test</code> in the project root and shows the result.</p>
+
+  <button id="run">Run tests</button>
+
+  <div id="banner"></div>
+
+  <div id="output" hidden>
+    <h2>Command</h2>
+    <pre id="cmd"></pre>
+    <h2>stdout</h2>
+    <pre id="stdout"></pre>
+    <h2>stderr</h2>
+    <pre id="stderr"></pre>
+  </div>
+</div>
+
+<script>
+  const btn = document.getElementById("run");
+  const banner = document.getElementById("banner");
+  const output = document.getElementById("output");
+
+  function fill(el, text) {
+    if (text && text.length) {
+      el.textContent = text;
+      el.classList.remove("empty");
+    } else {
+      el.textContent = "(no output)";
+      el.classList.add("empty");
+    }
+  }
+
+  btn.addEventListener("click", async () => {
+    btn.disabled = true;
+    banner.className = "busy";
+    banner.textContent = "Running cargo test...";
+    output.hidden = true;
+
+    try {
+      const res = await fetch("/run-tests", { method: "POST" });
+      const data = await res.json();
+
+      const ok = data.exit_code === 0;
+      banner.className = ok ? "pass" : "fail";
+      banner.innerHTML = "";
+      banner.append(ok ? "PASS" : "FAIL");
+      const meta = document.createElement("span");
+      meta.className = "meta";
+      meta.textContent = "exit code " + data.exit_code + " - " + data.duration_seconds + "s";
+      banner.append(meta);
+
+      fill(document.getElementById("cmd"), data.command + "\n(cwd: " + data.cwd + ")");
+      fill(document.getElementById("stdout"), data.stdout);
+      fill(document.getElementById("stderr"), data.stderr);
+      output.hidden = false;
+    } catch (err) {
+      banner.className = "fail";
+      banner.textContent = "FAIL";
+      fill(document.getElementById("cmd"), "request failed");
+      fill(document.getElementById("stdout"), "");
+      fill(document.getElementById("stderr"), String(err));
+      output.hidden = false;
+    } finally {
+      btn.disabled = false;
+    }
+  });
+</script>
+</body>
+</html>

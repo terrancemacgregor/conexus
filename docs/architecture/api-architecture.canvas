@@ -1,0 +1,26 @@
+{
+	"nodes":[
+		{"id":"698ee68a69ac5702","type":"group","x":20,"y":-420,"width":440,"height":360,"color":"3","label":"Local - Library"},
+		{"id":"f7bf2f0ecf6609ed","type":"group","x":-520,"y":-295,"width":160,"height":235,"label":"Clients"},
+		{"id":"0dca6938b2a4e454","type":"group","x":-280,"y":-260,"width":180,"height":164,"label":"Interfaces"},
+		{"id":"5936dc88166f202a","type":"file","file":"architecture/rust.png","x":70,"y":-170,"width":80,"height":80},
+		{"id":"f2c53cac5eda0d82","type":"text","text":"Knowledge Based System API\n(RUST)","x":-10,"y":-310,"width":200,"height":115,"color":"6"},
+		{"id":"38164120da3550b1","type":"text","text":"HTTP Call","x":-260,"y":-248,"width":140,"height":60,"color":"6"},
+		{"id":"32257ad382fce07a","type":"text","text":"In Process","x":-265,"y":-168,"width":145,"height":50,"color":"6"},
+		{"id":"58b597fc32b9b0aa","type":"text","text":"HTTP Web Call","x":-500,"y":-276,"width":120,"height":65,"color":"6"},
+		{"id":"a7b09db97c1b7790","type":"text","text":"JS Libary","x":-500,"y":-201,"width":120,"height":50,"color":"6"},
+		{"id":"5ba8f9073d67660f","type":"text","text":"Python C Bindings","x":-500,"y":-137,"width":120,"height":55,"color":"6"},
+		{"id":"28717cab5530e7c9","type":"text","text":"Terms-List","x":300,"y":-400,"width":140,"height":60,"color":"6"},
+		{"id":"b0b31367cb873a7a","type":"text","text":"Taxonomies","x":300,"y":-320,"width":140,"height":60,"color":"1"},
+		{"id":"f30a47e303ebc950","type":"text","text":"Ontologies","x":300,"y":-240,"width":140,"height":60,"color":"1"},
+		{"id":"40a567c9f011f5d5","type":"text","text":"etc...","x":300,"y":-150,"width":140,"height":60,"color":"1"}
+	],
+	"edges":[
+		{"id":"7bcb2657113c1992","fromNode":"f2c53cac5eda0d82","fromSide":"right","toNode":"28717cab5530e7c9","toSide":"left","fromEnd":"arrow","color":"6"},
+		{"id":"cf55534ad3a6f919","fromNode":"f2c53cac5eda0d82","fromSide":"right","toNode":"b0b31367cb873a7a","toSide":"left","fromEnd":"arrow","color":"1"},
+		{"id":"099bf43fec160e09","fromNode":"f2c53cac5eda0d82","fromSide":"right","toNode":"f30a47e303ebc950","toSide":"left","color":"1"},
+		{"id":"7a3b075859e51a0e","fromNode":"f2c53cac5eda0d82","fromSide":"right","toNode":"40a567c9f011f5d5","toSide":"left","color":"1"},
+		{"id":"1e796a8bfce0eff3","fromNode":"0dca6938b2a4e454","fromSide":"right","toNode":"f2c53cac5eda0d82","toSide":"left","fromEnd":"arrow","color":"6"},
+		{"id":"76d41f3a44d3b24a","fromNode":"f7bf2f0ecf6609ed","fromSide":"right","toNode":"0dca6938b2a4e454","toSide":"left","fromEnd":"arrow","color":"6"}
+	]
+}

@@ -1,0 +1,17 @@
+{
+	"nodes":[
+		{"id":"skos-2009","type":"group","x":-60,"y":25,"width":720,"height":420,"color":"4","label":"SKOS 2009"},
+		{"id":"skos-thes","type":"group","x":840,"y":0,"width":480,"height":580,"color":"6","label":"SKOS-Thes"},
+		{"id":"broader-generic","type":"group","x":870,"y":70,"width":450,"height":90,"label":"broaderGeneric"},
+		{"id":"broader-partitive","type":"group","x":870,"y":190,"width":450,"height":90,"label":"broaderPartitive"},
+		{"id":"broader-instantial","type":"group","x":870,"y":310,"width":450,"height":90,"label":"broaderInstantial"},
+		{"id":"concept","type":"group","x":-20,"y":95,"width":200,"height":90,"label":"Concept"},
+		{"id":"preflabel","type":"group","x":200,"y":95,"width":200,"height":90,"label":"prefLabel"},
+		{"id":"definition","type":"group","x":420,"y":95,"width":200,"height":90,"label":"definition"},
+		{"id":"broader","type":"group","x":90,"y":275,"width":200,"height":90,"label":"broader"},
+		{"id":"related","type":"group","x":310,"y":275,"width":200,"height":90,"label":"related"}
+	],
+	"edges":[
+		{"id":"extends","fromNode":"skos-2009","fromSide":"right","toNode":"skos-thes","toSide":"left"}
+	]
+}

@@ -1,0 +1,153 @@
+openapi: 3.1.0
+info:
+  title: Conexus API
+  version: 0.1.0
+  description: >
+    Public contract for in-process calls and HTTP.
+    The HTTP binary has no authentication. Any local process can call it.
+    The first knowledge type is terms-list. Items on a terms-list are terms
+    (official word plus definition).
+
+servers:
+  - url: http://127.0.0.1:8787
+
+paths:
+  /v1/knowledge-based-systems:
+    get:
+      summary: List knowledge-based systems
+      responses:
+        "200":
+          description: Systems
+    post:
+      summary: Create a knowledge-based system
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, type]
+              properties:
+                name: { type: string }
+                type: { type: string, example: terms-list }
+                supported_language: { type: string, example: en }
+                lifecycle_status_id: { type: string }
+      responses:
+        "201":
+          description: Created
+
+  /v1/knowledge-based-systems/{systemId}:
+    parameters:
+      - in: path
+        name: systemId
+        required: true
+        schema: { type: string }
+    get:
+      summary: Get a system
+      responses:
+        "200": { description: The system }
+        "404": { description: Not found }
+    patch:
+      summary: Update a system
+      responses:
+        "200": { description: Updated }
+        "404": { description: Not found }
+    delete:
+      summary: Delete a system
+      responses:
+        "204": { description: Deleted }
+        "404": { description: Not found }
+
+  /v1/knowledge-based-systems/{systemId}/items:
+    parameters:
+      - in: path
+        name: systemId
+        required: true
+        schema: { type: string }
+      - in: query
+        name: word
+        schema: { type: string }
+        description: Lookup one term by official word
+    get:
+      summary: List items or look up by word
+      responses:
+        "200": { description: Items }
+        "404": { description: Not found }
+        "409": { description: System is not a terms list }
+    post:
+      summary: Create an item (a term on a terms list)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [word, definition]
+              properties:
+                word: { type: string }
+                definition: { type: string }
+                lifecycle_status_id: { type: string }
+      responses:
+        "201": { description: Created }
+        "409": { description: Not a terms list, or duplicate word }
+
+  /v1/knowledge-based-systems/{systemId}/items/{itemId}:
+    parameters:
+      - in: path
+        name: systemId
+        required: true
+        schema: { type: string }
+      - in: path
+        name: itemId
+        required: true
+        schema: { type: string }
+    get:
+      responses:
+        "200": { description: Item }
+        "404": { description: Not found }
+    patch:
+      responses:
+        "200": { description: Updated }
+        "404": { description: Not found }
+    delete:
+      responses:
+        "204": { description: Deleted }
+        "404": { description: Not found }
+
+  /v1/knowledge-based-systems/{systemId}/report:
+    get:
+      summary: Branded HTML glossary for one system
+      responses:
+        "200":
+          description: HTML
+          content:
+            text/html: {}
+
+  /v1/reports/overview:
+    get:
+      summary: Branded HTML overview of all systems
+      responses:
+        "200":
+          content:
+            text/html: {}
+
+  /v1/objects/{objectId}/restore:
+    post:
+      summary: Restore an object to an earlier version snapshot
+      parameters:
+        - in: path
+          name: objectId
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [version_number]
+              properties:
+                version_number: { type: integer }
+      responses:
+        "204": { description: Restored }
+        "404": { description: Not found }
