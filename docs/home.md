@@ -9,3 +9,7 @@ In 2006 a group called the [Semantic Web Deployment Working Group](https://www.w
 ## 1. How we write them
 
 Each term is a word in the vocabulary plus a definition, so the project has one agreed meaning for each word. The standard can be found here: [[skos-2009]]. Other kinds of lists live in [[knowledge-based-systems]].
+
+## 2. Ideas we have not built
+
+- [[publish-a-terms-list-to-the-web]] - let a person mark a list public, copy it to S3, and browse every public list from one site.
