@@ -151,8 +151,9 @@ pub fn router(state: AppState) -> Router {
         .route("/v1/reports/overview", get(overview_report))
         .route("/v1/objects/{object_id}/versions", get(list_versions))
         .route("/v1/objects/{object_id}/restore", post(restore_object))
-        // Editor deep links: /k/<system> and /k/<system>/t/<term>. The page
-        // routes itself, so every one of these serves the same HTML.
+        // Editor deep links: /help, /k/<system> and /k/<system>/t/<term>. The
+        // page routes itself, so every one of these serves the same HTML.
+        .route("/help", get(editor))
         .route("/k/{system_id}", get(editor))
         .route("/k/{system_id}/t/{term_id}", get(editor))
         .with_state(state)

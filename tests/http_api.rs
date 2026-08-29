@@ -221,6 +221,7 @@ async fn http_serves_versions_and_editor_deep_links() {
     // Editor deep links serve the page, and the API keeps its own paths.
     for path in [
         "/",
+        "/help",
         &format!("/k/{system_id}"),
         &format!("/k/{system_id}/t/{term_id}"),
     ] {

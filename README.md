@@ -54,9 +54,11 @@ conexus listening on http://127.0.0.1:8787 (no authentication). db=/path/to/cone
 
 | What you want to do | How to do it |
 |---|---|
-| Make a knowledge system | Click **+** in the left rail, pick a type, give it a name |
+| Learn what the pieces are | Click **Help** at the foot of the left rail |
+| Make a knowledge system | Click **+** on a group in the left rail, or **+** at the top to pick a type |
 | Open one | Click its name in the left rail |
-| Hide the left rail | Click the arrow next to the logo. Click it again to bring it back |
+| Hide a whole group | Click the group name, such as **Terms lists** |
+| Hide the left rail | Click the arrow next to the logo. The group icons stay, so you can still get back |
 | Rename one | Click its name in the toolbar and type |
 | Change its status | Use the status box next to the name |
 | Add a word | Click **Add term**. A new row opens at the top of the table |
@@ -80,6 +82,7 @@ Every page has its own address, so you can bookmark a word or paste a link to it
 | Address | Page |
 |---|---|
 | `/` | Home. Opens the first knowledge system |
+| `/help` | What the pieces are, and the kinds of knowledge system that exist |
 | `/k/{system}` | One knowledge system and its terms |
 | `/k/{system}/t/{term}` | One term, with its definition and its full history |
 
@@ -104,7 +107,9 @@ Times are stored in UTC and shown in the time zone of the browser reading them. 
 
 The editor opens read-only, so you can look up a word without anything getting in the way. Editing appears only on the row you are changing. Inside a row, `Enter` saves and `Escape` cancels.
 
-Right now the only knowledge system type is a terms list. The editor is built the same way the API is: when the API gains a type, the type appears in the **+** menu. The whole editor is one HTML page built into the binary, so there is nothing to install and no build step.
+The left rail groups systems by type, so a terms list sits under **Terms lists**. Right now that is the only type, and the Help page lists the other kinds of knowledge system that exist and are not built yet. The editor is built the same way the API is: when the API gains a type, the type gets its own group in the rail and its own card in the **+** dialog.
+
+The whole editor is one HTML page built into the binary, so there is nothing to install and no build step. Its icons come from [Lucide](https://lucide.dev) and are inlined for the same reason.
 
 **Step 4.** Stop the server with `Ctrl+C`.
 
@@ -158,7 +163,7 @@ curl http://127.0.0.1:8787/v1/knowledge-based-systems/$SYSTEM_ID/report
 
 | Method and path | What it does |
 |---|---|
-| `GET /` | The visual editor. `/k/{system}` and `/k/{system}/t/{term}` serve it too |
+| `GET /` | The visual editor. `/help`, `/k/{system}`, and `/k/{system}/t/{term}` serve it too |
 | `GET /logo.png` | The brand mark used by the editor |
 | `GET /v1/lifecycle-statuses` | List draft, published, and deprecation |
 | `GET /v1/knowledge-based-systems` | List every system |
