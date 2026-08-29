@@ -131,6 +131,34 @@ paths:
           content:
             text/html: {}
 
+  /v1/objects/{objectId}/versions:
+    get:
+      summary: List every saved version of one object, oldest first
+      parameters:
+        - in: path
+          name: objectId
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Version rows
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    id: { type: string }
+                    object_id: { type: string }
+                    object_type: { type: string }
+                    version_number: { type: integer }
+                    changed_at: { type: string }
+                    state_json:
+                      type: string
+                      description: The whole object as it was, stored as JSON text
+                    user_id: { type: string, nullable: true }
+
   /v1/objects/{objectId}/restore:
     post:
       summary: Restore an object to an earlier version snapshot

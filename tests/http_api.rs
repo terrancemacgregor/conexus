@@ -139,3 +139,96 @@ async fn ffi_lookup_matches_library() {
     conexus::ffi::conexus_string_free(looked);
     conexus::ffi::conexus_free(handle);
 }
+
+#[tokio::test]
+async fn http_serves_versions_and_editor_deep_links() {
+    let dir = tempfile::tempdir().unwrap();
+    let db = Conexus::open_path(dir.path().join("v.sqlite")).unwrap();
+    db.seed_lookups().unwrap();
+    let app = router(AppState {
+        db: Arc::new(Mutex::new(db)),
+        project_name: "Test".into(),
+    });
+
+    let created = app
+        .clone()
+        .oneshot(
+            Request::post("/v1/knowledge-based-systems")
+                .header("content-type", "application/json")
+                .body(Body::from(
+                    json!({"name":"Glossary","type":"terms-list"}).to_string(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    let system_id = body_json(created).await["id"].as_str().unwrap().to_string();
+
+    let term = app
+        .clone()
+        .oneshot(
+            Request::post(format!("/v1/knowledge-based-systems/{system_id}/items"))
+                .header("content-type", "application/json")
+                .body(Body::from(
+                    json!({"word":"Car","definition":"First."}).to_string(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    let term_id = body_json(term).await["id"].as_str().unwrap().to_string();
+
+    app.clone()
+        .oneshot(
+            Request::patch(format!(
+                "/v1/knowledge-based-systems/{system_id}/items/{term_id}"
+            ))
+            .header("content-type", "application/json")
+            .body(Body::from(json!({"definition":"Second."}).to_string()))
+            .unwrap(),
+        )
+        .await
+        .unwrap();
+
+    let versions = app
+        .clone()
+        .oneshot(
+            Request::get(format!("/v1/objects/{term_id}/versions"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(versions.status(), StatusCode::OK);
+    let rows = body_json(versions).await;
+    let rows = rows.as_array().unwrap();
+    assert_eq!(rows.len(), 2);
+    assert_eq!(rows[0]["version_number"], 1);
+    assert_eq!(rows[1]["version_number"], 2);
+    assert!(rows[1]["state_json"].as_str().unwrap().contains("Second."));
+
+    // Editor deep links serve the page, and the API keeps its own paths.
+    for path in ["/", &format!("/{system_id}"), &format!("/{system_id}/{term_id}")] {
+        let page = app
+            .clone()
+            .oneshot(Request::get(path).body(Body::empty()).unwrap())
+            .await
+            .unwrap();
+        assert_eq!(page.status(), StatusCode::OK, "deep link {path}");
+    }
+    let logo = app
+        .clone()
+        .oneshot(Request::get("/logo.png").body(Body::empty()).unwrap())
+        .await
+        .unwrap();
+    assert_eq!(logo.status(), StatusCode::OK);
+    let systems = app
+        .oneshot(
+            Request::get("/v1/knowledge-based-systems")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(systems.status(), StatusCode::OK);
+}

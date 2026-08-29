@@ -102,7 +102,12 @@ pub fn router(state: AppState) -> Router {
             get(system_report),
         )
         .route("/v1/reports/overview", get(overview_report))
+        .route("/v1/objects/{object_id}/versions", get(list_versions))
         .route("/v1/objects/{object_id}/restore", post(restore_object))
+        // Editor deep links. The page routes itself, so every one of these
+        // serves the same HTML. Static segments such as /v1 win over these.
+        .route("/{system_id}", get(editor))
+        .route("/{system_id}/{term_id}", get(editor))
         .with_state(state)
 }
 
@@ -273,6 +278,14 @@ async fn overview_report(State(state): State<AppState>) -> Result<impl IntoRespo
         [(header::CONTENT_TYPE, "text/html; charset=utf-8")],
         html,
     ))
+}
+
+async fn list_versions(
+    State(state): State<AppState>,
+    Path(object_id): Path<String>,
+) -> Result<impl IntoResponse, ConexusError> {
+    let db = state.db.lock().expect("db lock");
+    Ok(Json(db.list_versions(&object_id)?))
 }
 
 async fn restore_object(

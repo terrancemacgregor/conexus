@@ -14,7 +14,7 @@ We do not ship a company's words from here. A company keeps its own terms in its
 
 | Step | Page | Ships | Start it when |
 |---|---|---|---|
-| 1 | [[github-releases]] | Binaries, the C header, the OpenAPI file, checksums | Now |
+| 1 | [[github-releases]] | The macOS arm64 build, the C header, the OpenAPI file, checksums | Now |
 | 2 | [[crates-io]] | The Rust crate `conexus` | The API stops changing every week |
 | 3 | [[npm]] | The JavaScript client | A web project asks for it |
 | 4 | [[pypi]] | The Python client | A Python project asks for it |

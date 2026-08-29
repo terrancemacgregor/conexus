@@ -59,12 +59,27 @@ conexus listening on http://127.0.0.1:8787 (no authentication). db=/path/to/cone
 | Rename one | Click its name in the toolbar and type |
 | Change its status | Use the status box next to the name |
 | Add a word | Click **Add term**. A new row opens at the top of the table |
-| Change a word | Click the pencil on that row, or double click the row |
+| Open one word on its own page | Click the word |
+| Change a word in the table | Click the pencil on that row, or double click the row |
 | Remove a word | Click the cross on that row |
 | Find a word | Type in the search box, or press `/` |
 | Sort the table | Click **Word**, **Definition**, or **Status** in the header |
+| See what a word used to say | Open the word. Its history is under the definition |
+| Undo a bad edit | Click **Restore** on an older version |
 | See the branded report | Open the **...** menu, then **Open report** |
 | See every system at once | Click **Overview report** in the top right |
+
+### Page addresses
+
+Every page has its own address, so you can bookmark a word or paste a link to it.
+
+| Address | Page |
+|---|---|
+| `/` | Home. Opens the first knowledge system |
+| `/{system}` | One knowledge system and its terms |
+| `/{system}/{term}` | One term, with its definition and its full history |
+
+Each part is a real id, shortened to the first 8 characters the way git shortens a commit hash. If two ids ever started with the same 8 characters, the editor uses more of them. A full id always works too, so a link never breaks.
 
 The editor opens read-only, so you can look up a word without anything getting in the way. Editing appears only on the row you are changing. Inside a row, `Enter` saves and `Escape` cancels.
 
@@ -122,7 +137,8 @@ curl http://127.0.0.1:8787/v1/knowledge-based-systems/$SYSTEM_ID/report
 
 | Method and path | What it does |
 |---|---|
-| `GET /` | The visual editor |
+| `GET /` | The visual editor. `/{system}` and `/{system}/{term}` serve it too |
+| `GET /logo.png` | The brand mark used by the editor |
 | `GET /v1/lifecycle-statuses` | List draft, published, and deprecation |
 | `GET /v1/knowledge-based-systems` | List every system |
 | `POST /v1/knowledge-based-systems` | Make a system |
@@ -136,6 +152,7 @@ curl http://127.0.0.1:8787/v1/knowledge-based-systems/$SYSTEM_ID/report
 | `DELETE /v1/knowledge-based-systems/{id}/items/{itemId}` | Remove one term |
 | `GET /v1/knowledge-based-systems/{id}/report` | Branded HTML for one list |
 | `GET /v1/reports/overview` | Branded HTML for every list |
+| `GET /v1/objects/{objectId}/versions` | List every saved version of one object, oldest first |
 | `POST /v1/objects/{objectId}/restore` | Put an object back to an earlier version |
 
 Error codes:
