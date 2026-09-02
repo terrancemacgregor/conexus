@@ -12,7 +12,7 @@ set -euo pipefail
 
 PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DB_PATH="$PROJECT_ROOT/conexus.sqlite"
-CONNECTION_NAME="conexus (ebedded-dictionary)"
+CONNECTION_NAME="conexus"
 DBEAVER_APP="/Applications/DBeaver.app"
 DBEAVER_BIN="$DBEAVER_APP/Contents/MacOS/dbeaver"
 

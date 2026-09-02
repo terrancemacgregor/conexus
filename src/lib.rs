@@ -2,6 +2,7 @@
 //! The first knowledge type is a terms list.
 
 pub mod error;
+pub mod extract;
 pub mod ffi;
 pub mod http;
 pub mod models;
@@ -9,11 +10,12 @@ pub mod report;
 pub mod store;
 
 pub use error::{ConexusError, Result};
+pub use extract::{Candidate, ProviderConfig, PROVIDERS};
 pub use models::{
     KnowledgeBasedSystem, LifecycleStatus, Term, TestData, VersionRow, LIFECYCLE_DEPRECATION_ID,
     LIFECYCLE_DRAFT_ID, LIFECYCLE_PUBLISHED_ID, TYPE_TERMS_LIST,
 };
-pub use report::{ReportHeader, ReportOutput};
+pub use report::{ReportFragment, ReportHeader, ReportInfo, ReportOutput, ReportScope, REPORTS};
 pub use store::{default_db_path, Conexus};
 
 #[cfg(test)]
@@ -32,7 +34,7 @@ mod tests {
     #[test]
     fn creates_database_and_schema() {
         let (conexus, _dir) = open_temp();
-        assert_eq!(conexus.schema_version().unwrap(), 2);
+        assert_eq!(conexus.schema_version().unwrap(), 5);
         let statuses = conexus.list_lifecycle_statuses().unwrap();
         let names: Vec<_> = statuses
             .iter()
@@ -60,7 +62,7 @@ mod tests {
     fn sprint_loop_car_engine_tire() {
         let (conexus, _dir) = open_temp();
         let system = conexus
-            .create_system("Glossary", TYPE_TERMS_LIST, "en", LIFECYCLE_DRAFT_ID, Some("tester"))
+            .create_system("Glossary", "What we call things.", TYPE_TERMS_LIST, "en", LIFECYCLE_DRAFT_ID, Some("tester"))
             .unwrap();
 
         let car = conexus
@@ -131,7 +133,7 @@ mod tests {
         assert!(conexus.latest_version_number(&tire.id).unwrap() >= 2);
 
         let other = conexus
-            .create_system("Other", "taxonomy", "en", LIFECYCLE_DRAFT_ID, None)
+            .create_system("Other", "", "taxonomy", "en", LIFECYCLE_DRAFT_ID, None)
             .unwrap();
         let rejected = conexus.create_term(&other.id, "Car", "Should fail.", LIFECYCLE_DRAFT_ID, None);
         assert!(matches!(rejected, Err(ConexusError::NotTermsList)));
@@ -141,10 +143,10 @@ mod tests {
     fn system_rename_and_delete() {
         let (conexus, _dir) = open_temp();
         let system = conexus
-            .create_system("Old", TYPE_TERMS_LIST, "en", LIFECYCLE_DRAFT_ID, None)
+            .create_system("Old", "", TYPE_TERMS_LIST, "en", LIFECYCLE_DRAFT_ID, None)
             .unwrap();
         let renamed = conexus
-            .update_system(&system.id, Some("New"), None, None, Some("tester"))
+            .update_system(&system.id, Some("New"), None, None, None, None, Some("tester"))
             .unwrap();
         assert_eq!(renamed.knowledge_based_system_name, "New");
         conexus.delete_system(&system.id).unwrap();
@@ -158,10 +160,10 @@ mod tests {
     fn lookup_stays_inside_one_system() {
         let (conexus, _dir) = open_temp();
         let a = conexus
-            .create_system("A", TYPE_TERMS_LIST, "en", LIFECYCLE_DRAFT_ID, None)
+            .create_system("A", "", TYPE_TERMS_LIST, "en", LIFECYCLE_DRAFT_ID, None)
             .unwrap();
         let b = conexus
-            .create_system("B", TYPE_TERMS_LIST, "en", LIFECYCLE_DRAFT_ID, None)
+            .create_system("B", "", TYPE_TERMS_LIST, "en", LIFECYCLE_DRAFT_ID, None)
             .unwrap();
         conexus
             .create_term(&a.id, "Car", "From A.", LIFECYCLE_DRAFT_ID, None)
@@ -186,14 +188,14 @@ mod tests {
         let conexus = Conexus::open_path(&path).unwrap();
         conexus.seed_lookups().unwrap();
         assert!(path.exists());
-        assert_eq!(conexus.schema_version().unwrap(), 2);
+        assert_eq!(conexus.schema_version().unwrap(), 5);
     }
 
     #[test]
     fn restore_term_from_earlier_version() {
         let (conexus, _dir) = open_temp();
         let system = conexus
-            .create_system("Glossary", TYPE_TERMS_LIST, "en", LIFECYCLE_DRAFT_ID, Some("tester"))
+            .create_system("Glossary", "What we call things.", TYPE_TERMS_LIST, "en", LIFECYCLE_DRAFT_ID, Some("tester"))
             .unwrap();
         let tire = conexus
             .create_term(&system.id, "Tire", "Original.", LIFECYCLE_PUBLISHED_ID, None)

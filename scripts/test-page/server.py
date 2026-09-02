@@ -89,7 +89,9 @@ class Handler(BaseHTTPRequestHandler):
             with open(INDEX, "r", encoding="utf-8") as fh:
                 self._send(200, fh.read(), "text/html; charset=utf-8")
         elif path == "/health":
-            self._send(200, json.dumps({"ok": True}), "application/json")
+            # "here" lets the start script tell a live server for this folder from
+            # a stale one left behind by an older path.
+            self._send(200, json.dumps({"ok": True, "here": HERE}), "application/json")
         else:
             self._send(404, "not found", "text/plain; charset=utf-8")
 

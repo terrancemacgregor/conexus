@@ -33,15 +33,12 @@ docs/design/assets/
     conexus-logo-dark-128.png
 
   favicon/                   <- BUILT. Do not edit.
-    favicon.svg                   one file, switches colour by itself
-    favicon-light-16.png          16, 32 and 48, for light backgrounds
-    favicon-light-32.png
-    favicon-light-48.png
-    favicon-dark-16.png           the same three, for dark backgrounds
-    favicon-dark-32.png
-    favicon-dark-48.png
+    favicon.svg                   the icon, one version for every background
+    favicon-16.png                16, 32 and 48
+    favicon-32.png
+    favicon-48.png
     favicon.ico                   16, 32 and 48 packed into one file
-    apple-touch-icon.png          180 square, solid white behind it
+    apple-touch-icon.png          180 square
     icon-192.png                  for Android and installed web apps
     icon-512.png
 ```
@@ -63,7 +60,7 @@ The script rewrites `logo/`, `favicon/`, and the copies the binary embeds under 
 2. The name says what it is, then the variant, then the size:
    `conexus-logo-dark-256.png`.
 3. "light" and "dark" name the **background the file goes on**, not the colour of the
-   ink. `favicon-dark-32.png` goes on a dark background, so its ink is light blue.
+   ink. `conexus-logo-dark-256.png` goes on a dark background, so its ink is white.
 
 ---
 
@@ -108,52 +105,45 @@ show the C with its three nodes alone. Everything from 32 pixels up keeps them.
 
 ### How light and dark mode works
 
-Browsers do not all support the same trick, so there are three layers. Each browser takes
-the best one it understands.
+The favicon is one file for every background: the mark in white on a solid brand blue
+tile, with rounded corners.
 
-**Layer 1: one SVG that switches itself.** A media query inside the file changes the
-colour when the system is in dark mode. Chrome, Edge, Firefox and Safari 16.4 and newer
-all handle this.
+An earlier version had no tile. It was blue ink on nothing, with a media query that
+switched the ink to white in dark mode. That does not work, and it is worth writing down
+why. A browser can run a **dark theme**, so the strip behind the tab is nearly black,
+while the page and the operating system are still in **light mode**. The media query asks
+about the second thing and never fires, so the icon sits dark blue on near black and
+disappears. There is no way for an icon to ask what colour the tab strip is.
+
+A tile solves it by carrying its own background. The icon then reads the same in any
+theme, on any platform, at any size, and there is one file to look at instead of a set to
+choose between. This is what every other product does, and for the same reason.
 
 ```svg
 <style>
-  .mark { color: #0A4C86; }
+  .tile { color: #0A4C86; }
+  .mark { color: #FFFFFF; }
   .link { color: #FF751F; }
-  @media (prefers-color-scheme: dark) {
-    .mark { color: #5AA9E6; }
-  }
 </style>
 ```
 
 Every shape is drawn with `currentColor`, so one rule repaints the whole mark and the arc
 can keep `fill="none"` without a fill rule fighting it.
 
-**Layer 2: PNG files, one set per mode.** For browsers that will not draw an SVG icon.
-
-**Layer 3: `favicon.ico`.** The old reliable fallback, light mode only, because the ICO
-format cannot switch. Browsers that old have no dark mode anyway.
+The PNG files are for browsers that will not draw an SVG icon. `favicon.ico` is the old
+reliable fallback. All of them hold the same picture.
 
 This is what `src/ui/index.html` asks for:
 
 ```html
-<link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="icon" href="/favicon-light-32.png" type="image/png" media="(prefers-color-scheme: light)">
-<link rel="icon" href="/favicon-dark-32.png" type="image/png" media="(prefers-color-scheme: dark)">
-<link rel="alternate icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
-<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="icon" href="/favicon.svg?v=3" type="image/svg+xml">
+<link rel="icon" href="/favicon-32.png?v=3" type="image/png" sizes="32x32">
+<link rel="alternate icon" href="/favicon.ico?v=3" sizes="16x16 32x32 48x48">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png?v=3">
 ```
 
-One honest warning: the `media` attribute on a `<link rel="icon">` is not part of any
-standard. Chrome and Firefox respect it. Safari ignores it. That is why the SVG comes
-first. Safari 16.4 and newer takes the SVG and switches correctly. Older Safari falls
-back to the ICO and shows the light version on a dark tab bar, which is readable, just
-not ideal.
-
-### The Apple touch icon is the odd one out
-
-`apple-touch-icon.png` is 180 by 180 with **no transparency**, because iOS paints a black
-box behind a transparent icon. It gets a solid white square with the mark inside about 80
-percent of it.
+Browsers cache a favicon hard, and a changed file at the same address often does not
+arrive. Raise the `v` number whenever the icon changes.
 
 ---
 
@@ -166,10 +156,9 @@ one, with a one day cache header:
 | Route | File |
 |---|---|
 | `/logo.png` | the header mark |
-| `/favicon.svg` | the self switching icon |
+| `/favicon.svg` | the icon |
 | `/favicon.ico` | the old fallback |
-| `/favicon-light-32.png` | light background bitmap |
-| `/favicon-dark-32.png` | dark background bitmap |
+| `/favicon-32.png` | the bitmap version |
 | `/apple-touch-icon.png` | iOS home screen |
 
 The build script copies those files into `src/ui/` so `include_bytes!` can find them.

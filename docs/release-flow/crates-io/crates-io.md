@@ -28,7 +28,7 @@ Install
   cargo add conexus
 
 Documentation   docs.rs/conexus
-Repository      github.com/terrancemacgregor/ebedded-dictionary
+Repository      github.com/terrancemacgregor/conexus
 License         MIT
 Owners          terrancemacgregor
 ```

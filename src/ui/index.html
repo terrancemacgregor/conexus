@@ -4,14 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Conexus</title>
-<!-- The SVG comes first because it carries its own light and dark rule. The two
-     PNG files cover browsers that will not draw an SVG icon but do read the
-     media hint. The ICO is the last resort and is light mode only. -->
-<link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="icon" href="/favicon-light-32.png" type="image/png" media="(prefers-color-scheme: light)">
-<link rel="icon" href="/favicon-dark-32.png" type="image/png" media="(prefers-color-scheme: dark)">
-<link rel="alternate icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
-<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<!-- One icon for every background: a white mark on a solid brand blue tile. A
+     browser can run a dark theme while the page is in light mode, so an icon
+     that switches on prefers-color-scheme guesses wrong and washes out. The
+     PNG covers browsers that will not draw an SVG icon, and the ICO is the
+     last resort. The v marks are there so a changed icon actually arrives. -->
+<link rel="icon" href="/favicon.svg?v=3" type="image/svg+xml">
+<link rel="icon" href="/favicon-32.png?v=3" type="image/png" sizes="32x32">
+<link rel="alternate icon" href="/favicon.ico?v=3" sizes="16x16 32x32 48x48">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png?v=3">
 <style>
   :root {
     --brand: #0a4c86;
@@ -130,6 +131,15 @@
   .words-list button.on { background: var(--brand-soft); color: var(--brand); font-weight: 600; }
   .words-list .none { padding: 8px 9px; font-size: 13px; color: var(--muted); }
 
+  /* A rail of pages, used by the documentation. Same look as the word rail,
+     with room for one level of nesting. */
+  .words-head .rail-title {
+    font-size: 11px; font-weight: 700; letter-spacing: 0.8px;
+    text-transform: uppercase; color: var(--muted); padding: 0 5px;
+  }
+  .words-list button.kid { padding-left: 24px; font-size: 13px; }
+  .words-list button .lead { color: var(--muted); margin-right: 6px; }
+
   /* ---- lucide icons ---- */
   .ic { flex: none; display: block; }
   .ic-inline { display: inline-block; vertical-align: -2px; }
@@ -146,7 +156,7 @@
   .group-head .twist { color: var(--muted); transition: transform 0.12s ease; }
   .group-head.shut .twist { transform: rotate(-90deg); }
   .group-head .type-ic { color: var(--brand); }
-  .group-head .label { flex: 1; text-align: left; }
+  .group-head .label { flex: 1; min-width: 0; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .group-head .tally { color: var(--muted); font-weight: 600; font-size: 11px; }
   .group-head .add { color: var(--muted); border-radius: 5px; padding: 2px; display: flex; }
   .group-head .add:hover { background: var(--edge); color: var(--text); }
@@ -155,7 +165,13 @@
 
   /* Collapsed rail: a strip of type icons you can still click. */
   .strip { display: none; flex-direction: column; align-items: center; gap: 4px; padding: 6px 0; }
-  .rail.tight .strip { display: flex; }
+  /* The strip takes the space the list gave up, so the feet of the rail stay
+     at the foot instead of riding up under the icons. */
+  .rail.tight .strip { display: flex; flex: 1; overflow-y: auto; }
+  /* Closed, the whole rail is one big button: click it anywhere to open it.
+     So there is nothing to hunt for, the toggle itself steps out of the way. */
+  .rail.tight { cursor: pointer; }
+  .rail.tight #rail-toggle { display: none; }
   .strip button {
     background: transparent; border: 0; border-radius: 7px;
     padding: 7px; color: var(--muted); display: flex;
@@ -166,37 +182,218 @@
   .rail.tight .foot-link { width: auto; padding: 7px; justify-content: center; }
   .rail.tight .foot-link span:not(.glyph) { display: none; }
 
-  /* ---- help page ---- */
-  .help { max-width: 780px; margin: 0 auto; padding: 26px 24px 64px; }
-  .help h2 { margin: 0 0 6px; font-size: 24px; font-weight: 700; letter-spacing: -0.3px; }
-  .help .lede { margin: 0 0 26px; font-size: 15px; color: #48566a; line-height: 1.6; }
-  .help section { margin-bottom: 28px; }
-  .help h3 {
+  /* ---- documentation page ---- */
+  /* Every page in the middle panel starts at the same left edge as the
+     toolbar and the table, and stops at a width that is comfortable to read.
+     Centred columns float away from that edge and look accidental. */
+  .docs { max-width: 780px; padding: 26px 24px 64px; }
+  .docs h2 { margin: 0 0 6px; font-size: 24px; font-weight: 700; letter-spacing: -0.3px; }
+  .docs .lede { margin: 0 0 26px; font-size: 15px; color: #48566a; line-height: 1.6; }
+  .docs section { margin-bottom: 28px; }
+  .docs h3 {
     font-size: 11px; font-weight: 700; letter-spacing: 0.8px; text-transform: uppercase;
     color: var(--muted); margin: 0 0 10px;
   }
-  .help p { margin: 0 0 10px; line-height: 1.6; }
-  .help .card {
+  .docs p { margin: 0 0 10px; line-height: 1.6; }
+  .docs .card {
     background: var(--panel); border: 1px solid var(--edge); border-radius: 9px;
     padding: 14px 16px; margin-bottom: 10px;
   }
-  .help .card h4 { margin: 0 0 4px; font-size: 14px; font-weight: 700; display: flex; align-items: center; gap: 7px; }
-  .help .card h4 .ic { color: var(--brand); }
-  .help .card p { margin: 0; color: #48566a; font-size: 13.5px; }
-  .help .eg {
+  .docs .card h4 { margin: 0 0 4px; font-size: 14px; font-weight: 700; display: flex; align-items: center; gap: 7px; }
+  .docs .card h4 .ic { color: var(--brand); }
+  .docs .card p { margin: 0; color: #48566a; font-size: 13.5px; }
+  .docs .eg {
     margin-top: 8px; padding-left: 10px; border-left: 2px solid var(--accent);
     font-size: 12.5px; color: var(--muted);
   }
-  .help .eg b { color: #48566a; }
-  .help table { border: 1px solid var(--edge); border-radius: 9px; overflow: hidden; }
-  .help td, .help th { font-size: 13px; }
-  .help th { position: static; }
-  .help td:first-child { font-weight: 600; width: 32%; }
-  .help code {
+  .docs .eg b { color: #48566a; }
+  .docs table { border: 1px solid var(--edge); border-radius: 9px; overflow: hidden; }
+  .docs td, .docs th { font-size: 13px; }
+  .docs th { position: static; }
+  .docs td:first-child { font-weight: 600; width: 32%; }
+  .docs a { color: var(--brand); }
+  .docs a:hover { color: #0d5b9f; }
+  .docs button.card {
+    display: flex; align-items: center; gap: 10px; width: 100%; text-align: left;
+    cursor: pointer;
+  }
+  .docs button.card:hover { border-color: var(--brand); background: #fbfcfd; }
+  .docs button.card .body { flex: 1; min-width: 0; }
+  .docs button.card .body b { display: block; font-size: 14px; }
+  .docs button.card .body span { display: block; font-size: 13px; color: #48566a; margin-top: 2px; }
+  .docs button.card .go { color: var(--muted); flex: none; }
+  .docs .sources { margin: 0; padding-left: 18px; }
+  .docs .sources li { margin-bottom: 5px; font-size: 13.5px; line-height: 1.5; }
+  .docs code {
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px;
     background: var(--edge-soft); padding: 1px 5px; border-radius: 4px;
   }
-  .help .soon { font-size: 11px; font-weight: 600; color: var(--muted); background: var(--edge-soft); border: 1px solid var(--edge); border-radius: 999px; padding: 1px 7px; margin-left: auto; }
+  .docs .soon { font-size: 11px; font-weight: 600; color: var(--muted); background: var(--edge-soft); border: 1px solid var(--edge); border-radius: 999px; padding: 1px 7px; margin-left: auto; }
+
+  /* ---- the API page ---- */
+  .api { padding: 22px 24px 64px; }
+  .api h2 { margin: 0 0 6px; font-size: 22px; font-weight: 700; letter-spacing: -0.3px; }
+  .api .lede { margin: 0 0 22px; font-size: 14px; color: #48566a; line-height: 1.6; }
+  .api .call {
+    background: var(--panel); border: 1px solid var(--edge); border-radius: 9px;
+    padding: 11px 14px; margin-bottom: 9px;
+  }
+  .api .call .what { margin: 6px 0 0; font-size: 13px; color: #48566a; line-height: 1.5; }
+  .line { display: flex; align-items: center; gap: 10px; }
+  .line .spacer { flex: 1; }
+  .method {
+    font-size: 11px; font-weight: 700; letter-spacing: 0.6px; border-radius: 5px;
+    padding: 2px 7px; flex: none; color: #fff; background: var(--muted);
+  }
+  .method.get { background: #15803d; }
+  .method.post { background: var(--brand); }
+  .method.patch { background: #a16207; }
+  .method.delete { background: var(--danger); }
+  .path {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px;
+    color: var(--text); overflow-wrap: anywhere;
+  }
+
+  /* ---- running one address ---- */
+  .winbody { overflow: auto; padding: 16px 20px 20px; }
+  .callwin .line { margin-bottom: 14px; }
+  .callwin .field { margin-bottom: 12px; }
+  .callwin label {
+    display: block; font-size: 11px; font-weight: 700; letter-spacing: 0.6px;
+    text-transform: uppercase; color: var(--muted); margin: 0 0 4px;
+  }
+  .callwin input, .callwin textarea {
+    width: 100%; padding: 8px 10px; border: 1px solid var(--edge); border-radius: 7px;
+    background: #fff; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px;
+  }
+  .callwin textarea.body { min-height: 120px; resize: vertical; line-height: 1.5; }
+  .callwin input:focus, .callwin textarea:focus { outline: 2px solid var(--brand-soft); border-color: var(--brand); }
+  .callwin .doing { display: flex; align-items: center; gap: 10px; margin-top: 4px; }
+  .callwin .doing .spacer { flex: 1; }
+  .callwin .warn { font-size: 12px; color: var(--warn); }
+  .callwin .answer { margin-top: 16px; border-top: 1px solid var(--edge-soft); padding-top: 12px; }
+  .callwin .waiting { font-size: 13px; color: var(--muted); }
+  .callwin .status {
+    display: flex; align-items: baseline; gap: 10px;
+    font-size: 13px; font-weight: 700; margin-bottom: 8px;
+  }
+  .callwin .status.ok { color: var(--ok); }
+  .callwin .status.bad { color: var(--danger); }
+  .callwin .status .kind { font-weight: 400; color: var(--muted); font-size: 12px; }
+  .callwin pre.out {
+    margin: 0; padding: 12px 14px; background: #0f1b28; color: #e6edf3; border-radius: 8px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px;
+    line-height: 1.5; max-height: 46vh; overflow: auto; white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  /* ---- reports ---- */
+  /* ---- tools ---- */
+  .tool { padding: 22px 24px 64px; }
+  .tool h2 { margin: 0 0 6px; font-size: 22px; font-weight: 700; letter-spacing: -0.3px; }
+  .tool .lede { margin: 0 0 22px; font-size: 14px; color: #48566a; line-height: 1.6; max-width: 780px; }
+  .tool section { margin-bottom: 26px; }
+  .tool h3 {
+    margin: 0 0 10px; font-size: 11px; font-weight: 700;
+    letter-spacing: 0.8px; text-transform: uppercase; color: var(--muted);
+  }
+  .tool .field { margin-bottom: 16px; max-width: 620px; }
+  .tool .field > label {
+    display: flex; align-items: baseline; gap: 10px;
+    font-size: 13px; font-weight: 600; margin-bottom: 4px;
+  }
+  .tool .field > label .spacer { flex: 1; }
+  .tool input, .tool select, .tool textarea {
+    width: 100%; border: 1px solid var(--edge); border-radius: 7px;
+    padding: 7px 9px; font: inherit; font-size: 13.5px;
+    background: var(--panel); color: var(--text);
+  }
+  .tool input:focus, .tool select:focus, .tool textarea:focus {
+    outline: 2px solid var(--brand-soft); border-color: var(--brand);
+  }
+  .tool input[type="checkbox"] { width: auto; }
+  .tool .hint { font-size: 12px; color: var(--muted); margin: 5px 0 0; line-height: 1.5; max-width: 620px; }
+  .tool .hint a { color: var(--brand); }
+  .tool .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .tool .row .spacer { flex: 1; }
+  /* A box that says something happened. The words carry the meaning, so the box
+     itself stays plain and only the text takes a colour. */
+  .tool .say {
+    border: 1px solid var(--edge); border-radius: 8px; background: var(--panel);
+    padding: 10px 12px; font-size: 13px; line-height: 1.5; margin-bottom: 16px;
+    max-width: 780px;
+  }
+  .tool .say.warn { color: var(--warn); }
+  .tool .say.bad { color: var(--danger); }
+  .tool .say.ok { color: var(--ok); }
+  .tool .say button.link {
+    background: none; border: 0; padding: 0; font: inherit;
+    color: var(--brand); text-decoration: underline;
+  }
+  .tool .drop {
+    border: 1px dashed #c3cad3; border-radius: 10px; background: var(--panel);
+    padding: 28px 20px; text-align: center; color: var(--muted); font-size: 13px;
+    max-width: 780px;
+  }
+  .tool .drop.over { border-color: var(--brand); background: var(--brand-soft); }
+  .tool .drop b { display: block; color: var(--text); font-size: 14px; margin-bottom: 4px; }
+  .tool .drop .btn { margin-top: 12px; }
+  .tool .found { border: 1px solid var(--edge); border-radius: 9px; overflow: hidden; }
+  .tool .found thead th { position: static; }
+  .tool .found td { font-size: 13px; }
+  .tool .found td.pick { width: 34px; text-align: center; }
+  .tool .found td.pick input { width: auto; }
+  .tool .found td.wordcol { width: 19%; font-weight: 600; overflow-wrap: anywhere; }
+  .tool .found td.state { width: 96px; }
+  .tool .found td.body { overflow-wrap: anywhere; }
+  .tool .found .src {
+    display: block; margin-top: 4px; font-size: 11.5px; color: var(--muted);
+    overflow-wrap: anywhere;
+    display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2;
+    -webkit-box-orient: vertical; overflow: hidden;
+  }
+  .tool .found .was { display: block; margin-top: 5px; font-size: 12px; color: var(--muted); }
+  .tool .found .was b { color: var(--text); font-weight: 600; }
+  .tool .found tr.off td { opacity: 0.5; }
+  .tool .stack { display: flex; align-items: center; gap: 14px; font-size: 13px; color: var(--muted); margin-bottom: 12px; }
+  .tool .stack b { color: var(--text); }
+
+  .report { padding: 22px 24px 56px; }
+  .report h2 { margin: 0 0 6px; font-size: 22px; font-weight: 700; letter-spacing: -0.3px; }
+  .report .lede { margin: 0 0 22px; font-size: 14px; color: #48566a; line-height: 1.6; }
+  .report h3 {
+    font-size: 11px; font-weight: 700; letter-spacing: 0.8px; text-transform: uppercase;
+    color: var(--muted); margin: 0 0 10px;
+  }
+  .report section { margin-bottom: 26px; }
+  .report .muted { color: var(--muted); font-size: 13px; margin: 0 0 12px; }
+  .report table {
+    border: 1px solid var(--edge); border-radius: 9px; overflow: hidden; font-size: 13px;
+  }
+  .report thead th { position: static; }
+  /* The first column holds one word or one id, and a word is never split in
+     half to make room. Only the column of writing wraps, and it only breaks
+     inside a word when that word is too long for the whole column. */
+  .report td:first-child, .report th:first-child { white-space: nowrap; width: 1%; }
+  .report td { overflow-wrap: break-word; }
+  .report .card {
+    display: flex; gap: 11px; align-items: flex-start; width: 100%; text-align: left;
+    background: var(--panel); border: 1px solid var(--edge); border-radius: 9px;
+    padding: 13px 15px; margin-bottom: 9px; color: var(--text);
+  }
+  .report button.card:hover { border-color: var(--brand); background: #fbfcfd; }
+  .report .card .mark { color: var(--brand); padding-top: 2px; flex: none; }
+  .report .card .cbody { flex: 1; min-width: 0; }
+  .report .card .t { font-weight: 700; display: block; }
+  .report .card .x { display: block; margin-top: 2px; font-size: 13px; color: #48566a; }
+  .report .picks { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; }
+  .report .picks button {
+    background: var(--edge-soft); border: 1px solid var(--edge); border-radius: 999px;
+    padding: 3px 11px; font-size: 12px; font-weight: 600; color: #48566a;
+  }
+  .report .picks button:hover { background: var(--brand-soft); border-color: var(--brand); color: var(--brand); }
+  .report .picks .empty { font-size: 12px; color: var(--muted); font-style: italic; }
+  .report .loading { padding: 30px 0; color: var(--muted); font-size: 13px; }
 
   /* ---- icon button ---- */
   .icon {
@@ -219,19 +416,107 @@
     background: var(--panel);
     border-bottom: 1px solid var(--edge);
   }
+  /* Nothing in the bar may grow to push the rest of it off screen. A flex item
+     is at least as wide as its content unless it is told otherwise, which is
+     how one long pasted word can take the whole bar. min-width: 0 stops that. */
+  .bar > * { flex: none; min-width: 0; }
   .bar h1 {
     margin: 0; font-size: 14px; font-weight: 600;
     max-width: 32ch; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-    padding: 3px 6px; border-radius: 5px; border: 1px solid transparent; cursor: text;
+    padding: 3px 7px; margin-left: -7px; border-radius: 6px; cursor: pointer;
   }
-  .bar h1:hover { border-color: var(--edge); }
+  .bar h1:hover { background: var(--edge-soft); color: var(--brand); }
   .bar .spacer { flex: 1; }
   .bar .count { font-size: 12px; color: var(--muted); white-space: nowrap; }
-  .trail { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
+  .bar .trail { display: flex; align-items: baseline; gap: 6px; min-width: 0; flex: 0 1 auto; }
   .trail a { color: var(--muted); font-size: 13px; text-decoration: none; white-space: nowrap; }
   .trail a:hover { color: var(--brand); text-decoration: underline; }
   .trail .sep { color: #c3cad3; }
-  .trail .leaf { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .trail .leaf {
+    font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    max-width: 44ch;
+  }
+
+  /* Tabs sit beside the name, so About is one click from the words and the
+     words are not sharing their bar with anything about the system. */
+  .bar .tabs { display: flex; flex: none; }
+  .bar .tabs button {
+    background: transparent; border: 1px solid var(--edge); border-radius: 6px;
+    padding: 4px 12px; font-size: 13px; font-weight: 600; color: var(--muted);
+  }
+  .bar .tabs button:hover { background: var(--edge-soft); color: var(--text); border-color: #b6c1cd; }
+
+  /* Everything for working the table, directly above the table. */
+  .tools {
+    flex: none; background: var(--panel); border-bottom: 1px solid var(--edge);
+    padding: 7px 12px; display: flex; align-items: center; gap: 10px;
+  }
+  .tools > * { flex: none; }
+  .tools .spacer { flex: 1; }
+  .tools .search input { width: 260px; }
+  .tools .count { font-size: 12px; color: var(--muted); white-space: nowrap; }
+  .tools .where {
+    font-size: 13px; font-weight: 600; min-width: 0; overflow: hidden;
+    text-overflow: ellipsis; white-space: nowrap; max-width: 50ch;
+  }
+  .icon:disabled { opacity: 0.3; cursor: default; }
+  .icon:disabled:hover { background: transparent; color: var(--muted); }
+
+  .saved, .tally { font-size: 11px; color: var(--muted); white-space: nowrap; }
+  .tally.over { color: var(--danger); font-weight: 600; }
+  .saved.working { color: var(--warn); }
+  .saved.bad { color: var(--danger); }
+
+  /* ---- the page about one knowledge system ---- */
+  /* Boxes you type in and tables fill the panel. Stopping them part way
+     across leaves a ragged edge with nothing to explain it. */
+  .page { padding: 22px 24px 64px; }
+  .page h2 {
+    margin: 0 0 4px; font-size: 22px; font-weight: 700; letter-spacing: -0.3px;
+    overflow-wrap: anywhere; display: flex; align-items: baseline; gap: 14px;
+  }
+  /* The name reads as the heading it is until you click into it. */
+  .page input.namebox {
+    flex: 1; min-width: 0; font-size: 22px; font-weight: 700; letter-spacing: -0.3px;
+    padding: 2px 8px; margin-left: -9px; background: transparent; color: var(--text);
+    border: 1px solid transparent; border-radius: 7px; cursor: text;
+    transition: background 0.1s ease, border-color 0.1s ease;
+  }
+  .page input.namebox:hover { background: var(--edge-soft); }
+  .page input.namebox:focus {
+    background: var(--panel); border-color: var(--brand); outline: 2px solid var(--brand-soft);
+  }
+  .page .tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 24px; }
+  .page section textarea { margin-left: -12px; }
+  .page section { margin-bottom: 26px; }
+  .page h3 {
+    font-size: 11px; font-weight: 700; letter-spacing: 0.8px; text-transform: uppercase;
+    color: var(--muted); margin: 0 0 7px; display: flex; align-items: center; gap: 10px;
+  }
+  .page h3 .spacer { flex: 1; }
+  /* At rest a written field is just what it says, with no box around it. Hover
+     shows where it starts and ends, and clicking into it turns it into the box
+     you are typing in. Read first, write second. */
+  .page textarea, .term .def textarea {
+    width: 100%; padding: 9px 11px; font-size: 14px; line-height: 1.6;
+    border: 1px solid transparent; border-radius: 8px; background: transparent;
+    resize: none; cursor: text; transition: background 0.1s ease, border-color 0.1s ease;
+    display: block; overflow: hidden;
+  }
+  .page textarea:hover, .term .def textarea:hover { background: var(--edge-soft); }
+  .page textarea:focus, .term .def textarea:focus {
+    background: var(--panel); border-color: var(--brand);
+    outline: 2px solid var(--brand-soft); resize: vertical;
+  }
+  /* However long the writing is, a field stops at a readable height and
+     scrolls inside itself. */
+  .term .def textarea { max-height: 42vh; }
+  .page textarea.short { max-height: 30vh; }
+  .page textarea.long { max-height: 55vh; }
+  .page textarea::placeholder, .term textarea::placeholder { color: #9aa6b2; }
+  .page textarea.short { min-height: 40px; }
+  .page textarea.long { min-height: 120px; }
+
 
   .search { position: relative; }
   .search input {
@@ -268,10 +553,17 @@
   thead th.sorted .arrow { opacity: 1; color: var(--brand); }
   tbody td { padding: 6px 12px; border-bottom: 1px solid var(--edge-soft); vertical-align: top; }
   tbody tr:hover { background: #fbfcfd; }
-  td.w { width: 20%; font-weight: 600; word-break: break-word; }
+  td.w { width: 20%; font-weight: 600; overflow-wrap: break-word; }
   td.w a { color: var(--text); text-decoration: none; }
   td.w a:hover { color: var(--brand); text-decoration: underline; }
-  td.d { color: #33414f; }
+  td.d { color: #33414f; overflow-wrap: anywhere; }
+  /* A pasted page of text would push every other row off the screen, so the
+     table shows the first few lines and then an ellipsis. Open the word to
+     read all of it. */
+  td.d .clamp {
+    display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3;
+    -webkit-box-orient: vertical; overflow: hidden;
+  }
   td.s { width: 118px; }
   td.a { width: 86px; text-align: right; white-space: nowrap; }
   td.a .icon { visibility: hidden; }
@@ -297,22 +589,58 @@
   }
 
   /* ---- term page ---- */
-  .term { max-width: 800px; margin: 0 auto; padding: 22px 24px 56px; }
-  .term h2.word { margin: 0 0 10px; font-size: 26px; font-weight: 700; letter-spacing: -0.4px; }
-  .term .def {
-    background: var(--panel); border: 1px solid var(--edge); border-left: 3px solid var(--accent);
-    border-radius: 8px; padding: 14px 16px; font-size: 16px; line-height: 1.55; margin-bottom: 20px;
+  .term { padding: 18px 24px 48px; }
+  .term h3 {
+    font-size: 11px; font-weight: 700; letter-spacing: 0.8px; text-transform: uppercase;
+    color: var(--muted); margin: 16px 0 2px; padding: 0; border: 0;
+    display: flex; align-items: center; gap: 10px;
   }
-  .term .def textarea { width: 100%; font-size: 16px; line-height: 1.55; border: 0; padding: 0; resize: vertical; min-height: 70px; background: transparent; }
-  .term .def textarea:focus { outline: none; }
+  .term h3:first-child { margin-top: 0; }
+  /* Every count sits at the far right of its label row, so the eye finds them
+     all in one column whatever the field holds. */
+  .term h3 .spacer { flex: 1; }
+  .term h2.word {
+    margin: 0 0 4px; font-size: 17px; font-weight: 700; letter-spacing: -0.2px;
+    overflow-wrap: anywhere; display: flex; align-items: baseline; gap: 14px;
+  }
+  /* One line of text keeps its count on the same line. Only a box you write
+     paragraphs in gets a line of its own underneath. */
+  .meta.beside { margin: 0; flex: none; }
+  /* The word and the definition are boxes you type in, dressed as what they
+     are. No Edit button, because there is nothing to switch on. */
+  .term input.wordbox {
+    flex: 1; min-width: 0; font-size: 17px; font-weight: 700; letter-spacing: -0.2px;
+    padding: 5px 9px; margin-left: -10px; background: transparent;
+    border: 1px solid transparent; border-radius: 7px; color: var(--text);
+  }
+  /* The label sits over the ink of its value, not over the padding of the box
+     around it, so the two share one left edge. */
+  .term h3 { margin-left: 0; }
+  .term .def { margin-left: -11px; }
+  .term input.wordbox { cursor: text; transition: border-color 0.1s ease; }
+  .term input.wordbox:hover { border-color: #b6c1cd; background: var(--panel); }
+  .term input.wordbox:focus {
+    background: var(--panel); border-color: var(--brand); outline: 2px solid var(--brand-soft);
+  }
+  .icon.tiny { padding: 2px; margin-left: 4px; vertical-align: -3px; }
+  .fact .swap { display: inline-flex; align-items: center; }
+  .term .def { max-width: 900px; overflow-wrap: anywhere; margin-left: -11px; }
+  .term .def textarea { font-size: 14px; line-height: 1.6; min-height: 26px; }
+
+  /* The line under a box: how much room is left, and where the save stands.
+     Every box you can type in has one. */
+  .meta { display: flex; align-items: center; justify-content: flex-end; gap: 10px; margin: 4px 0 18px; }
+  tr.edit .meta { margin: 3px 0 0; }
+  .bar .tally { margin-left: -2px; }
   .term h3 {
     font-size: 11px; font-weight: 700; letter-spacing: 0.8px; text-transform: uppercase;
     color: var(--muted); margin: 0 0 8px;
   }
-  .term .facts { display: flex; flex-wrap: wrap; gap: 5px 26px; margin-bottom: 24px; font-size: 13px; }
+  .term .facts { display: flex; flex-wrap: wrap; gap: 5px 26px; margin: 16px 0 22px; font-size: 13px; }
   .term .facts div { color: var(--muted); }
   .term .facts b { color: var(--text); font-weight: 600; }
   .term .facts code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: var(--text); }
+  .term .facts div { max-width: 100%; overflow-wrap: anywhere; }
   .hist { background: var(--panel); border: 1px solid var(--edge); border-radius: 8px; overflow: hidden; }
   .hist thead th { position: static; }
   .hist td { font-size: 13px; }
@@ -326,6 +654,36 @@
   .hist .changed { color: var(--accent); font-weight: 600; }
   .hist .nobody { font-style: italic; opacity: 0.75; }
   .hist .none { padding: 24px; text-align: center; color: var(--muted); font-size: 13px; }
+  .hist tbody tr.pick { cursor: pointer; }
+  .hist tbody tr.open td { background: var(--brand-soft); }
+  .hist td.act .twist { color: var(--muted); display: inline-block; transition: transform 0.12s ease; }
+  .hist tr.open td.act .twist { transform: rotate(90deg); color: var(--brand); }
+  .hist tr.panel td { padding: 0; background: #fbfcfd; }
+
+  /* ---- side by side, then and now ---- */
+  .cmp { padding: 12px 14px 14px; }
+  .cmp .head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+  .cmp .head .who { font-size: 13px; color: var(--muted); }
+  .cmp .head .spacer { flex: 1; }
+  .cmp .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; }
+  .cmp .colhead {
+    font-size: 11px; font-weight: 700; letter-spacing: 0.6px; text-transform: uppercase;
+    color: var(--muted); padding-bottom: 4px;
+  }
+  .cmp .field {
+    grid-column: 1 / -1; font-size: 11px; font-weight: 700; letter-spacing: 0.6px;
+    text-transform: uppercase; color: var(--muted); margin: 10px 0 4px;
+  }
+  .cmp .field.same { opacity: 0.55; }
+  .cmp .val {
+    background: var(--panel); border: 1px solid var(--edge); border-radius: 6px;
+    padding: 8px 10px; font-size: 13px; line-height: 1.5; white-space: pre-wrap;
+    overflow-wrap: anywhere; max-height: 220px; overflow: auto;
+  }
+  .cmp .val.empty { color: var(--muted); font-style: italic; }
+  .cmp .row.diff .val.then { border-color: #f0e0a8; background: #fffdf6; }
+  .cmp .row.diff .val.now { border-color: #c3ebd0; background: #f7fbf8; }
+  .cmp .nodiff { font-size: 13px; color: var(--muted); padding: 4px 0 2px; }
 
   .blank { padding: 48px 24px; text-align: center; color: var(--muted); }
   .blank h3 { margin: 0 0 6px; font-size: 15px; font-weight: 600; color: var(--text); letter-spacing: 0; text-transform: none; }
@@ -346,11 +704,28 @@
   .menu .sep { height: 1px; background: var(--edge-soft); margin: 4px 0; }
 
   .veil { position: fixed; inset: 0; background: rgba(16, 32, 48, 0.34); z-index: 50; display: flex; align-items: center; justify-content: center; }
+  .veil:focus { outline: none; }
   .modal { background: var(--panel); border-radius: 12px; width: 440px; max-width: calc(100vw - 32px); box-shadow: 0 20px 50px rgba(16, 32, 48, 0.25); }
-  .modal h3 { margin: 0; padding: 14px 18px; font-size: 15px; border-bottom: 1px solid var(--edge-soft); }
+
+  /* One word, opened over the list it belongs to. */
+  .modal.wide { width: 880px; max-height: 88vh; display: flex; flex-direction: column; }
+  .winhead {
+    display: flex; align-items: center; gap: 8px; flex: none;
+    padding: 9px 12px 9px 16px; border-bottom: 1px solid var(--edge-soft);
+  }
+  .winhead .in { font-size: 13px; font-weight: 600; color: var(--muted); }
+  .winhead .spacer { flex: 1; }
+  .termwin { overflow: auto; padding: 4px 20px 22px; }
+  .termwin .term { padding: 0; max-width: none; }
+  tbody tr.pick { cursor: pointer; }
+  .modal > h3 { margin: 0; padding: 14px 18px; font-size: 15px; border-bottom: 1px solid var(--edge-soft); }
   .modal .body { padding: 16px 18px; }
   .modal .foot { padding: 12px 18px; border-top: 1px solid var(--edge-soft); display: flex; gap: 8px; justify-content: flex-end; }
-  .modal label { display: block; font-size: 11px; font-weight: 700; letter-spacing: 0.6px; text-transform: uppercase; color: var(--muted); margin: 0 0 5px; }
+  .modal label {
+    display: flex; align-items: baseline; justify-content: space-between; gap: 10px;
+    font-size: 11px; font-weight: 700; letter-spacing: 0.6px; text-transform: uppercase;
+    color: var(--muted); margin: 0 0 5px;
+  }
   .modal .field { margin-bottom: 14px; }
   .modal .field:last-child { margin-bottom: 0; }
   .modal input, .modal select { width: 100%; padding: 8px 10px; border: 1px solid var(--edge); border-radius: 7px; background: #fff; }
@@ -400,55 +775,83 @@
     <div class="rail-list" id="rail-list"></div>
     <div class="strip" id="rail-strip"></div>
     <div class="rail-foot">
-      <button class="foot-link" id="help-button" title="What is all this?">
-        <span class="glyph" data-icon="help"></span><span>Help</span>
+      <button class="foot-link" id="docs-button" title="What all this is, and how to call it">
+        <span class="glyph" data-icon="book"></span><span>Documentation</span>
       </button>
-      <a class="foot-link" href="/v1/reports/overview" target="_blank" title="Branded HTML for every system">
-        <span class="glyph" data-icon="report"></span><span>Overview report</span>
-      </a>
+      <button class="foot-link" id="api-button" title="Every address this server answers, and a way to try each one">
+        <span class="glyph" data-icon="code"></span><span>API</span>
+      </button>
+      <button class="foot-link" id="tools-button" title="Read a document into a list, and set up the model that reads it">
+        <span class="glyph" data-icon="sparkles"></span><span>Tools</span>
+      </button>
+      <button class="foot-link" id="reports-button" title="Reports built from what is in here">
+        <span class="glyph" data-icon="report"></span><span>Reports</span>
+      </button>
       <button class="foot-link" id="who-button" title="Change who you are">
         <span class="glyph" data-icon="user"></span><span>Signed as <span class="who" id="who-name"></span></span>
       </button>
     </div>
   </nav>
 
-  <aside class="words" id="words-rail" hidden>
-    <div class="words-head">
-      <div class="search" style="flex:1">
-        <svg class="mag" width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
-          <circle cx="7" cy="7" r="4.5"></circle><path d="M10.5 10.5 14 14"></path>
-        </svg>
-        <input id="words-search" type="search" placeholder="Filter words" aria-label="Filter words">
-      </div>
-    </div>
-    <div class="words-list" id="words-list"></div>
+  <aside class="words" id="docs-rail" hidden>
+    <div class="words-head"><span class="rail-title">Documentation</span></div>
+    <div class="words-list" id="docs-list"></div>
+  </aside>
+
+  <aside class="words" id="api-rail" hidden>
+    <div class="words-head"><span class="rail-title">API</span></div>
+    <div class="words-list" id="api-list"></div>
+  </aside>
+
+  <aside class="words" id="tools-rail" hidden>
+    <div class="words-head"><span class="rail-title">Tools</span></div>
+    <div class="words-list" id="tools-list"></div>
   </aside>
 
   <main class="work">
-    <div class="bar" id="term-bar" hidden>
-      <div class="trail" id="term-trail"></div>
-      <select class="pill-select" id="term-status" title="Lifecycle status"></select>
+    <div class="bar" id="docs-bar" hidden>
+      <div class="trail" id="docs-trail"></div>
+    </div>
+
+    <div class="bar" id="api-bar" hidden>
+      <div class="trail" id="api-trail"></div>
+    </div>
+
+    <div class="bar" id="tools-bar" hidden>
+      <div class="trail" id="tools-trail"></div>
+    </div>
+
+    <div class="bar" id="report-bar" hidden>
+      <div class="trail" id="report-trail"></div>
       <span class="spacer"></span>
-      <button class="btn ghost" id="term-edit">Edit</button>
-      <button class="btn" id="term-save" hidden>Save</button>
-      <button class="btn ghost" id="term-cancel" hidden>Cancel</button>
-      <button class="icon danger" id="term-delete" title="Delete this term" aria-label="Delete this term"></button>
+      <button class="btn ghost" id="report-print" hidden>Printable page</button>
     </div>
 
     <div class="bar" id="bar" hidden>
       <h1 id="title" title="Click to rename"></h1>
-      <span class="pill" id="type-pill"></span>
-      <select class="pill-select" id="status-select" title="Lifecycle status"></select>
       <span class="spacer"></span>
-      <span class="count" id="count"></span>
+      <div class="tabs" id="system-tabs"></div>
+      <button class="icon" id="system-menu" title="More" aria-label="More actions"></button>
+    </div>
+
+    <div class="tools" id="term-bar" hidden>
+      <button class="btn ghost sm" id="term-back">All terms</button>
+      <span class="where" id="term-where"></span>
+      <span class="spacer"></span>
+      <button class="icon danger" id="term-delete" title="Delete this term" aria-label="Delete this term"></button>
+    </div>
+
+    <div class="tools" id="tools" hidden>
       <div class="search">
         <svg class="mag" width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
           <circle cx="7" cy="7" r="4.5"></circle><path d="M10.5 10.5 14 14"></path>
         </svg>
         <input id="search" type="search" placeholder="Search terms" title="Search terms. Press / to jump here." aria-label="Search terms">
       </div>
+      <span class="count" id="count"></span>
+      <span class="spacer"></span>
+      <button class="btn ghost" id="read-doc" title="Find the terms a document defines and put them on this list">Read a document</button>
       <button class="btn" id="add-term">Add term</button>
-      <button class="icon" id="system-menu" title="More" aria-label="More actions"></button>
     </div>
 
     <div class="sheet" id="sheet">
@@ -460,7 +863,7 @@
       <table id="table" hidden>
         <thead>
           <tr>
-            <th class="sortable" data-key="word">Word <span class="arrow"></span></th>
+            <th class="sortable" data-key="word">Term <span class="arrow"></span></th>
             <th class="sortable" data-key="definition">Definition <span class="arrow"></span></th>
             <th class="sortable" data-key="status">Status <span class="arrow"></span></th>
             <th><span class="sr">Actions</span></th>
@@ -481,15 +884,17 @@
         <p>Only a terms list holds words and definitions.</p>
       </div>
 
-      <div class="help" id="help-page" hidden></div>
+      <div class="docs" id="docs-page" hidden></div>
 
-      <div class="term" id="term-page" hidden>
-        <h2 class="word" id="term-word"></h2>
-        <div class="def" id="term-def"></div>
-        <div class="facts" id="term-facts"></div>
-        <h3>History</h3>
-        <div class="hist" id="term-history"></div>
-      </div>
+      <div class="api" id="api-page" hidden></div>
+
+      <div class="tool" id="tools-page" hidden></div>
+
+      <div class="page" id="system-page" hidden></div>
+
+      <div class="report" id="report-page" hidden></div>
+
+      <div class="term" id="term-page" hidden></div>
     </div>
   </main>
 </div>
@@ -505,7 +910,7 @@ const SYSTEM_TYPES = [
   {
     id: "terms-list",
     label: "Terms list",
-    blurb: "A glossary. It holds each word your team uses and the one meaning everybody has agreed on, so nobody has to guess and no two teams use the same word differently.",
+    blurb: "A flat set of agreed terms, with nothing above or below anything else. Each term in it is one official word plus the one definition this project agreed on, the way a glossary works.",
     plural: "Terms lists",
     example: { word: "Tire", definition: "The rubber covering on a wheel that meets the road." },
     icon: "bookOpen",
@@ -520,12 +925,19 @@ const ICONS = {
   bookOpen: '<path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/>',
   chevronDown: '<path d="m6 9 6 6 6-6"/>',
   chevronRight: '<path d="m9 18 6-6-6-6"/>',
+  chevronLeft: '<path d="m15 18-6-6 6-6"/>',
+  code: '<path d="m16 18 6-6-6-6"/><path d="m8 6-6 6 6 6"/>',
+  play: '<path d="M6 3a1 1 0 0 1 1.52-.85l13 9a1 1 0 0 1 0 1.7l-13 9A1 1 0 0 1 6 21z"/>',
+  arrowUp: '<path d="m18 15-6-6-6 6"/>',
+  arrowDown: '<path d="m6 9 6 6 6-6"/>',
   plus: '<path d="M5 12h14"/><path d="M12 5v14"/>',
   panelLeftClose: '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/><path d="m16 15-3-3 3-3"/>',
   panelLeftOpen: '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/><path d="m14 9 3 3-3 3"/>',
   user: '<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
   report: '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M16 13H8"/><path d="M16 17H8"/><path d="M10 9H8"/>',
   help: '<circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/>',
+  book: '<path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20"/>',
+  check: '<path d="M20 6 9 17l-5-5"/>',
   pencil: '<path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/>',
   trash: '<path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>',
   x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
@@ -538,6 +950,9 @@ const ICONS = {
   clock: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
   link: '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>',
   layers: '<path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"/><path d="M2 12.13a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9a1 1 0 0 0 .59-.92"/><path d="M2 17.13a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9a1 1 0 0 0 .59-.92"/>',
+  sparkles: '<path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/><path d="M20 3v4"/><path d="M22 5h-4"/><path d="M4 17v2"/><path d="M5 18H3"/>',
+  fileText: '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/>',
+  key: '<path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/>',
 };
 
 function icon(name, size) {
@@ -562,13 +977,27 @@ const state = {
   sortDir: 1,
   editingId: null,
   addingNew: false,
-  view: "list",       // "list" or "term"
+  systemVersions: [],
+  openVersion: null,  // which version is open in a history table
+  view: "list",       // "list", "term", "docs" or "report"
   termId: null,
   versions: [],
-  termEditing: false,
+  docId: "conexus",   // which documentation page is open
+  apiGroup: null,     // which group of addresses the API page is showing
+  endpoints: [],      // what the server answers, for the API page
+  limits: {},         // how long each field may be, set by the server
+  reports: [],        // what the server can draw, read once at start up
+  reportId: null,     // null on the report index, a report id on one report
+  reportSystemId: null,
+  termNodes: {},      // the live parts of the term showing now
+  termWindow: null,   // set while a term is open in a window over the list
   user: "",
   railTight: false,
   shutGroups: new Set(),
+  toolId: "extract",  // which tool page is open
+  toolConfig: null,   // how this machine is set up to call a model
+  providers: [],      // the services the server knows how to call
+  read: null,         // the last document that was read, and what it found
 };
 
 /* ---------- who is making the change ----------
@@ -594,6 +1023,8 @@ function askWho(firstTime) {
   const input = document.createElement("input");
   input.value = state.user;
   input.placeholder = "Terry MacGregor";
+  cap(input, "user");
+  label.appendChild(counterFor(input, "user"));
   field.append(label, input);
   const note = document.createElement("p");
   note.className = "note";
@@ -668,18 +1099,34 @@ function addressOf(systemId, termId) {
   return path + "/t/" + shortId(termId, state.terms.map((t) => t.id));
 }
 
+/* /r is the list of reports, /r/<report> is a report about the whole project,
+   and /k/<system>/r/<report> is a report about one knowledge system. */
+function reportAddress(reportId, systemId) {
+  if (!reportId) return "/r";
+  if (!systemId) return "/r/" + reportId;
+  return "/k/" + shortId(systemId, state.systems.map((s) => s.id)) + "/r/" + reportId;
+}
+
 function syncAddress(replace) {
-  if (state.view === "help") return;
-  const path = addressOf(state.systemId, state.view === "term" ? state.termId : null);
+  if (state.view === "docs" || state.view === "api" || state.view === "tools") return;
+  let path;
+  if (state.view === "report") path = reportAddress(state.reportId, state.reportSystemId);
+  else if (state.view === "about") path = addressOf(state.systemId, null) + "/about";
+  else path = addressOf(state.systemId, state.view === "term" ? state.termId : null);
   if (path === location.pathname) return;
   history[replace ? "replaceState" : "pushState"]({}, "", path);
 }
 
 async function applyAddress() {
   const parts = location.pathname.split("/").filter(Boolean);
-  if (parts[0] === "help") { showHelp(true); return; }
+  // /help was the old name for the documentation. It still works.
+  if (parts[0] === "help" || parts[0] === "docs") { showDocs(parts[1], parts[0] === "docs"); return; }
+  if (parts[0] === "api") { showApi(parts[1], true); return; }
+  if (parts[0] === "tools") { await showTools(parts[1], true); return; }
+  if (parts[0] === "r") { await showReport(parts[1] || null, null, true); return; }
   const systemPart = parts[0] === "k" ? parts[1] : null;
   const termPart = parts[2] === "t" ? parts[3] : null;
+  const reportPart = parts[2] === "r" ? parts[3] : null;
   const systemId = matchId(systemPart, state.systems.map((s) => s.id));
   if (!systemId) {
     if (state.systems.length) await pickSystem(state.systems[0].id, true);
@@ -687,6 +1134,10 @@ async function applyAddress() {
     return;
   }
   if (systemId !== state.systemId) await pickSystem(systemId, true);
+  if (reportPart) { await showReport(reportPart, systemId, true); return; }
+  if (parts[2] === "about") { await showAbout(true); return; }
+  // /k/<system>/import opens the reading tool with this list already picked.
+  if (parts[2] === "import") { await readInto(systemId, true); return; }
   const termId = matchId(termPart, state.terms.map((t) => t.id));
   if (termId) await openTerm(termId, true);
   else showList(true);
@@ -783,92 +1234,838 @@ function openModal(title, bodyNode, confirmText, onConfirm) {
 }
 
 
-/* ---------- help ----------
-   A plain explanation of what the pieces are, drawn from the project docs in
-   docs/standards/knowledge-based-systems.md. The kinds we have not built yet
-   are listed too, so the shape of the plan is visible. */
+/* ---------- documentation ----------
+   One page per topic, listed in a rail of its own, the same way words are.
+   Topics come from this list, and the ones under Knowledge systems are built
+   from SYSTEM_TYPES, so a new type of knowledge system documents itself.
+   Every topic is drawn by its own function and can be linked to at
+   /docs/<id>. */
 
-const OTHER_KINDS = [
-  ["Authority files", "The one official name for a person, place, or organisation. Other spellings point to it.", "Mark Twain and Samuel Clemens are the same person, so a catalogue treats them as one."],
-  ["Synonym rings", "A group of words treated as the same for search, with no best word among them.", "Car, auto, and automobile all find the same records."],
-  ["Subject heading lists", "Agreed headings for what a work is about.", "A book about cars gets \u0022Automobiles\u0022, not \u0022Cars\u0022 in one library and \u0022Motor vehicles\u0022 in another."],
-  ["Classification schemes", "A coded tree that gives every item one place, often for shelves or files.", "Automobiles sit under T for Technology, then TL for motor vehicles."],
-  ["Taxonomies", "A hierarchy of categories you can drill down through.", "Vehicles, then Cars, then Sedans."],
-  ["Thesauri", "Official words, their synonyms, and how terms sit above, below, or beside each other.", "Primary education is the official word, elementary education points at it, and both sit under educational levels."],
-  ["Folksonomies", "Tags people invent as they go, with nothing agreed in advance.", "Photos tagged sunset, beach, or golden-hour."],
-  ["Semantic networks", "Ideas joined by many kinds of link, not only broader and narrower.", "A bank can be a river edge or a money place, and software can tell them apart."],
-  ["Ontologies", "A stricter model with types, rules, and logic that software can reason over.", "A sedan is a car, a car is a vehicle, so a sedan is a vehicle."],
-];
+function docTopics() {
+  const topics = [
+    { id: "conexus", label: "What Conexus is", draw: docConexus },
+    { id: "knowledge-systems", label: "Knowledge systems", draw: docKnowledgeSystems },
+  ];
+  for (const type of SYSTEM_TYPES) {
+    topics.push({
+      id: type.id,
+      label: type.label,
+      parent: "knowledge-systems",
+      draw: () => docSystemType(type),
+    });
+  }
+  topics.push({ id: "reading-a-document", label: "Reading a document", draw: docReading });
+  topics.push({ id: "addresses", label: "Addresses", draw: docAddresses });
+  return topics;
+}
 
-function drawHelp() {
-  const page = $("help-page");
-  const type = SYSTEM_TYPES[0];
+const docById = (id) => docTopics().find((t) => t.id === id);
 
-  const kinds = OTHER_KINDS.map(([name, what, eg]) =>
-    '<div class="card"><h4>' + icon("layers", 16) + '<span>' + escapeText(name) +
-    '</span><span class="soon">not built yet</span></h4><p>' + escapeText(what) +
-    '</p><div class="eg">' + escapeText(eg) + "</div></div>"
+/* Every word on these pages comes from docs/architecture/fullplan.md. When the
+   plan changes, change these with it. Do not write a new definition here. */
+
+function docConexus() {
+  return (
+    "<h2>What Conexus is</h2>" +
+    '<p class="lede">Conexus is an embeddable open source library. It sits in front of a local ' +
+    "knowledge organization system. Agents and programs talk to it through a REST API described " +
+    "in OpenAPI, and a project that embeds it can call the same behaviour in process.</p>" +
+
+    "<section><h3>What it holds</h3>" +
+    "<p>A <b>knowledge type</b> is a way of organizing and structuring information for the " +
+    "semantic web. There are many knowledge types. The first one Conexus implements is a " +
+    "<b>terms list</b>. A term is an official word plus a definition, similar to a glossary.</p>" +
+    "<p>Conexus also has a reporting engine that turns what you have written into branded " +
+    "output, such as training material and glossaries.</p></section>" +
+
+    "<section><h3>Why it exists</h3>" +
+    "<p>People use different words for the same thing, and the same word for different things. " +
+    "Search misses records. Teams talk past each other. Software guesses. Training stays slow " +
+    "because there is no single list of what the project means.</p>" +
+    "<p>Three business problems follow from that:</p>" +
+    '<div class="card"><h4>Lost sales</h4><p>You miss sales because the right terms are not used.</p></div>' +
+    '<div class="card"><h4>Expensive mistakes</h4><p>Bad definitions cause mistakes and misunderstanding.</p></div>' +
+    '<div class="card"><h4>Missed opportunities</h4><p>You miss opportunities because your knowledge stays disconnected.</p></div>' +
+    "<p>Connected terms give faster training products, seamless onboarding, better products to " +
+    "sell, and better agentic development.</p></section>" +
+
+    "<section><h3>Who uses it</h3>" +
+    "<p>Team members, training teams, software teams, marketers, agents, and other Conexus " +
+    "knowledge-based systems. A project embeds a version of the library and builds its own " +
+    "local terms list against it.</p></section>" +
+
+    "<section><h3>Where it runs</h3>" +
+    "<p>One project, on the local machine, written in Rust, stored in one SQLite file. The " +
+    "public contract for both HTTP calls and in-process calls is the OpenAPI file, which this " +
+    "server hands out at <code>/v1/openapi.yaml</code>. The HTTP server has no login, so any " +
+    "program on this machine can call it.</p></section>"
+  );
+}
+
+function docKnowledgeSystems() {
+  const types = SYSTEM_TYPES.map(
+    (type) =>
+      '<button class="card" data-doc="' + escapeText(type.id) + '">' +
+      '<span class="mark">' + icon(type.icon || "layers", 18) + "</span>" +
+      '<span class="body"><b>' + escapeText(type.label) + "</b><span>" +
+      escapeText(type.blurb) + "</span></span>" +
+      '<span class="go">' + icon("chevronRight", 16) + "</span></button>"
   ).join("");
 
-  page.innerHTML =
-    '<h2>What is all this?</h2>' +
-    '<p class="lede">Conexus holds the words your team has agreed on, and what each one means. ' +
-    'People use different words for the same thing, and the same word for different things. ' +
-    'When that happens, search misses records, teams talk past each other, and software guesses. ' +
-    'Writing the meaning down once, in one place, stops all three.</p>' +
+  return (
+    "<h2>Knowledge systems</h2>" +
+    '<p class="lede">A knowledge-based system is a container for one kind of organized knowledge. ' +
+    "It has a name, a description of what it is for, a language, a lifecycle status, and a type. " +
+    "The type says how the knowledge inside it is organized.</p>" +
 
-    '<section><h3>The pieces</h3>' +
-    '<div class="card"><h4>' + icon("layers", 16) + 'Knowledge system</h4>' +
-    '<p>The container. It has a name, a type, and a language. Everything else lives inside one of these. ' +
-    'The left rail groups them by type.</p></div>' +
-    '<div class="card"><h4>' + icon(type.icon, 16) + escapeText(type.label) + '</h4>' +
-    '<p>' + escapeText(type.blurb) + '</p>' +
-    '<div class="eg"><b>' + escapeText(type.example.word) + '</b> ' + escapeText(type.example.definition) + '</div></div>' +
-    '<div class="card"><h4>' + icon("tag", 16) + 'Lifecycle status</h4>' +
-    '<p>Every system and every word is a draft, published, or in deprecation. ' +
-    'Draft means still being argued about. Published means agreed, so other people and other software may rely on it. ' +
-    'Deprecation means do not use it any more, but old records still point at it, so it stays.</p></div>' +
-    '<div class="card"><h4>' + icon("clock", 16) + 'Version</h4>' +
-    '<p>Every change writes a full copy of the thing as it was, with the time and the person who made it. ' +
-    'Nothing is overwritten, so you can read what a word used to mean and put it back. ' +
-    'Times are kept in UTC and shown in your own time zone.</p></div>' +
-    "</section>" +
+    "<section><h3>Types Conexus holds</h3>" + types + "</section>" +
 
-    '<section><h3>How to read an address</h3>' +
-    '<table><tbody>' +
+    "<section><h3>The wider family</h3>" +
+    "<p>Knowledge types are kinds of knowledge organization system. The family runs from a flat " +
+    "list of words at one end to an ontology with rules and logic at the other. SKOS is a simple " +
+    "way to publish several of them on the web, and ISO 25964 is the rulebook for the thesaurus " +
+    "end of it. Conexus implements one type at a time, and each type it implements gets a page " +
+    "here.</p>" +
+    '<ul class="sources">' +
+    "<li>The whole family, with an example of each: <code>docs/standards/knowledge-based-systems.md</code></li>" +
+    '<li><a href="https://www.niso.org/schemas/iso25964" target="_blank" rel="noreferrer">ISO 25964</a>, the thesaurus standard</li>' +
+    '<li><a href="https://www.w3.org/TR/skos-reference/" target="_blank" rel="noreferrer">SKOS</a>, for putting one on the web</li>' +
+    "</ul></section>" +
+
+    "<section><h3>Status and history</h3>" +
+    "<p>Every knowledge-based system, and everything inside it, carries a lifecycle status: " +
+    "draft, published, or deprecation. Every change writes a version with the time and the name " +
+    "of whoever made it, so nothing is overwritten and anything can be put back.</p></section>"
+  );
+}
+
+function docSystemType(type) {
+  /* The terms list is the one type Conexus implements, so it carries the full
+     reference. Any type added later falls back to its own one line. */
+  if (type.id !== "terms-list") {
+    return (
+      "<h2>" + escapeText(type.label) + "</h2>" +
+      '<p class="lede">' + escapeText(type.blurb) + "</p>"
+    );
+  }
+
+  return (
+    "<h2>Terms list</h2>" +
+    '<p class="lede">A flat list of allowed words. A glossary or a pick list. There is no tree ' +
+    'in it, and no way to say "this word is broader than that one."</p>' +
+
+    "<section><h3>A term</h3>" +
+    "<p>A term is one official word plus a definition. The definition is what <b>this project</b> " +
+    "means by that word, not what a dictionary means by it. A term also carries a lifecycle " +
+    "status, so a reader can tell a draft from something the team has agreed on.</p>" +
+    "<p>The word is unique inside one list. Two lists may use the same word for different " +
+    "things, which is why they are kept apart.</p></section>" +
+
+    "<section><h3>Why it helps</h3>" +
+    "<p>Everyone picks from the same short list, so records stay clean and software does not have " +
+    "to guess.</p></section>" +
+
+    "<section><h3>Example</h3>" +
+    "<p>Country codes. The United States is <code>US</code>, not \"USA\" on one form and " +
+    "\"United States\" on another: " +
+    '<a href="https://www.iso.org/iso-3166-country-codes.html" target="_blank" rel="noreferrer">' +
+    "ISO 3166 country codes</a>.</p></section>" +
+
+    "<section><h3>What it does not do</h3>" +
+    "<p>A terms list holds no relationships. It cannot say that one word is broader than another, " +
+    "that two words mean the same thing, or that a word belongs under a category. The types that " +
+    "carry those links, such as taxonomies and thesauri, are separate knowledge types, and " +
+    "Conexus does not hold them yet.</p></section>" +
+
+    "<section><h3>Where the definition comes from</h3>" +
+    '<ul class="sources">' +
+    "<li>The definition above: <code>docs/standards/knowledge-based-systems.md</code>, under Term lists</li>" +
+    '<li><a href="https://www.niso.org/schemas/iso25964" target="_blank" rel="noreferrer">ISO 25964</a>, ' +
+    "which covers the wider family this sits at the bottom of</li>" +
+    '<li><a href="https://www.w3.org/TR/skos-reference/" target="_blank" rel="noreferrer">SKOS</a>, ' +
+    "where an official word is a preferred label and a meaning is a definition</li>" +
+    "</ul></section>"
+  );
+}
+
+function docAddresses() {
+  return (
+    "<h2>Addresses</h2>" +
+    '<p class="lede">Every page in Conexus has an address you can copy, paste, and come back to.</p>' +
+    "<table><tbody>" +
     "<tr><td><code>/k/&lt;id&gt;</code></td><td>One knowledge system. <b>k</b> is for knowledge system.</td></tr>" +
+    "<tr><td><code>/k/&lt;id&gt;/about</code></td><td>What that knowledge system is for, in full, with its history.</td></tr>" +
     "<tr><td><code>/k/&lt;id&gt;/t/&lt;id&gt;</code></td><td>One term inside it. <b>t</b> is for term.</td></tr>" +
-    "<tr><td><code>/help</code></td><td>This page.</td></tr>" +
+    "<tr><td><code>/r</code></td><td>Every report. <b>r</b> is for report.</td></tr>" +
+    "<tr><td><code>/r/&lt;name&gt;</code></td><td>One report about the whole project.</td></tr>" +
+    "<tr><td><code>/k/&lt;id&gt;/r/&lt;name&gt;</code></td><td>One report about one knowledge system.</td></tr>" +
+    "<tr><td><code>/docs/&lt;name&gt;</code></td><td>One page of this documentation.</td></tr>" +
+    "<tr><td><code>/api/&lt;group&gt;</code></td><td>The addresses this server answers, and a way to run them.</td></tr>" +
+    "<tr><td><code>/tools/&lt;name&gt;</code></td><td>One tool. <code>/tools/extract</code> reads a document, <code>/tools/setup</code> sets up the model.</td></tr>" +
+    "<tr><td><code>/k/&lt;id&gt;/import</code></td><td>Read a document into that one list.</td></tr>" +
     "</tbody></table>" +
     "<p>Each id is the real id cut down to its first 8 characters, the way git shortens a commit hash. " +
-    "A full id works too, so a link you paste somewhere never breaks.</p></section>" +
-
-    '<section><h3>Other kinds of knowledge system</h3>' +
-    "<p>A terms list is the simplest of a known family. These are the rest. " +
-    "Conexus does not hold them yet, and each one will appear in the left rail as its own group when it does.</p>" +
-    kinds +
-    "</section>";
+    "A full id works too, so a link you paste somewhere never breaks.</p>"
+  );
 }
 
-function escapeText(value) {
-  return String(value).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+function docReading() {
+  return (
+    "<h2>Reading a document</h2>" +
+    '<p class="lede">Most teams already wrote their words down somewhere: a handbook, a ' +
+    "specification, a policy, a training guide. Conexus reads one of those files and says " +
+    "which terms it defines, so a list starts with what you already agreed instead of an " +
+    "empty page.</p>" +
+
+    "<section><h3>Two passes</h3>" +
+    "<p>The first pass is plain reading. Conexus looks for the shapes that are already a " +
+    "definition: a two column table, a heading with a paragraph under it, a line that says " +
+    "<code>Word: meaning</code>. It copies those word for word, it costs nothing, and it " +
+    "calls nobody.</p>" +
+    "<p>The second pass sends the document to a language model, which reads the prose and " +
+    "finds the definitions buried inside a sentence. This one can be wrong, so every row " +
+    "says which pass found it. Where both passes find the same word, the plain reading wins, " +
+    "because it copied the document and the model rewrote it.</p></section>" +
+
+    "<section><h3>Nothing lands without you</h3>" +
+    "<p>Reading a document writes nothing. You get a table of what was found, marked against " +
+    "the list you picked: <b>not on the list</b>, <b>already the same</b>, or <b>says " +
+    "something else</b>. You tick what you want and press the button.</p>" +
+    "<p>Every new word goes on as a <b>draft</b>. A word found in a file is a suggestion, and " +
+    "only a person publishes. A word already on the list is never overwritten unless you tick " +
+    "that row on purpose, and its old wording stays in the history either way.</p>" +
+    "<p>If you do not pick a list, Conexus makes a new one named after the file. That way an " +
+    "import can never damage a list nobody named.</p></section>" +
+
+    "<section><h3>The model, and the key</h3>" +
+    "<p>The model runs somewhere else, so it needs an account and a key. Set it up under " +
+    "Tools. The key is kept in this project's database on this machine. It never goes into a " +
+    "report, an export, or the history, and the setup page only ever shows its last four " +
+    "characters.</p>" +
+    "<p>With no key set up, the tool still works. You get the plain reading pass on its own, " +
+    "and a line saying why there is no more.</p></section>" +
+
+    "<section><h3>From a program</h3>" +
+    "<p><code>POST /v1/tools/extract</code> reads a document and answers with what it found. " +
+    "It writes nothing, so an agent can look before it acts. " +
+    "<code>POST /v1/knowledge-based-systems/&lt;id&gt;/import</code> puts a batch of terms on " +
+    "a list. Both are on the API page.</p></section>"
+  );
 }
 
-function showHelp(keepAddress) {
-  state.view = "help";
-  state.termId = null;
-  state.termEditing = false;
-  $("bar").hidden = true;
-  $("term-bar").hidden = true;
-  $("term-page").hidden = true;
-  $("words-rail").hidden = true;
-  $("table").hidden = true;
-  ["blank", "no-terms", "no-match", "no-items"].forEach((id) => { $(id).hidden = true; });
-  $("help-page").hidden = false;
+/* Every top bar, side rail, and page in the middle panel. One list, so a new
+   page is added in one place and no other page has to be told about it. */
+const PANELS = [
+  "bar", "term-bar", "report-bar", "docs-bar", "api-bar", "tools-bar", "tools",
+  "docs-rail", "api-rail", "tools-rail",
+  "table", "blank", "no-terms", "no-match", "no-items",
+  "docs-page", "term-page", "report-page", "system-page", "api-page", "tools-page",
+];
+
+function hidePanels() {
+  PANELS.forEach((id) => { $(id).hidden = true; });
   $("sheet").scrollTop = 0;
-  drawHelp();
+}
+
+function showDocs(topicId, keepAddress) {
+  const topic = docById(topicId) || docTopics()[0];
+  state.view = "docs";
+  state.docId = topic.id;
+  state.termId = null;
+  hidePanels();
+  $("docs-bar").hidden = false;
+  $("docs-rail").hidden = false;
+  $("docs-page").hidden = false;
+  const page = $("docs-page");
+  page.innerHTML = topic.draw();
+  // Anything on the page that points at another page opens it here.
+  page.querySelectorAll("[data-doc]").forEach((el) => {
+    el.onclick = () => showDocs(el.dataset.doc);
+  });
+  drawDocsRail();
+  drawDocsBar(topic);
   drawRail();
-  if (!keepAddress && location.pathname !== "/help") history.pushState({}, "", "/help");
+  if (!keepAddress) {
+    const path = "/docs/" + topic.id;
+    if (location.pathname !== path) history.pushState({}, "", path);
+  }
+}
+
+function drawDocsBar(topic) {
+  const trail = $("docs-trail");
+  trail.innerHTML = "";
+  const parent = topic.parent ? docById(topic.parent) : null;
+  const parts = [];
+  if (parent) {
+    const up = document.createElement("a");
+    up.href = "/docs/" + parent.id;
+    up.textContent = parent.label;
+    up.onclick = (event) => { event.preventDefault(); showDocs(parent.id); };
+    const sep = document.createElement("span");
+    sep.className = "sep";
+    sep.textContent = "/";
+    parts.push(up, sep);
+  }
+  const leaf = document.createElement("span");
+  leaf.className = "leaf";
+  leaf.textContent = topic.label;
+  parts.push(leaf);
+  trail.append(...parts);
+}
+
+function drawDocsRail() {
+  const list = $("docs-list");
+  list.innerHTML = "";
+  const topics = docTopics();
+  for (const topic of topics) {
+    if (topic.parent) continue;
+    list.appendChild(docsRailButton(topic, false));
+    for (const child of topics.filter((t) => t.parent === topic.id)) {
+      list.appendChild(docsRailButton(child, true));
+    }
+  }
+}
+
+function docsRailButton(topic, nested) {
+  const button = document.createElement("button");
+  button.className = (nested ? "kid" : "") + (topic.id === state.docId ? " on" : "");
+  button.textContent = topic.label;
+  button.title = topic.label;
+  button.onclick = () => showDocs(topic.id);
+  return button;
+}
+
+/* ---------- the API page ----------
+   Every address the server answers, grouped, with a way to run each one and
+   read the answer. The list comes from the server at /v1/endpoints, so what is
+   on this page is what the server actually serves. Requests go to this same
+   server from this same browser, so what you see here is what a program would
+   get. */
+
+const METHOD_WORD = { GET: "Get", POST: "Post", PATCH: "Patch", DELETE: "Delete" };
+
+function apiGroups() {
+  const groups = [];
+  for (const endpoint of state.endpoints) {
+    let group = groups.find((g) => g.name === endpoint.group);
+    if (!group) { group = { name: endpoint.group, slug: slug(endpoint.group), rows: [] }; groups.push(group); }
+    group.rows.push(endpoint);
+  }
+  return groups;
+}
+
+const slug = (words) => words.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+
+function showApi(groupSlug, keepAddress) {
+  const groups = apiGroups();
+  const group = groups.find((g) => g.slug === groupSlug) || groups[0];
+  state.view = "api";
+  state.apiGroup = group ? group.slug : null;
+  hidePanels();
+  $("api-bar").hidden = false;
+  $("api-rail").hidden = false;
+  $("api-page").hidden = false;
+  drawApiRail(groups);
+  drawApiBar(group);
+  drawApiPage(group);
+  drawRail();
+  if (!keepAddress) {
+    const path = group ? "/api/" + group.slug : "/api";
+    if (location.pathname !== path) history.pushState({}, "", path);
+  }
+}
+
+function drawApiRail(groups) {
+  const list = $("api-list");
+  list.innerHTML = "";
+  for (const group of groups) {
+    const button = document.createElement("button");
+    button.className = group.slug === state.apiGroup ? "on" : "";
+    button.textContent = group.name;
+    button.title = group.rows.length + " addresses";
+    button.onclick = () => showApi(group.slug);
+    list.appendChild(button);
+  }
+}
+
+function drawApiBar(group) {
+  const trail = $("api-trail");
+  trail.innerHTML = "";
+  const leaf = document.createElement("span");
+  leaf.className = "leaf";
+  leaf.textContent = group ? "API: " + group.name : "API";
+  trail.appendChild(leaf);
+}
+
+function drawApiPage(group) {
+  const page = $("api-page");
+  page.innerHTML = "";
+  if (!group) {
+    const none = document.createElement("p");
+    none.className = "lede";
+    none.textContent = "The server did not say what it answers.";
+    page.appendChild(none);
+    return;
+  }
+
+  const title = document.createElement("h2");
+  title.textContent = group.name;
+  const lede = document.createElement("p");
+  lede.className = "lede";
+  lede.textContent =
+    "Conexus answers at " + location.origin + ". There is no login. Press the button on any " +
+    "line to run it against this server and read what comes back.";
+  page.append(title, lede);
+
+  for (const endpoint of group.rows) page.appendChild(apiRow(endpoint));
+}
+
+function apiRow(endpoint) {
+  const row = document.createElement("div");
+  row.className = "call";
+
+  const head = document.createElement("div");
+  head.className = "line";
+  const method = document.createElement("span");
+  method.className = "method " + endpoint.method.toLowerCase();
+  method.textContent = endpoint.method;
+  const path = document.createElement("code");
+  path.className = "path";
+  path.textContent = endpoint.path;
+  const spacer = document.createElement("span");
+  spacer.className = "spacer";
+  const run = document.createElement("button");
+  run.className = "btn sm";
+  run.innerHTML = icon("play", 12) + (METHOD_WORD[endpoint.method] || "Run");
+  run.title = "Run this against the server";
+  run.onclick = () => openCall(endpoint);
+  head.append(method, path, spacer, run);
+
+  const what = document.createElement("p");
+  what.className = "what";
+  what.textContent = endpoint.summary;
+
+  row.append(head, what);
+  return row;
+}
+
+/* What goes in the gaps in a path. The values already on screen are the ones
+   most likely to be wanted, so they are filled in for you. */
+function guessFor(name) {
+  const term = state.terms[0];
+  if (/^(id|systemId)$/i.test(name)) return state.systemId || "";
+  if (/^itemId$/i.test(name)) return term ? term.id : "";
+  if (/^objectId$/i.test(name)) return state.systemId || "";
+  if (/^reportId$/i.test(name)) return "overview";
+  if (/^topic$/i.test(name)) return "conexus";
+  if (/^group$/i.test(name)) return state.apiGroup || "";
+  return "";
+}
+
+function openCall(endpoint) {
+  const holes = (endpoint.path.match(/\{[a-zA-Z]+\}/g) || []).map((h) => h.slice(1, -1));
+  const wrap = document.createElement("div");
+  wrap.className = "callwin";
+
+  const line = document.createElement("div");
+  line.className = "line";
+  const method = document.createElement("span");
+  method.className = "method " + endpoint.method.toLowerCase();
+  method.textContent = endpoint.method;
+  const shown = document.createElement("code");
+  shown.className = "path";
+  line.append(method, shown);
+  wrap.appendChild(line);
+
+  const fields = {};
+  for (const hole of holes) {
+    const field = document.createElement("div");
+    field.className = "field";
+    const label = document.createElement("label");
+    label.textContent = hole;
+    const input = document.createElement("input");
+    input.value = guessFor(hole);
+    input.placeholder = hole;
+    field.append(label, input);
+    wrap.appendChild(field);
+    fields[hole] = input;
+  }
+
+  // A report answers in HTML, so the fragment form is offered as a reminder
+  // that a query string is part of the address too.
+  const wantsBody = endpoint.method === "POST" || endpoint.method === "PATCH";
+  let bodyBox = null;
+  if (wantsBody) {
+    const field = document.createElement("div");
+    field.className = "field";
+    const label = document.createElement("label");
+    label.textContent = "Body, as JSON";
+    bodyBox = document.createElement("textarea");
+    bodyBox.className = "body";
+    bodyBox.value = endpoint.body || "{\n}";
+    bodyBox.spellcheck = false;
+    field.append(label, bodyBox);
+    wrap.appendChild(field);
+  }
+
+  const doing = document.createElement("div");
+  doing.className = "doing";
+  const warn = document.createElement("span");
+  warn.className = "warn";
+  warn.textContent =
+    endpoint.method === "GET" ? "" : "This changes what is stored in this project.";
+  const send = document.createElement("button");
+  send.className = "btn";
+  send.innerHTML = icon("play", 12) + "Send";
+  const spacer = document.createElement("span");
+  spacer.className = "spacer";
+  doing.append(warn, spacer, send);
+  wrap.appendChild(doing);
+
+  const answer = document.createElement("div");
+  answer.className = "answer";
+  answer.hidden = true;
+  wrap.appendChild(answer);
+
+  const address = () => {
+    let path = endpoint.path;
+    for (const hole of holes) path = path.replace("{" + hole + "}", fields[hole].value.trim());
+    return path;
+  };
+  const showAddress = () => { shown.textContent = address(); };
+  Object.values(fields).forEach((input) => { input.oninput = showAddress; });
+  showAddress();
+
+  const run = async () => {
+    const path = address();
+    if (path.includes("{")) { toast("Fill in every part of the address first.", true); return; }
+    if (endpoint.method === "DELETE" && !confirm("This deletes something. Send it?")) return;
+
+    answer.hidden = false;
+    answer.innerHTML = "";
+    const waiting = document.createElement("div");
+    waiting.className = "waiting";
+    waiting.textContent = "Sending...";
+    answer.appendChild(waiting);
+
+    const options = { method: endpoint.method, headers: {} };
+    if (state.user) options.headers["x-conexus-user"] = state.user;
+    if (wantsBody) {
+      options.headers["content-type"] = "application/json";
+      options.body = bodyBox.value;
+    }
+    try {
+      const response = await fetch(path, options);
+      const text = await response.text();
+      answer.innerHTML = "";
+
+      const head = document.createElement("div");
+      head.className = "status " + (response.ok ? "ok" : "bad");
+      head.textContent = response.status + " " + response.statusText;
+      const what = document.createElement("span");
+      what.className = "kind";
+      what.textContent = response.headers.get("content-type") || "";
+      head.appendChild(what);
+
+      const out = document.createElement("pre");
+      out.className = "out";
+      let shownText = text;
+      try {
+        shownText = JSON.stringify(JSON.parse(text), null, 2);
+      } catch (error) {
+        // Not JSON. A report answers in HTML, and that is shown as it came.
+      }
+      out.textContent = shownText || "(no body)";
+      answer.append(head, out);
+
+      // The screen behind may be out of date now.
+      if (endpoint.method !== "GET" && response.ok) {
+        await loadSystems();
+        if (state.systemId) await loadTerms();
+      }
+    } catch (error) {
+      answer.innerHTML = "";
+      const bad = document.createElement("div");
+      bad.className = "status bad";
+      bad.textContent = "Could not reach the server: " + error.message;
+      answer.appendChild(bad);
+    }
+  };
+  send.onclick = run;
+  wrap.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" && event.target.tagName !== "TEXTAREA") {
+      event.preventDefault();
+      run();
+    }
+    if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) { event.preventDefault(); run(); }
+  });
+
+  openWindow(endpoint.method + " " + endpoint.path, wrap);
+  const first = wrap.querySelector("input, textarea");
+  if (first) first.focus();
+}
+
+/* A plain window with a title and a close button, for anything that is not a
+   question with a yes and a no. */
+function openWindow(title, body) {
+  closeModal();
+  const veil = document.createElement("div");
+  veil.className = "veil";
+  veil.onclick = (event) => { if (event.target === veil) closeModal(); };
+
+  const box = document.createElement("div");
+  box.className = "modal wide";
+  const head = document.createElement("div");
+  head.className = "winhead";
+  const name = document.createElement("code");
+  name.className = "in";
+  name.textContent = title;
+  const spacer = document.createElement("span");
+  spacer.className = "spacer";
+  const shut = document.createElement("button");
+  shut.className = "icon";
+  shut.title = "Close";
+  shut.innerHTML = icon("x", 15);
+  shut.onclick = closeModal;
+  head.append(name, spacer, shut);
+
+  const holder = document.createElement("div");
+  holder.className = "winbody";
+  holder.appendChild(body);
+  box.append(head, holder);
+  veil.appendChild(box);
+  document.body.appendChild(veil);
+  veil.tabIndex = -1;
+  veil.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") closeModal();
+  });
+  veil.focus();
+  return box;
+}
+
+/* ---------- reports ----------
+   The server says which reports it can draw at /v1/reports, and hands back the
+   body of one when asked with ?fragment=1. The editor drops that body into the
+   middle panel, so the left rail stays where it is and you can get back with
+   one click. A report added on the server shows up here on its own. */
+
+async function loadReports() {
+  try {
+    state.reports = await api("GET", "/v1/reports");
+  } catch (error) {
+    state.reports = [];
+  }
+}
+
+/* How long each field may be, and what the server answers. Both are read once
+   at start up. The server is the source of truth for both, so the editor never
+   has its own idea of either. */
+async function loadLimits() {
+  try {
+    state.limits = await api("GET", "/v1/limits");
+  } catch (error) {
+    state.limits = {};
+  }
+}
+
+async function loadEndpoints() {
+  try {
+    state.endpoints = await api("GET", "/v1/endpoints");
+  } catch (error) {
+    state.endpoints = [];
+  }
+}
+
+const reportById = (id) => state.reports.find((r) => r.id === id);
+
+/* Where the server draws this report. A project report needs nothing else. A
+   system report needs to be told which system. */
+function reportSource(report, systemId) {
+  return report.scope === "system"
+    ? "/v1/knowledge-based-systems/" + systemId + "/reports/" + report.id
+    : "/v1/reports/" + report.id;
+}
+
+async function showReport(reportId, systemId, keepAddress) {
+  const report = reportId ? reportById(reportId) : null;
+  if (reportId && !report) toast("There is no report called " + reportId, true);
+
+  state.view = "report";
+  state.termId = null;
+  state.reportId = report ? report.id : null;
+  state.reportSystemId =
+    report && report.scope === "system" ? systemId || state.systemId || null : null;
+
+  hidePanels();
+  $("report-bar").hidden = false;
+  $("report-page").hidden = false;
+  drawReportBar();
+  drawRail();
+  if (!keepAddress) syncAddress();
+
+  const page = $("report-page");
+  if (!report) { drawReportIndex(); return; }
+  if (report.scope === "system" && !state.reportSystemId) {
+    page.innerHTML = "";
+    page.appendChild(reportHead(report));
+    const none = document.createElement("p");
+    none.className = "muted";
+    none.textContent = "Pick a knowledge system on the left, then open this report again.";
+    page.appendChild(none);
+    return;
+  }
+
+  page.innerHTML = '<div class="loading">Building the report...</div>';
+  const source = reportSource(report, state.reportSystemId);
+  try {
+    const response = await fetch(source + "?fragment=1");
+    if (!response.ok) throw new Error(response.statusText);
+    const body = await response.text();
+    // The reader may have moved on while the server was working.
+    if (state.view !== "report" || state.reportId !== report.id) return;
+    page.innerHTML = "";
+    page.appendChild(reportHead(report));
+    const holder = document.createElement("div");
+    holder.innerHTML = body;
+    page.appendChild(holder);
+  } catch (error) {
+    page.innerHTML = "";
+    page.appendChild(reportHead(report));
+    const bad = document.createElement("p");
+    bad.className = "muted";
+    bad.textContent = "The report could not be built: " + error.message;
+    page.appendChild(bad);
+  }
+}
+
+function reportHead(report) {
+  const wrap = document.createElement("div");
+  const title = document.createElement("h2");
+  title.textContent = report.title;
+  const blurb = document.createElement("p");
+  blurb.className = "lede";
+  blurb.textContent = report.blurb;
+  wrap.append(title, blurb);
+  return wrap;
+}
+
+function drawReportBar() {
+  const trail = $("report-trail");
+  trail.innerHTML = "";
+  const report = state.reportId ? reportById(state.reportId) : null;
+
+  if (!report) {
+    const leaf = document.createElement("span");
+    leaf.className = "leaf";
+    leaf.textContent = "Reports";
+    trail.appendChild(leaf);
+  } else {
+    const up = document.createElement("a");
+    up.href = "/r";
+    up.textContent = "Reports";
+    up.title = "Back to every report";
+    up.onclick = (event) => { event.preventDefault(); showReport(null); };
+    const sep = document.createElement("span");
+    sep.className = "sep";
+    sep.textContent = "/";
+    const leaf = document.createElement("span");
+    leaf.className = "leaf";
+    const system = state.systems.find((s) => s.id === state.reportSystemId);
+    leaf.textContent = system
+      ? report.title + ": " + system.knowledge_based_system_name
+      : report.title;
+    trail.append(up, sep, leaf);
+  }
+
+  const print = $("report-print");
+  print.hidden = !report || (report.scope === "system" && !state.reportSystemId);
+  print.onclick = () => window.open(reportSource(report, state.reportSystemId), "_blank");
+}
+
+function drawReportIndex() {
+  const page = $("report-page");
+  page.innerHTML = "";
+
+  const title = document.createElement("h2");
+  title.textContent = "Reports";
+  const lede = document.createElement("p");
+  lede.className = "lede";
+  lede.textContent =
+    "A report is a plain page built from what is in Conexus right now. Read it here, " +
+    "or open the printable page to save it or send it to somebody.";
+  page.append(title, lede);
+
+  if (!state.reports.length) {
+    const none = document.createElement("p");
+    none.className = "muted";
+    none.textContent = "This server offers no reports.";
+    page.appendChild(none);
+    return;
+  }
+
+  /* One block per scope, so a report added on the server lands in the right
+     block with no change here. */
+  const blocks = [
+    { scope: "project", heading: "About the whole project" },
+    { scope: "system", heading: "About one knowledge system" },
+  ];
+  for (const block of blocks) {
+    const reports = state.reports.filter((r) => r.scope === block.scope);
+    if (!reports.length) continue;
+
+    const section = document.createElement("section");
+    const heading = document.createElement("h3");
+    heading.textContent = block.heading;
+    section.appendChild(heading);
+
+    for (const report of reports) {
+      section.appendChild(
+        block.scope === "system" ? systemReportCard(report) : projectReportCard(report)
+      );
+    }
+    page.appendChild(section);
+  }
+}
+
+function cardShell(report, clickable) {
+  const card = document.createElement(clickable ? "button" : "div");
+  card.className = "card";
+  card.innerHTML =
+    '<span class="mark">' + icon(report.icon || "report", 18) +
+    '</span><span class="cbody"><span class="t"></span><span class="x"></span></span>';
+  card.querySelector(".t").textContent = report.title;
+  card.querySelector(".x").textContent = report.blurb;
+  return card;
+}
+
+function projectReportCard(report) {
+  const card = cardShell(report, true);
+  card.type = "button";
+  card.title = "Open " + report.title;
+  card.onclick = () => showReport(report.id, null);
+  return card;
+}
+
+function systemReportCard(report) {
+  const card = cardShell(report, false);
+  const picks = document.createElement("div");
+  picks.className = "picks";
+  if (!state.systems.length) {
+    const empty = document.createElement("span");
+    empty.className = "empty";
+    empty.textContent = "No knowledge system yet.";
+    picks.appendChild(empty);
+  }
+  for (const system of state.systems) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = system.knowledge_based_system_name;
+    button.title = "Open " + report.title + " for " + system.knowledge_based_system_name;
+    button.onclick = () => showReport(report.id, system.id);
+    picks.appendChild(button);
+  }
+  card.querySelector(".cbody").appendChild(picks);
+  return card;
 }
 
 /* ---------- side bar ---------- */
@@ -879,6 +2076,7 @@ function setRail(tight) {
   $("rail").classList.toggle("tight", tight);
   setIcon($("rail-toggle"), tight ? "panelLeftOpen" : "panelLeftClose");
   $("rail-toggle").title = tight ? "Show the side bar" : "Hide the side bar";
+  $("rail").title = tight ? "Click anywhere here to open the side bar" : "";
 }
 
 /* ---------- knowledge systems ---------- */
@@ -963,10 +2161,9 @@ function drawRail() {
       const name = document.createElement("span");
       name.className = "n";
       name.textContent = system.knowledge_based_system_name;
-      const meta = document.createElement("span");
-      meta.className = "m";
-      meta.textContent = statusName(system.lifecycle_status_id);
-      button.append(name, meta);
+      button.append(name);
+      // The description, if there is one, is what the rail says on hover.
+      button.title = system.description || system.knowledge_based_system_name;
       button.onclick = () => pickSystem(system.id);
       body.appendChild(button);
     }
@@ -979,7 +2176,7 @@ function drawRail() {
     chip.className = holdsCurrent ? "on" : "";
     chip.title = group.label;
     chip.innerHTML = icon(group.icon, 18);
-    chip.onclick = () => { setRail(false); state.shutGroups.delete(group.id); drawRail(); };
+    chip.dataset.group = group.id;
     strip.appendChild(chip);
   }
 }
@@ -1024,7 +2221,22 @@ function newSystemDialog(preferType) {
   nameLabel.textContent = "Name";
   const nameInput = document.createElement("input");
   nameInput.placeholder = "Acme terms";
+  cap(nameInput, "name");
+  nameLabel.appendChild(counterFor(nameInput, "name"));
   nameField.append(nameLabel, nameInput);
+
+  const aboutField = document.createElement("div");
+  aboutField.className = "field";
+  const aboutLabel = document.createElement("label");
+  aboutLabel.textContent = "Short description";
+  const aboutInput = document.createElement("textarea");
+  aboutInput.placeholder = "The words the parts desk uses when talking to customers.";
+  aboutInput.rows = 3;
+  aboutInput.style.cssText =
+    "width:100%;padding:8px 10px;border:1px solid var(--edge);border-radius:7px;resize:vertical";
+  cap(aboutInput, "description");
+  aboutLabel.appendChild(counterFor(aboutInput, "description"));
+  aboutField.append(aboutLabel, aboutInput);
 
   const two = document.createElement("div");
   two.className = "two";
@@ -1034,6 +2246,8 @@ function newSystemDialog(preferType) {
   langLabel.textContent = "Language";
   const langInput = document.createElement("input");
   langInput.value = "en";
+  cap(langInput, "language");
+  langLabel.appendChild(counterFor(langInput, "language"));
   langField.append(langLabel, langInput);
   const statusField = document.createElement("div");
   statusField.className = "field";
@@ -1043,7 +2257,7 @@ function newSystemDialog(preferType) {
   statusField.append(statusLabel, statusSelect);
   two.append(langField, statusField);
 
-  wrap.append(typeField, nameField, two);
+  wrap.append(typeField, nameField, aboutField, two);
 
   openModal("New knowledge system", wrap, "Create", async () => {
     const name = nameInput.value.trim();
@@ -1051,6 +2265,7 @@ function newSystemDialog(preferType) {
     try {
       const created = await api("POST", "/v1/knowledge-based-systems", {
         name,
+        description: aboutInput.value.trim(),
         type: chosenType,
         supported_language: langInput.value.trim() || "en",
         lifecycle_status_id: statusSelect.value,
@@ -1070,15 +2285,9 @@ async function loadSystems() {
 
 function showBlank() {
   state.view = "list";
-  $("help-page").hidden = true;
   state.systemId = null;
   state.termId = null;
-  $("bar").hidden = true;
-  $("term-bar").hidden = true;
-  $("term-page").hidden = true;
-  $("words-rail").hidden = true;
-  $("table").hidden = true;
-  ["no-terms", "no-match", "no-items"].forEach((id) => { $(id).hidden = true; });
+  hidePanels();
   $("blank").hidden = false;
 }
 
@@ -1090,12 +2299,10 @@ async function pickSystem(id, keepAddress) {
   state.view = "list";
   state.termId = null;
   $("search").value = "";
-  $("words-search").value = "";
   const system = currentSystem();
   $("blank").hidden = true;
   $("title").textContent = system.knowledge_based_system_name;
-  $("type-pill").textContent = typeOf(system.type).label;
-  fillStatuses($("status-select"), system.lifecycle_status_id);
+  $("title").hidden = false;
   drawRail();
   await loadTerms();
   showList(true);
@@ -1104,16 +2311,535 @@ async function pickSystem(id, keepAddress) {
 
 function showList(keepAddress) {
   state.view = "list";
-  $("help-page").hidden = true;
   state.termId = null;
-  state.termEditing = false;
-  $("term-bar").hidden = true;
-  $("term-page").hidden = true;
-  $("words-rail").hidden = true;
+  state.reportId = null;
+  state.reportSystemId = null;
+  hidePanels();
   $("bar").hidden = false;
-  $("sheet").scrollTop = 0;
+  $("tools").hidden = false;
+  drawTabs();
   drawTerms();
   if (!keepAddress) syncAddress();
+}
+
+/* ---------- what a knowledge system is for ---------- */
+
+/* Stop a field at the length the server will take. The server decides the
+   number and hands it over at start up, so there is one answer, not two. */
+function cap(field, kind) {
+  const limit = state.limits[kind];
+  if (!limit) return field;
+  field.maxLength = limit;
+  return field;
+}
+
+/* ---------- saving as you type ----------
+   A description saves itself a moment after you stop typing, and again the
+   moment you click away, so there is no Save button to forget. The line beside
+   it says where it stands, and the count says how much room is left. Every
+   save writes a version with your name on it. */
+
+const SAVE_PAUSE = 900;
+
+/* Every box you can type in says how much room is left, in the same words, in
+   the same place. Add one to any new box: `counterFor(field, "word")`. The
+   limit comes from the server, so the count and the rule agree. */
+function counterFor(field, kind) {
+  const tally = document.createElement("span");
+  tally.className = "tally";
+  const limit = state.limits[kind] || 0;
+  const count = () => {
+    const used = field.value.length;
+    tally.textContent = limit
+      ? used.toLocaleString() + " of " + limit.toLocaleString()
+      : used.toLocaleString();
+    // Text written when the limit was longer can still be here. Say so rather
+    // than letting a save fail with no warning.
+    tally.className = "tally" + (limit && used > limit ? " over" : "");
+    tally.title = limit && used > limit
+      ? "Too long to save. Shorten it by " + (used - limit) + "."
+      : "";
+  };
+  field.addEventListener("input", count);
+  count();
+  return tally;
+}
+
+/* A box with no border has to be exactly as tall as what is in it, or the
+   empty space below the words looks like part of the page. */
+function growToFit(field) {
+  const fit = () => {
+    field.style.height = "auto";
+    // A field grows to fit what is in it, up to the height its own style
+    // allows. Past that it stops growing and scrolls, so one long entry cannot
+    // take the whole window.
+    const ceiling = parseFloat(getComputedStyle(field).maxHeight);
+    const wanted = field.scrollHeight;
+    const height = Number.isFinite(ceiling) ? Math.min(wanted, ceiling) : wanted;
+    field.style.height = height + "px";
+    field.style.overflowY = wanted > height ? "auto" : "hidden";
+  };
+  field.addEventListener("input", fit);
+  field.addEventListener("focus", fit);
+  // The field is measured once it is on the page, not before.
+  setTimeout(fit, 0);
+  return field;
+}
+
+/* The line under a box: its counter, and where its save stands. */
+function metaFor(field, kind, status) {
+  const meta = document.createElement("div");
+  meta.className = "meta";
+  meta.appendChild(counterFor(field, kind));
+  if (status) meta.appendChild(status);
+  return meta;
+}
+
+function typeToSave(field, kind, status, send) {
+  let saved = field.value;
+  let timer = null;
+
+  const say = (words, how) => {
+    status.textContent = words;
+    status.className = "saved" + (how ? " " + how : "");
+  };
+
+  const save = async () => {
+    clearTimeout(timer);
+    const value = field.value;
+    if (value === saved) return;
+    say("Saving", "working");
+    try {
+      await (send
+        ? send(value)
+        : api("PATCH", "/v1/knowledge-based-systems/" + state.systemId, { [kind]: value }).then(
+            loadSystems
+          ));
+      saved = value;
+      say(field.value === value ? "Saved" : "Typing", field.value === value ? "" : "working");
+    } catch (error) {
+      say(error.message, "bad");
+    }
+  };
+
+  field.oninput = () => {
+    say("Typing", "working");
+    clearTimeout(timer);
+    timer = setTimeout(save, SAVE_PAUSE);
+  };
+  field.onblur = save;
+  say("");
+  return save;
+}
+
+/* ---------- the tabs beside the name ---------- */
+
+/* One button, off to the right, that says where you can go from here. The words
+   are the thing you are not looking at, so it always reads as a way out rather
+   than a label for where you already are. */
+function drawTabs() {
+  const tabs = $("system-tabs");
+  tabs.innerHTML = "";
+  const system = currentSystem();
+  if (!system) { tabs.hidden = true; return; }
+  tabs.hidden = false;
+
+  const onAbout = state.view === "about";
+  const button = document.createElement("button");
+  button.textContent = onAbout ? (typeOf(system.type).items ? "Terms" : "Items") : "About";
+  button.title = onAbout
+    ? "Back to the words in this list"
+    : "What this knowledge system is for, and its history";
+  button.onclick = () => (onAbout ? showList() : showAbout());
+  tabs.appendChild(button);
+}
+
+/* ---------- the page about one knowledge system ---------- */
+
+async function showAbout(keepAddress) {
+  const system = currentSystem();
+  if (!system) { showBlank(); return; }
+  state.view = "about";
+  state.termId = null;
+  hidePanels();
+  $("bar").hidden = false;
+  $("system-page").hidden = false;
+  drawTabs();
+  drawSystemPage();
+  if (!keepAddress) syncAddress();
+
+  try {
+    state.openVersion = null;
+    state.systemVersions = await api("GET", "/v1/objects/" + system.id + "/versions");
+  } catch (error) {
+    state.systemVersions = [];
+  }
+  if (state.view === "about") drawSystemHistory();
+}
+
+function drawSystemPage() {
+  const system = currentSystem();
+  const page = $("system-page");
+  page.innerHTML = "";
+  if (!system) return;
+
+  const title = document.createElement("h2");
+  const nameInput = document.createElement("input");
+  nameInput.id = "system-name-input";
+  nameInput.className = "namebox";
+  nameInput.value = system.knowledge_based_system_name;
+  nameInput.setAttribute("aria-label", "The name of this knowledge system");
+  cap(nameInput, "name");
+  const nameSaved = document.createElement("span");
+  nameSaved.className = "saved";
+  const nameMeta = metaFor(nameInput, "name", nameSaved);
+  nameMeta.className = "meta beside";
+  title.append(nameInput, nameMeta);
+  typeToSave(nameInput, "name", nameSaved, async (value) => {
+    await api("PATCH", "/v1/knowledge-based-systems/" + system.id, { name: value });
+    await loadSystems();
+    // The bar above says the name too, and it is the way back to the words.
+    $("title").textContent = value;
+  });
+
+  // Type, language, and status are labels on the thing, not a sentence.
+  const tags = document.createElement("div");
+  tags.className = "tags";
+  const type = document.createElement("span");
+  type.className = "pill";
+  type.textContent = typeOf(system.type).label;
+  type.title = "What kind of knowledge system this is";
+  const language = document.createElement("span");
+  language.className = "pill";
+  language.textContent = system.supported_language.toUpperCase();
+  language.title = "The language these words are written in";
+  const status = statusPill(system.lifecycle_status_id);
+  status.title = "Lifecycle status";
+
+  tags.appendChild(type);
+  tags.appendChild(
+    systemTag({
+      pill: language,
+      title: "Change the language",
+      editor: () => {
+        const input = document.createElement("input");
+        input.value = system.supported_language;
+        input.size = 6;
+        cap(input, "language");
+        return input;
+      },
+      key: "supported_language",
+    })
+  );
+  tags.appendChild(
+    systemTag({
+      pill: status,
+      title: "Change the status",
+      editor: () => fillStatuses(document.createElement("select"), system.lifecycle_status_id),
+      key: "lifecycle_status_id",
+    })
+  );
+  page.append(title, tags);
+
+  page.appendChild(
+    writingBlock({
+      kind: "description",
+      heading: "Short description",
+      placeholder: "The words the parts desk uses when talking to customers.",
+      value: system.description || "",
+      css: "short",
+    })
+  );
+
+  page.appendChild(
+    writingBlock({
+      kind: "long_description",
+      heading: "Detailed description",
+      placeholder: "Who agreed these words, how they are meant to be used, and what to do when somebody disagrees.",
+      value: system.long_description || "",
+      css: "long",
+    })
+  );
+
+  const history = document.createElement("section");
+  history.innerHTML = "<h3>History</h3>";
+  const holder = document.createElement("div");
+  holder.className = "hist";
+  holder.id = "system-history";
+  history.appendChild(holder);
+  page.appendChild(history);
+  drawSystemHistory();
+}
+
+/* Put the cursor in the name, for whoever came here from Rename. */
+function focusName() {
+  const field = $("system-name-input");
+  if (!field) return;
+  field.focus();
+  field.select();
+}
+
+/* A tag on the About page that can be changed: what it says, and a pencil that
+   swaps in the box for changing it. */
+function systemTag(spec) {
+  return factField({
+    label: "",
+    pill: spec.pill,
+    title: spec.title,
+    editor: spec.editor,
+    save: async (value) => {
+      await api("PATCH", "/v1/knowledge-based-systems/" + state.systemId, { [spec.key]: value });
+      await loadSystems();
+      drawSystemPage();
+    },
+  });
+}
+
+function writingBlock(spec) {
+  const section = document.createElement("section");
+  const heading = document.createElement("h3");
+  const label = document.createElement("span");
+  label.textContent = spec.heading;
+  const spacer = document.createElement("span");
+  spacer.className = "spacer";
+  heading.append(label, spacer);
+
+  const area = document.createElement("textarea");
+  area.className = spec.css;
+  area.value = spec.value;
+  area.placeholder = spec.placeholder;
+  cap(area, spec.kind);
+  growToFit(area);
+
+  const status = document.createElement("span");
+  status.className = "saved";
+  heading.append(counterFor(area, spec.kind), status);
+
+  section.append(heading, area);
+  typeToSave(area, spec.kind, status);
+  return section;
+}
+
+function drawSystemHistory() {
+  const box = $("system-history");
+  if (!box) return;
+  box.innerHTML = "";
+  const versions = state.systemVersions;
+  if (!versions.length) {
+    const none = document.createElement("div");
+    none.className = "none";
+    none.textContent = "No history yet.";
+    box.appendChild(none);
+    return;
+  }
+
+  const table = document.createElement("table");
+  table.innerHTML =
+    "<thead><tr><th>V</th><th>When</th><th>Who</th><th>What changed</th><th></th></tr></thead>";
+  const body = document.createElement("tbody");
+  const newest = versions[versions.length - 1].version_number;
+  const now = currentSystem() || {};
+
+  for (const version of versions.slice().reverse()) {
+    let snapshot = {};
+    try { snapshot = JSON.parse(version.state_json); } catch (error) { snapshot = {}; }
+    const older = versions.find((v) => v.version_number === version.version_number - 1);
+    let before = null;
+    if (older) { try { before = JSON.parse(older.state_json); } catch (error) { before = null; } }
+
+    const open = state.openVersion === version.version_number;
+    const tr = document.createElement("tr");
+    tr.className = "pick" + (version.version_number === newest ? " now" : "") + (open ? " open" : "");
+    tr.title = "Read this version beside what it says now";
+
+    const number = document.createElement("td");
+    number.className = "v";
+    number.textContent = version.version_number;
+
+    const when = document.createElement("td");
+    when.className = "when";
+    when.textContent = whenText(version.changed_at);
+    when.title = "Stored as " + version.changed_at + " (UTC), shown in your time zone";
+
+    const who = document.createElement("td");
+    who.className = "who";
+    if (version.user_id) {
+      who.textContent = version.user_id;
+      who.title = version.user_id;
+    } else {
+      who.innerHTML = '<span class="nobody">not recorded</span>';
+      who.title = "Made by a caller that did not say who it was.";
+    }
+
+    const what = document.createElement("td");
+    what.textContent = changedFields(before, snapshot);
+
+    const action = document.createElement("td");
+    action.className = "act";
+    if (version.version_number === newest) {
+      const tag = document.createElement("span");
+      tag.className = "tag";
+      tag.textContent = "current";
+      action.appendChild(tag);
+    } else {
+      const twist = document.createElement("span");
+      twist.className = "twist";
+      twist.innerHTML = icon("chevronRight", 14);
+      action.appendChild(twist);
+    }
+
+    tr.append(number, when, who, what, action);
+    tr.onclick = () => {
+      state.openVersion = open ? null : version.version_number;
+      drawSystemHistory();
+    };
+    body.appendChild(tr);
+
+    if (!open) continue;
+    const panel = document.createElement("tr");
+    panel.className = "panel";
+    const cell = document.createElement("td");
+    cell.colSpan = 5;
+    cell.appendChild(
+      comparePanel({
+        version: version.version_number,
+        when: whenText(version.changed_at),
+        who: version.user_id,
+        fields: [
+          {
+            label: "Name",
+            then: snapshot.knowledge_based_system_name || "",
+            now: now.knowledge_based_system_name || "",
+          },
+          { label: "Short description", then: snapshot.description || "", now: now.description || "" },
+          {
+            label: "Detailed description",
+            then: snapshot.long_description || "",
+            now: now.long_description || "",
+          },
+          { label: "Language", then: snapshot.supported_language || "", now: now.supported_language || "" },
+          {
+            label: "Status",
+            then: statusName(snapshot.lifecycle_status_id),
+            now: statusName(now.lifecycle_status_id),
+          },
+        ],
+        onRestore:
+          version.version_number === newest
+            ? null
+            : () => restoreSystemVersion(version.version_number),
+      })
+    );
+    panel.appendChild(cell);
+    body.appendChild(panel);
+  }
+  table.appendChild(body);
+  box.appendChild(table);
+}
+
+/* ---------- then and now ----------
+   Open a version to read what it held, beside what the thing says today, then
+   put it back from there. Nothing is restored by a single click on a list. */
+
+function comparePanel(spec) {
+  const wrap = document.createElement("div");
+  wrap.className = "cmp";
+
+  const head = document.createElement("div");
+  head.className = "head";
+  const who = document.createElement("span");
+  who.className = "who";
+  who.textContent =
+    "Version " + spec.version + ", " + spec.when +
+    (spec.who ? ", by " + spec.who : ", by somebody who did not say");
+  const spacer = document.createElement("span");
+  spacer.className = "spacer";
+  head.append(who, spacer);
+
+  if (spec.onRestore) {
+    const restore = document.createElement("button");
+    restore.className = "btn sm";
+    restore.innerHTML = icon("restore", 13) + "Restore this version";
+    restore.onclick = spec.onRestore;
+    head.appendChild(restore);
+  } else {
+    const tag = document.createElement("span");
+    tag.className = "tag";
+    tag.textContent = "This is what it says now";
+    head.appendChild(tag);
+  }
+  wrap.appendChild(head);
+
+  const cols = document.createElement("div");
+  cols.className = "cols";
+  const thenHead = document.createElement("div");
+  thenHead.className = "colhead";
+  thenHead.textContent = "Version " + spec.version;
+  const nowHead = document.createElement("div");
+  nowHead.className = "colhead";
+  nowHead.textContent = "Now";
+  cols.append(thenHead, nowHead);
+
+  let differences = 0;
+  for (const field of spec.fields) {
+    const same = field.then === field.now;
+    if (same && spec.onlyDifferences) continue;
+    if (!same) differences += 1;
+
+    const label = document.createElement("div");
+    label.className = "field" + (same ? " same" : "");
+    label.textContent = field.label + (same ? " (no change)" : "");
+    cols.appendChild(label);
+
+    for (const side of ["then", "now"]) {
+      const cell = document.createElement("div");
+      cell.className = "row " + (same ? "" : "diff");
+      const box = document.createElement("div");
+      box.className = "val " + side + (field[side] ? "" : " empty");
+      box.textContent = field[side] || "empty";
+      cell.appendChild(box);
+      cols.appendChild(cell);
+    }
+  }
+  wrap.appendChild(cols);
+
+  if (!differences) {
+    const same = document.createElement("div");
+    same.className = "nodiff";
+    same.textContent = "Nothing here is different from what it says now.";
+    wrap.appendChild(same);
+  }
+  return wrap;
+}
+
+/* Say what moved between two versions, in words, rather than showing two walls
+   of text side by side. */
+function changedFields(before, after) {
+  if (!before) return "Made";
+  const fields = [
+    ["knowledge_based_system_name", "name"],
+    ["description", "short description"],
+    ["long_description", "detailed description"],
+    ["supported_language", "language"],
+    ["lifecycle_status_id", "status"],
+  ];
+  const moved = fields
+    .filter(([key]) => (before[key] || "") !== (after[key] || ""))
+    .map(([, label]) => label);
+  if (!moved.length) return "No change";
+  const words = moved.join(", ");
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+async function restoreSystemVersion(versionNumber) {
+  if (!confirm("Put this knowledge system back to version " + versionNumber + "?")) return;
+  try {
+    await api("POST", "/v1/objects/" + state.systemId + "/restore", { version_number: versionNumber });
+    state.openVersion = null;
+    await loadSystems();
+    await showAbout(true);
+    toast("Restored version " + versionNumber);
+  } catch (error) { toast(error.message, true); }
 }
 
 async function saveSystem(patch) {
@@ -1124,38 +2850,30 @@ async function saveSystem(patch) {
   } catch (error) { toast(error.message, true); }
 }
 
-function renameInline() {
-  const title = $("title");
-  if (title.isContentEditable) return;
-  const original = title.textContent;
-  title.contentEditable = "true";
-  title.focus();
-  document.execCommand("selectAll", false, null);
-  title.onkeydown = (event) => {
-    if (event.key === "Enter") { event.preventDefault(); title.blur(); }
-    if (event.key === "Escape") { title.textContent = original; title.blur(); }
-  };
-  title.onblur = async () => {
-    title.contentEditable = "false";
-    const value = title.textContent.trim();
-    if (!value || value === original) { title.textContent = original; return; }
-    await saveSystem({ name: value });
-  };
-}
-
 /* ---------- terms ---------- */
+
+/* The list of words is only ever shown or hidden by the list view. Reading the
+   words again while one term, a report, or a page of documentation is open must
+   leave the screen alone: that is what put the whole table underneath an open
+   term after every save. */
+const listOnScreen = () => state.view === "list";
 
 async function loadTerms() {
   const system = currentSystem();
   const holdsItems = typeOf(system.type).items;
-  $("no-items").hidden = holdsItems;
-  $("add-term").hidden = !holdsItems;
+  if (listOnScreen()) {
+    $("no-items").hidden = holdsItems;
+    $("add-term").hidden = !holdsItems;
+    $("read-doc").hidden = !holdsItems;
+  }
   if (!holdsItems) {
     state.terms = [];
-    $("table").hidden = true;
-    $("no-terms").hidden = true;
-    $("no-match").hidden = true;
-    $("count").textContent = "";
+    if (listOnScreen()) {
+      $("table").hidden = true;
+      $("no-terms").hidden = true;
+      $("no-match").hidden = true;
+      $("count").textContent = "";
+    }
     return;
   }
   state.terms = await api("GET", "/v1/knowledge-based-systems/" + system.id + "/items");
@@ -1189,9 +2907,11 @@ function drawTerms() {
       : state.terms.length + (state.terms.length === 1 ? " term" : " terms");
 
   const anyRows = rows.length > 0 || state.addingNew;
-  $("table").hidden = !anyRows;
-  $("no-terms").hidden = !(state.terms.length === 0 && !state.addingNew);
-  $("no-match").hidden = !(state.terms.length > 0 && rows.length === 0 && !state.addingNew);
+  if (listOnScreen()) {
+    $("table").hidden = !anyRows;
+    $("no-terms").hidden = !(state.terms.length === 0 && !state.addingNew);
+    $("no-match").hidden = !(state.terms.length > 0 && rows.length === 0 && !state.addingNew);
+  }
 
   if (state.addingNew) body.appendChild(editRow(null));
   for (const term of rows) {
@@ -1213,13 +2933,24 @@ function readRow(term) {
   const link = document.createElement("a");
   link.href = addressOf(state.systemId, term.id);
   link.textContent = term.word;
-  link.title = "Open " + term.word;
-  link.onclick = (event) => { event.preventDefault(); openTerm(term.id); };
+  link.title = "Open " + term.word + ". Right click to open its own page.";
+  // A plain click opens the word over the list. A middle click, a held key, or
+  // right click and open in a new tab all give the whole page, because this is
+  // a real link to a real address.
+  link.onclick = (event) => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    openTermWindow(term.id);
+  };
   word.appendChild(link);
 
   const definition = document.createElement("td");
   definition.className = "d";
-  definition.textContent = term.definition;
+  const clamped = document.createElement("div");
+  clamped.className = "clamp";
+  clamped.textContent = term.definition;
+  clamped.title = term.definition.length > 200 ? "Open the word to read all of it" : "";
+  definition.appendChild(clamped);
 
   const status = document.createElement("td");
   status.className = "s";
@@ -1227,21 +2958,20 @@ function readRow(term) {
 
   const actions = document.createElement("td");
   actions.className = "a";
-  const edit = document.createElement("button");
-  edit.className = "icon";
-  edit.title = "Edit";
-  edit.innerHTML = icon("pencil", 15);
-  edit.onclick = () => { state.addingNew = false; state.editingId = term.id; drawTerms(); };
   const remove = document.createElement("button");
-  remove.className = "icon";
   remove.className = "icon danger";
   remove.title = "Delete";
   remove.innerHTML = icon("trash", 15);
-  remove.onclick = () => deleteTerm(term);
-  actions.append(edit, remove);
+  remove.onclick = (event) => { event.stopPropagation(); deleteTerm(term); };
+  actions.appendChild(remove);
 
   tr.append(word, definition, status, actions);
-  tr.ondblclick = () => { state.addingNew = false; state.editingId = term.id; drawTerms(); };
+  // Anywhere in the row opens the word, the way a row of tickets works.
+  tr.className = "pick";
+  tr.onclick = (event) => {
+    if (event.target.closest("a, button")) return;
+    openTermWindow(term.id);
+  };
   return tr;
 }
 
@@ -1253,16 +2983,18 @@ function editRow(term) {
   wordCell.className = "w";
   const wordInput = document.createElement("input");
   wordInput.value = term ? term.word : "";
-  wordInput.placeholder = "Word";
-  wordCell.appendChild(wordInput);
+  wordInput.placeholder = "Term";
+  cap(wordInput, "word");
+  wordCell.append(wordInput, metaFor(wordInput, "word"));
 
   const defCell = document.createElement("td");
   const defInput = document.createElement("textarea");
   defInput.value = term ? term.definition : "";
   defInput.placeholder = "What this project means by it";
   defInput.rows = 1;
+  cap(defInput, "definition");
   defInput.oninput = () => { defInput.style.height = "auto"; defInput.style.height = defInput.scrollHeight + "px"; };
-  defCell.appendChild(defInput);
+  defCell.append(defInput, metaFor(defInput, "definition"));
 
   const statusCell = document.createElement("td");
   statusCell.className = "s";
@@ -1314,7 +3046,7 @@ function editRow(term) {
 }
 
 async function deleteTerm(term) {
-  if (!confirm('Delete the term "' + term.word + '"?')) return;
+  if (!confirm('Delete the term "' + term.word + '"?')) return false;
   try {
     await api("DELETE", "/v1/knowledge-based-systems/" + state.systemId + "/items/" + term.id);
     const wasOpen = state.view === "term" && state.termId === term.id;
@@ -1322,7 +3054,11 @@ async function deleteTerm(term) {
     if (wasOpen) showList();
     else drawTerms();
     toast("Deleted " + term.word);
-  } catch (error) { toast(error.message, true); }
+    return true;
+  } catch (error) {
+    toast(error.message, true);
+    return false;
+  }
 }
 
 /* ---------- one term ---------- */
@@ -1330,18 +3066,16 @@ async function deleteTerm(term) {
 async function openTerm(termId, keepAddress) {
   state.termId = termId;
   state.view = "term";
-  state.termEditing = false;
-  $("help-page").hidden = true;
-  $("bar").hidden = true;
-  $("table").hidden = true;
-  ["blank", "no-terms", "no-match", "no-items"].forEach((id) => { $(id).hidden = true; });
+  state.reportId = null;
+  state.reportSystemId = null;
+  hidePanels();
+  $("bar").hidden = false;
   $("term-bar").hidden = false;
   $("term-page").hidden = false;
-  $("words-rail").hidden = false;
-  $("sheet").scrollTop = 0;
+  drawTabs();
   state.versions = [];
+  state.openVersion = null;
   drawTerm();
-  drawWordRail();
   if (!keepAddress) syncAddress();
   try {
     state.versions = await api("GET", "/v1/objects/" + termId + "/versions");
@@ -1350,27 +3084,6 @@ async function openTerm(termId, keepAddress) {
     toast(error.message, true);
   }
   if (state.view === "term" && state.termId === termId) drawHistory();
-}
-
-function drawWordRail() {
-  const list = $("words-list");
-  list.innerHTML = "";
-  const rows = visibleTerms();
-  if (!rows.length) {
-    const empty = document.createElement("div");
-    empty.className = "none";
-    empty.textContent = state.filter ? "Nothing matches." : "No terms yet.";
-    list.appendChild(empty);
-    return;
-  }
-  for (const term of rows) {
-    const button = document.createElement("button");
-    button.className = term.id === state.termId ? "on" : "";
-    button.textContent = term.word;
-    button.title = term.definition;
-    button.onclick = () => openTerm(term.id);
-    list.appendChild(button);
-  }
 }
 
 function whenText(stamp) {
@@ -1382,80 +3095,326 @@ function whenText(stamp) {
   });
 }
 
+/* One term, built fresh each time it is shown. The same thing is used twice:
+   in a window over the list, and as a whole page at its own address. Nothing
+   about the term knows which frame it is in. */
+function termDetail(term, system, frame) {
+  const box = document.createElement("div");
+  box.className = "term";
+  state.termNodes = {};
+
+  /* The word and the definition are always live. There is no Edit button and
+     no Save button: type, stop typing, and it is saved. */
+  const wordInput = document.createElement("input");
+  wordInput.className = "wordbox";
+  wordInput.value = term.word;
+  wordInput.setAttribute("aria-label", "The term");
+  cap(wordInput, "word");
+  const wordSaved = document.createElement("span");
+  wordSaved.className = "saved";
+  const word = document.createElement("h2");
+  word.className = "word";
+  word.appendChild(wordInput);
+  box.append(labelled("Term", wordInput, "word", wordSaved), word);
+  typeToSave(wordInput, "word", wordSaved, (value) => saveTermField({ word: value }, frame));
+
+  const defInput = document.createElement("textarea");
+  defInput.value = term.definition;
+  defInput.placeholder = "What this project means by that term.";
+  defInput.setAttribute("aria-label", "The definition");
+  cap(defInput, "definition");
+  growToFit(defInput);
+  const defSaved = document.createElement("span");
+  defSaved.className = "saved";
+  const definition = document.createElement("div");
+  definition.className = "def";
+  definition.appendChild(defInput);
+  box.append(labelled("Definition", defInput, "definition", defSaved), definition);
+  typeToSave(defInput, "definition", defSaved, (value) =>
+    saveTermField({ definition: value }, frame)
+  );
+
+  const facts = document.createElement("div");
+  facts.className = "facts";
+
+  // Status belongs to the term. Language belongs to the whole list.
+  facts.appendChild(
+    factField({
+      label: "Status",
+      pill: statusPill(term.lifecycle_status_id),
+      title: "Change the status of this term",
+      editor: () => fillStatuses(document.createElement("select"), term.lifecycle_status_id),
+      save: (value) => saveTermField({ lifecycle_status_id: value }, frame),
+      after: () => redrawTerm(frame),
+    })
+  );
+
+  const inList = document.createElement("div");
+  const inLabel = document.createElement("b");
+  inLabel.textContent = "In: ";
+  const inLink = document.createElement("a");
+  inLink.href = addressOf(system.id, null);
+  inLink.textContent = system.knowledge_based_system_name;
+  inLink.onclick = (event) => { event.preventDefault(); closeModal(); showList(); };
+  inList.append(inLabel, inLink);
+  facts.appendChild(inList);
+
+  const languagePill = document.createElement("span");
+  languagePill.className = "pill";
+  languagePill.textContent = system.supported_language.toUpperCase();
+  facts.appendChild(
+    factField({
+      label: "Language",
+      pill: languagePill,
+      title: "Change the language of the whole list",
+      editor: () => {
+        const input = document.createElement("input");
+        input.value = system.supported_language;
+        input.size = 6;
+        cap(input, "language");
+        return input;
+      },
+      save: async (value) => {
+        await api("PATCH", "/v1/knowledge-based-systems/" + system.id, {
+          supported_language: value,
+        });
+        await loadSystems();
+      },
+      after: () => redrawTerm(frame),
+    })
+  );
+
+  const idCell = document.createElement("div");
+  const idLabel = document.createElement("b");
+  idLabel.textContent = "Id: ";
+  const idCode = document.createElement("code");
+  idCode.textContent = term.id;
+  idCell.append(idLabel, idCode);
+  facts.appendChild(idCell);
+  box.appendChild(facts);
+
+  const heading = document.createElement("h3");
+  heading.textContent = "History";
+  const history = document.createElement("div");
+  history.className = "hist";
+  state.termNodes.history = history;
+  box.append(heading, history);
+  drawHistory();
+
+  return box;
+}
+
+/* The line above a field: what it is, then how much room is left and where the
+   save stands. The same shape as the About page, so the two read alike. */
+function labelled(name, field, kind, saved) {
+  const head = document.createElement("h3");
+  const label = document.createElement("span");
+  label.textContent = name;
+  const spacer = document.createElement("span");
+  spacer.className = "spacer";
+  head.append(label, spacer, counterFor(field, kind), saved);
+  return head;
+}
+
+/* Build the term again in whichever frame it is showing in. Used after a change
+   that the boxes cannot show on their own, such as a new status. */
+function redrawTerm(frame) {
+  const term = currentTerm();
+  const system = currentSystem();
+  if (!term || !system) return;
+  const holder = frame === "window" ? state.termWindow : $("term-page");
+  if (!holder) return;
+  holder.innerHTML = "";
+  holder.appendChild(termDetail(term, system, frame));
+  if (frame === "page") drawWhere();
+}
+
 function drawTerm() {
   const term = currentTerm();
   const system = currentSystem();
   if (!term || !system) { showList(); return; }
+  drawWhere();
+  const page = $("term-page");
+  page.innerHTML = "";
+  page.appendChild(termDetail(term, system, "page"));
+}
 
-  fillStatuses($("term-status"), term.lifecycle_status_id);
-  $("term-status").disabled = state.termEditing;
-  $("term-edit").hidden = state.termEditing;
-  $("term-save").hidden = !state.termEditing;
-  $("term-cancel").hidden = !state.termEditing;
-  $("term-delete").hidden = state.termEditing;
+/* ---------- a term in a window over the list ----------
+   Clicking a row opens the word here, so the list never goes away. The word is
+   still a link, so right click and open in a new tab gives you the whole page
+   at its own address, the way a ticket works. */
 
-  const trail = $("term-trail");
-  trail.innerHTML = "";
-  const up = document.createElement("a");
-  up.href = addressOf(system.id, null);
-  up.textContent = system.knowledge_based_system_name;
-  up.title = "Back to " + system.knowledge_based_system_name;
-  up.onclick = (event) => { event.preventDefault(); showList(); };
-  const sep = document.createElement("span");
-  sep.className = "sep";
-  sep.textContent = "/";
-  const leaf = document.createElement("span");
-  leaf.className = "leaf";
-  leaf.textContent = term.word;
-  trail.append(up, sep, leaf);
+async function openTermWindow(termId) {
+  state.termId = termId;
+  state.versions = [];
+  state.openVersion = null;
+  const term = currentTerm();
+  const system = currentSystem();
+  if (!term || !system) return;
 
-  const word = $("term-word");
-  const definition = $("term-def");
-  word.innerHTML = "";
-  definition.innerHTML = "";
+  const body = document.createElement("div");
+  body.className = "termwin";
+  state.termWindow = body;
+  body.appendChild(termDetail(term, system, "window"));
 
-  if (state.termEditing) {
-    const wordInput = document.createElement("input");
-    wordInput.id = "term-word-input";
-    wordInput.value = term.word;
-    wordInput.style.cssText = "font-size:24px;font-weight:700;padding:6px 10px;border:1px solid var(--edge);border-radius:7px;width:100%";
-    word.appendChild(wordInput);
-    const defInput = document.createElement("textarea");
-    defInput.id = "term-def-input";
-    defInput.value = term.definition;
-    definition.appendChild(defInput);
-    setTimeout(() => wordInput.focus(), 0);
-  } else {
-    word.textContent = term.word;
-    definition.textContent = term.definition;
+  const veil = document.createElement("div");
+  veil.className = "veil";
+  veil.onclick = (event) => { if (event.target === veil) closeTermWindow(); };
+
+  const window_ = document.createElement("div");
+  window_.className = "modal wide";
+
+  const head = document.createElement("div");
+  head.className = "winhead";
+  const where = document.createElement("span");
+  where.className = "in";
+  where.textContent = system.knowledge_based_system_name;
+  const spacer = document.createElement("span");
+  spacer.className = "spacer";
+
+  const own = document.createElement("a");
+  own.className = "btn ghost sm";
+  own.href = addressOf(system.id, term.id);
+  own.textContent = "Open its own page";
+  own.title = "This word has an address of its own";
+  own.onclick = (event) => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey) return;
+    event.preventDefault();
+    closeTermWindow(true);
+    openTerm(term.id);
+  };
+
+  const remove = document.createElement("button");
+  remove.className = "icon danger";
+  remove.title = "Delete this term";
+  remove.innerHTML = icon("trash", 15);
+  remove.onclick = async () => {
+    const gone = await deleteTerm(term);
+    if (gone) closeTermWindow();
+  };
+
+  const shut = document.createElement("button");
+  shut.className = "icon";
+  shut.title = "Close";
+  shut.innerHTML = icon("x", 15);
+  shut.onclick = () => closeTermWindow();
+
+  head.append(where, spacer, own, remove, shut);
+  window_.append(head, body);
+  veil.appendChild(window_);
+  document.body.appendChild(veil);
+  veil.tabIndex = -1;
+  veil.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") closeTermWindow();
+  });
+  veil.focus();
+
+  try {
+    state.versions = await api("GET", "/v1/objects/" + termId + "/versions");
+    if (state.termId === termId) drawHistory();
+  } catch (error) {
+    state.versions = [];
+  }
+}
+
+function closeTermWindow(keepTerm) {
+  closeModal();
+  state.termWindow = null;
+  if (!keepTerm) state.termId = null;
+  drawTerms();
+}
+
+/* Which word this page is, and one way out: back to all of them. */
+function drawWhere() {
+  const term = currentTerm();
+  if (!term) return;
+  $("term-where").textContent = term.word;
+}
+
+/* One fact you can change: a label, what it says now, and a pencil. The pencil
+   swaps in the box for changing it, and choosing saves at once. */
+function factField(spec) {
+  const cell = document.createElement("div");
+  cell.className = "fact";
+  if (spec.label) {
+    const label = document.createElement("b");
+    label.textContent = spec.label + ": ";
+    cell.appendChild(label);
   }
 
-  const facts = $("term-facts");
-  facts.innerHTML = "";
-  for (const [label, value] of [
-    ["Status", statusName(term.lifecycle_status_id)],
-    ["In", system.knowledge_based_system_name],
-    ["Language", system.supported_language],
-    ["Id", term.id],
-  ]) {
-    const cell = document.createElement("div");
-    const name = document.createElement("b");
-    name.textContent = label + ": ";
-    if (label === "Id") {
-      const code = document.createElement("code");
-      code.textContent = value;
-      cell.append(name, code);
-    } else {
-      cell.append(name, document.createTextNode(value));
-    }
-    facts.appendChild(cell);
-  }
+  const show = () => {
+    cell.querySelectorAll(".swap").forEach((el) => el.remove());
+    const holder = document.createElement("span");
+    holder.className = "swap";
+    holder.appendChild(spec.pill);
+    const pencil = document.createElement("button");
+    pencil.className = "icon tiny";
+    pencil.title = spec.title;
+    pencil.setAttribute("aria-label", spec.title);
+    pencil.innerHTML = icon("pencil", 13);
+    pencil.onclick = () => edit();
+    holder.appendChild(pencil);
+    cell.appendChild(holder);
+  };
 
-  drawHistory();
+  const edit = () => {
+    cell.querySelectorAll(".swap").forEach((el) => el.remove());
+    const holder = document.createElement("span");
+    holder.className = "swap";
+    const field = spec.editor();
+    field.className = (field.className ? field.className + " " : "") + "pill-select";
+    holder.appendChild(field);
+    cell.appendChild(holder);
+    field.focus();
+
+    let done = false;
+    const finish = async (keep) => {
+      if (done) return;
+      done = true;
+      if (keep) {
+        try {
+          await spec.save(field.value);
+          if (spec.after) await spec.after();
+          return;
+        } catch (error) {
+          toast(error.message, true);
+        }
+      }
+      show();
+    };
+    field.onchange = () => finish(true);
+    field.onblur = () => finish(field.tagName === "INPUT");
+    field.onkeydown = (event) => {
+      if (event.key === "Enter") { event.preventDefault(); finish(true); }
+      if (event.key === "Escape") { event.preventDefault(); finish(false); }
+    };
+  };
+
+  show();
+  return cell;
+}
+
+/* Save one field of the open term. The word rail and the history follow along,
+   but the boxes are left alone so nobody loses their place while typing. */
+async function saveTermField(patch, frame) {
+  await api(
+    "PATCH",
+    "/v1/knowledge-based-systems/" + state.systemId + "/items/" + state.termId,
+    patch
+  );
+  await loadTerms();
+  if (frame === "page") drawWhere();
+  try {
+    state.versions = await api("GET", "/v1/objects/" + state.termId + "/versions");
+    drawHistory();
+  } catch (error) {
+    // The save worked. A history that is a moment out of date can wait.
+  }
 }
 
 function drawHistory() {
-  const box = $("term-history");
+  const box = state.termNodes && state.termNodes.history;
+  if (!box) return;
   box.innerHTML = "";
   if (!state.versions.length) {
     const empty = document.createElement("div");
@@ -1467,9 +3426,10 @@ function drawHistory() {
 
   const table = document.createElement("table");
   table.innerHTML =
-    "<thead><tr><th>V</th><th>When</th><th>Who</th><th>Word</th><th>Definition</th><th></th></tr></thead>";
+    "<thead><tr><th>V</th><th>When</th><th>Who</th><th>What changed</th><th></th></tr></thead>";
   const body = document.createElement("tbody");
   const newest = state.versions[state.versions.length - 1].version_number;
+  const now = currentTerm() || {};
 
   for (const version of state.versions.slice().reverse()) {
     let snapshot = {};
@@ -1478,8 +3438,10 @@ function drawHistory() {
     let before = null;
     if (older) { try { before = JSON.parse(older.state_json); } catch (error) { before = null; } }
 
+    const open = state.openVersion === version.version_number;
     const tr = document.createElement("tr");
-    if (version.version_number === newest) tr.className = "now";
+    tr.className = "pick" + (version.version_number === newest ? " now" : "") + (open ? " open" : "");
+    tr.title = "Read this version beside what the term says now";
 
     const number = document.createElement("td");
     number.className = "v";
@@ -1500,14 +3462,8 @@ function drawHistory() {
       who.title = "This change was made before Conexus started recording who made it, or by a caller that did not say.";
     }
 
-    const word = document.createElement("td");
-    word.className = "wordcol";
-    word.textContent = snapshot.word || "";
-    if (before && before.word !== snapshot.word) word.classList.add("changed");
-
-    const definition = document.createElement("td");
-    definition.textContent = snapshot.definition || "";
-    if (before && before.definition !== snapshot.definition) definition.classList.add("changed");
+    const what = document.createElement("td");
+    what.textContent = changedTermFields(before, snapshot);
 
     const action = document.createElement("td");
     action.className = "act";
@@ -1517,43 +3473,815 @@ function drawHistory() {
       tag.textContent = "current";
       action.appendChild(tag);
     } else {
-      const restore = document.createElement("button");
-      restore.className = "btn ghost sm";
-      restore.innerHTML = icon("restore", 13) + "Restore";
-      restore.onclick = () => restoreVersion(version.version_number);
-      action.appendChild(restore);
+      const twist = document.createElement("span");
+      twist.className = "twist";
+      twist.innerHTML = icon("chevronRight", 14);
+      action.appendChild(twist);
     }
 
-    tr.append(number, when, who, word, definition, action);
+    tr.append(number, when, who, what, action);
+    tr.onclick = () => {
+      state.openVersion = open ? null : version.version_number;
+      drawHistory();
+    };
     body.appendChild(tr);
+
+    if (!open) continue;
+    const panel = document.createElement("tr");
+    panel.className = "panel";
+    const cell = document.createElement("td");
+    cell.colSpan = 5;
+    cell.appendChild(
+      comparePanel({
+        version: version.version_number,
+        when: whenText(version.changed_at),
+        who: version.user_id,
+        fields: [
+          { label: "Word", then: snapshot.word || "", now: now.word || "" },
+          { label: "Definition", then: snapshot.definition || "", now: now.definition || "" },
+          {
+            label: "Status",
+            then: statusName(snapshot.lifecycle_status_id),
+            now: statusName(now.lifecycle_status_id),
+          },
+        ],
+        onRestore:
+          version.version_number === newest ? null : () => restoreVersion(version.version_number),
+      })
+    );
+    panel.appendChild(cell);
+    body.appendChild(panel);
   }
   table.appendChild(body);
   box.appendChild(table);
+}
+
+/* The same idea as changedFields, for a term. */
+function changedTermFields(before, after) {
+  if (!before) return "Made";
+  const fields = [
+    ["word", "word"],
+    ["definition", "definition"],
+    ["lifecycle_status_id", "status"],
+  ];
+  const moved = fields
+    .filter(([key]) => (before[key] || "") !== (after[key] || ""))
+    .map(([, label]) => label);
+  if (!moved.length) return "No change";
+  const words = moved.join(", ");
+  return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
 async function restoreVersion(versionNumber) {
   if (!confirm("Put this term back to version " + versionNumber + "?")) return;
   try {
     await api("POST", "/v1/objects/" + state.termId + "/restore", { version_number: versionNumber });
+    state.openVersion = null;
     await loadTerms();
     await openTerm(state.termId, true);
     toast("Restored version " + versionNumber);
   } catch (error) { toast(error.message, true); }
 }
 
-async function saveTerm() {
-  const word = $("term-word-input").value.trim();
-  const definition = $("term-def-input").value.trim();
-  if (!word || !definition) { toast("A term needs a word and a definition.", true); return; }
+/* ---------- tools ----------
+   A tool does something to a knowledge system that is not typing it in by hand.
+   The first one reads a document and says which terms that document defines.
+
+   One rule holds over all of it: the machine reads, and a person agrees. Nothing
+   found in a document reaches a list until somebody ticks it, and everything
+   that does land there lands as a draft, because a word found in a file is a
+   suggestion and only a person publishes. */
+
+const TOOLS = [
+  {
+    id: "extract",
+    label: "Read a document",
+    lede:
+      "Give Conexus a document and it finds the words that document defines. " +
+      "It reads the plain shapes itself, for nothing: a table, a heading with a " +
+      "paragraph under it, a line that says Word: meaning. Then a language model " +
+      "reads the rest of the prose for the ones buried in a sentence. You see " +
+      "everything it found, tick the ones you want, and those go onto a list as drafts.",
+  },
+  {
+    id: "setup",
+    label: "Model setup",
+    lede:
+      "Which language model this machine calls, and the key to call it with. " +
+      "The key is kept in this project's database on this machine. It never goes " +
+      "into a report, an export, or the history, and this page only ever shows " +
+      "you its last four characters.",
+  },
+];
+
+const toolById = (id) => TOOLS.find((t) => t.id === id);
+
+/* Small builders, so the pages below read as the thing they draw. */
+function node(tag, className, text) {
+  const el = document.createElement(tag);
+  if (className) el.className = className;
+  if (text !== undefined) el.textContent = text;
+  return el;
+}
+
+function toolSay(words, how) {
+  const say = node("div", "say" + (how ? " " + how : ""));
+  say.textContent = words;
+  return say;
+}
+
+async function loadToolConfig() {
   try {
-    await api("PATCH", "/v1/knowledge-based-systems/" + state.systemId + "/items/" + state.termId, {
-      word, definition, lifecycle_status_id: $("term-status").value,
+    state.toolConfig = await api("GET", "/v1/tools/extract/config");
+  } catch (error) {
+    state.toolConfig = null;
+  }
+}
+
+async function loadProviders() {
+  try {
+    state.providers = await api("GET", "/v1/tools/providers");
+  } catch (error) {
+    state.providers = [];
+  }
+}
+
+const providerById = (id) => state.providers.find((p) => p.id === id);
+
+async function showTools(toolId, keepAddress) {
+  const tool = toolById(toolId) || TOOLS[0];
+  state.view = "tools";
+  state.toolId = tool.id;
+  state.termId = null;
+  hidePanels();
+  $("tools-bar").hidden = false;
+  $("tools-rail").hidden = false;
+  $("tools-page").hidden = false;
+  drawToolsRail();
+  drawToolsBar(tool);
+  drawRail();
+  $("tools-page").innerHTML = "";
+  $("tools-page").appendChild(node("p", "lede", "Reading the setup."));
+  if (!keepAddress) {
+    const path = "/tools/" + tool.id;
+    if (location.pathname !== path) history.pushState({}, "", path);
+  }
+
+  if (!state.providers.length) await loadProviders();
+  await loadToolConfig();
+  if (state.view !== "tools" || state.toolId !== tool.id) return;
+  drawToolPage();
+}
+
+function drawToolPage() {
+  if (state.toolId === "setup") drawSetupPage();
+  else drawExtractPage();
+}
+
+function drawToolsRail() {
+  const list = $("tools-list");
+  list.innerHTML = "";
+  for (const tool of TOOLS) {
+    const button = node("button", tool.id === state.toolId ? "on" : "", tool.label);
+    button.title = tool.label;
+    button.onclick = () => showTools(tool.id);
+    list.appendChild(button);
+  }
+}
+
+function drawToolsBar(tool) {
+  const trail = $("tools-trail");
+  trail.innerHTML = "";
+  const leaf = node("span", "leaf", "Tools: " + tool.label);
+  trail.appendChild(leaf);
+}
+
+/* ---------- model setup ----------
+   Every box here saves itself the same way every other box in the editor does.
+   The key is the one thing that behaves differently: an empty box means keep
+   what is stored, not forget it, because the box never shows the key back. */
+
+function drawSetupPage() {
+  const page = $("tools-page");
+  page.innerHTML = "";
+  const config = state.toolConfig || {
+    provider: "xai", base_url: "", model: "", configured: false, key_hint: "",
+  };
+
+  page.appendChild(node("h2", null, "Model setup"));
+  page.appendChild(node("p", "lede", toolById("setup").lede));
+
+  if (!state.toolConfig) {
+    page.appendChild(toolSay("Cannot read the setup from the server.", "bad"));
+    return;
+  }
+  page.appendChild(
+    config.configured
+      ? toolSay(
+          "Ready. This machine calls " + config.model + " at " + config.base_url +
+            " with a key that " + (config.key_hint || "is stored here") + ".",
+          "ok"
+        )
+      : toolSay(
+          "Not set up yet. Fill in the three boxes below and Conexus can read a " +
+            "document for you. Until then the reading pass still works on its own.",
+          "warn"
+        )
+  );
+
+  const save = async (patch) => {
+    state.toolConfig = await api("PUT", "/v1/tools/extract/config", patch);
+  };
+
+  /* The service. A picked value, so it is a picker and choosing saves. */
+  const serviceField = node("div", "field");
+  const serviceLabel = node("label");
+  serviceLabel.appendChild(node("span", null, "Service"));
+  const service = document.createElement("select");
+  for (const provider of state.providers) {
+    const option = document.createElement("option");
+    option.value = provider.id;
+    option.textContent = provider.label;
+    service.appendChild(option);
+  }
+  service.value = config.provider;
+  serviceField.append(serviceLabel, service);
+  const known = providerById(config.provider);
+  if (known && known.key_url) {
+    const hint = node("p", "hint");
+    hint.appendChild(document.createTextNode("Get a key at "));
+    const link = document.createElement("a");
+    link.href = known.key_url;
+    link.target = "_blank";
+    link.rel = "noreferrer";
+    link.textContent = known.key_url;
+    hint.appendChild(link);
+    hint.appendChild(document.createTextNode("."));
+    serviceField.appendChild(hint);
+  }
+  page.appendChild(serviceField);
+
+  /* The address. */
+  const addressField = node("div", "field");
+  const addressLabel = node("label");
+  addressLabel.appendChild(node("span", null, "Address"));
+  addressLabel.appendChild(node("span", "spacer"));
+  const address = document.createElement("input");
+  address.type = "text";
+  address.value = config.base_url;
+  address.placeholder = known ? known.base_url : "https://api.x.ai/v1";
+  cap(address, "base_url");
+  addressLabel.appendChild(counterFor(address, "base_url"));
+  const addressSaved = node("span", "saved");
+  addressLabel.appendChild(addressSaved);
+  addressField.append(addressLabel, address);
+  addressField.appendChild(
+    node("p", "hint", "The base address of the service, with no path after it.")
+  );
+  typeToSave(address, "base_url", addressSaved, (value) => save({ base_url: value }));
+  page.appendChild(addressField);
+
+  /* Choosing the service fills the address in and saves both at once. */
+  service.onchange = async () => {
+    const picked = providerById(service.value);
+    try {
+      await save({ provider: service.value, base_url: picked ? picked.base_url : "" });
+      toast("Service set to " + (picked ? picked.label : service.value));
+      drawSetupPage();
+    } catch (error) {
+      toast(error.message, true);
+    }
+  };
+
+  /* The model. Nobody should have to guess a model name, so there is a button
+     that asks the service which models this key can actually reach. */
+  const modelField = node("div", "field");
+  const modelLabel = node("label");
+  modelLabel.appendChild(node("span", null, "Model"));
+  modelLabel.appendChild(node("span", "spacer"));
+  const model = document.createElement("input");
+  model.type = "text";
+  model.value = config.model;
+  model.placeholder = "grok-4";
+  cap(model, "model");
+  modelLabel.appendChild(counterFor(model, "model"));
+  const modelSaved = node("span", "saved");
+  modelLabel.appendChild(modelSaved);
+  modelField.append(modelLabel, model);
+  const saveModel = typeToSave(model, "model", modelSaved, (value) => save({ model: value }));
+  const modelRow = node("div", "row");
+  modelRow.style.marginTop = "8px";
+  const pick = node("button", "btn ghost sm", "Pick from your key");
+  pick.title = "Ask the service which models this key can reach";
+  pick.onclick = () => pickModel(model, saveModel);
+  modelRow.appendChild(pick);
+  modelField.appendChild(modelRow);
+  modelField.appendChild(
+    node("p", "hint", "Type the exact model name the service uses, or press the button and choose one.")
+  );
+  page.appendChild(modelField);
+
+  /* The key. */
+  const keyField = node("div", "field");
+  const keyLabel = node("label");
+  keyLabel.appendChild(node("span", null, "Key"));
+  keyLabel.appendChild(node("span", "spacer"));
+  const key = document.createElement("input");
+  key.type = "password";
+  key.value = "";
+  key.autocomplete = "off";
+  key.spellcheck = false;
+  key.placeholder = config.configured
+    ? "A key is stored, and it " + (config.key_hint || "is not shown")
+    : "Paste your key here";
+  cap(key, "api_key");
+  keyLabel.appendChild(counterFor(key, "api_key"));
+  const keySaved = node("span", "saved");
+  keyLabel.appendChild(keySaved);
+  keyField.append(keyLabel, key);
+  keyField.appendChild(
+    node(
+      "p",
+      "hint",
+      "The key is stored in this project's database on this machine. Leave this " +
+        "box empty to keep the key already stored. To take it away, use Forget this setup."
+    )
+  );
+  // An empty box means keep, so a blank save is never sent.
+  typeToSave(key, "api_key", keySaved, async (value) => {
+    if (!value.trim()) return;
+    await save({ api_key: value });
+    key.value = "";
+    drawSetupPage();
+  });
+  page.appendChild(keyField);
+
+  /* Prove it works, and a way to take it all back off the machine. */
+  const actions = node("div", "row");
+  const test = node("button", "btn", "Test it");
+  const result = node("span", "saved");
+  test.onclick = async () => {
+    result.textContent = "Asking the service";
+    result.className = "saved working";
+    try {
+      const answer = await api("POST", "/v1/tools/extract/check");
+      result.textContent = "It works. The model said: " + answer.answer;
+      result.className = "saved";
+    } catch (error) {
+      result.textContent = error.message;
+      result.className = "saved bad";
+    }
+  };
+  const forget = node("button", "btn ghost", "Forget this setup");
+  forget.onclick = async () => {
+    if (!confirm("Take the key and the model off this machine?")) return;
+    try {
+      state.toolConfig = await api("DELETE", "/v1/tools/extract/config");
+      toast("The key is gone from this machine");
+      drawSetupPage();
+    } catch (error) {
+      toast(error.message, true);
+    }
+  };
+  actions.append(test, result, node("span", "spacer"), forget);
+  page.appendChild(actions);
+}
+
+/* Ask the service what it has, and let somebody choose instead of guess. */
+async function pickModel(field, saveField) {
+  const body = node("div");
+  body.appendChild(node("p", "hint", "Asking the service which models your key can reach."));
+  openModal("Choose a model", body, "Close", closeModal);
+  let names = [];
+  try {
+    names = await api("GET", "/v1/tools/extract/models");
+  } catch (error) {
+    body.innerHTML = "";
+    body.appendChild(toolSay(error.message, "bad"));
+    return;
+  }
+  body.innerHTML = "";
+  if (!names.length) {
+    body.appendChild(toolSay("The service did not name any models. Type the name instead.", "warn"));
+    return;
+  }
+  const list = node("div", "picks");
+  list.style.display = "flex";
+  list.style.flexWrap = "wrap";
+  list.style.gap = "6px";
+  for (const name of names) {
+    const button = node("button", "btn ghost sm", name);
+    button.onclick = async () => {
+      field.value = name;
+      closeModal();
+      await saveField();
+      toast("Model set to " + name);
+      drawSetupPage();
+    };
+    list.appendChild(button);
+  }
+  body.appendChild(list);
+}
+
+/* ---------- read a document ---------- */
+
+function termsLists() {
+  return state.systems.filter((system) => typeOf(system.type).items);
+}
+
+const NEW_LIST = "__new__";
+
+function drawExtractPage() {
+  const page = $("tools-page");
+  page.innerHTML = "";
+  const read = state.read || {};
+
+  page.appendChild(node("h2", null, "Read a document"));
+  page.appendChild(node("p", "lede", toolById("extract").lede));
+
+  const config = state.toolConfig;
+  const ready = !!(config && config.configured);
+  if (!ready) {
+    const say = toolSay(
+      "No model is set up on this machine, so only the plain reading pass will run. " +
+        "That still finds every definition the document already lays out as one. ",
+      "warn"
+    );
+    const link = node("button", "link", "Set up a model");
+    link.onclick = () => showTools("setup");
+    say.appendChild(link);
+    say.appendChild(document.createTextNode("."));
+    page.appendChild(say);
+  }
+
+  /* Which list this goes on. The choice is never made quietly: no list picked
+     means a new list named after the file, so an import can never damage a list
+     somebody did not name. */
+  const lists = termsLists();
+  const whereField = node("div", "field");
+  const whereLabel = node("label");
+  whereLabel.appendChild(node("span", null, "Put the terms on"));
+  const where = document.createElement("select");
+  for (const system of lists) {
+    const option = document.createElement("option");
+    option.value = system.id;
+    option.textContent = system.knowledge_based_system_name;
+    where.appendChild(option);
+  }
+  const fresh = document.createElement("option");
+  fresh.value = NEW_LIST;
+  fresh.textContent = "A new list, named after the file";
+  where.appendChild(fresh);
+  where.value = lists.some((s) => s.id === read.into) ? read.into : NEW_LIST;
+  where.onchange = () => {
+    state.read = Object.assign({}, state.read, { into: where.value, result: null });
+    drawExtractPage();
+  };
+  whereField.append(whereLabel, where);
+  whereField.appendChild(
+    node(
+      "p",
+      "hint",
+      "Pick a list and Conexus says which words are new, which already say the " +
+        "same thing, and which say something else. A new list is made only when " +
+        "you press the button at the end."
+    )
+  );
+  page.appendChild(whereField);
+
+  /* Whether to spend a model call on the prose. */
+  const askField = node("div", "field");
+  const askLabel = node("label");
+  askLabel.style.fontWeight = "500";
+  const ask = document.createElement("input");
+  ask.type = "checkbox";
+  ask.checked = ready && read.useModel !== false;
+  ask.disabled = !ready;
+  ask.style.marginRight = "8px";
+  askLabel.prepend(ask);
+  askLabel.appendChild(
+    node("span", null, "Also ask the model to read the prose, not only the plain shapes")
+  );
+  ask.onchange = () => {
+    state.read = Object.assign({}, state.read, { useModel: ask.checked });
+  };
+  askField.appendChild(askLabel);
+  page.appendChild(askField);
+
+  /* The file itself. */
+  page.appendChild(dropBox());
+
+  if (read.busy) {
+    page.appendChild(node("p", "hint", "Reading " + read.fileName + ". This can take a minute."));
+    return;
+  }
+  if (read.error) page.appendChild(toolSay(read.error, "bad"));
+  if (read.result) page.appendChild(foundSection(read.result, where.value, read.fileName));
+}
+
+function dropBox() {
+  const read = state.read || {};
+  const drop = node("div", "drop");
+  const file = document.createElement("input");
+  file.type = "file";
+  file.accept = ".txt,.md,.markdown,.csv,.tsv,.json,.yaml,.yml,.ttl,.html,.htm,text/*";
+  file.hidden = true;
+
+  if (read.fileName) {
+    const name = node("b", null, read.fileName);
+    drop.appendChild(name);
+    drop.appendChild(
+      node("span", null, read.text.length.toLocaleString() + " characters. Drop another file to swap it.")
+    );
+  } else {
+    drop.appendChild(node("b", null, "Drop a text file here"));
+    drop.appendChild(
+      node(
+        "span",
+        null,
+        "Plain text, markdown, CSV, or anything else made of words. The file is " +
+          "read in this browser, so the server never touches your disk."
+      )
+    );
+  }
+
+  const row = node("div", "row");
+  row.style.justifyContent = "center";
+  const choose = node("button", "btn ghost", read.fileName ? "Choose another file" : "Choose a file");
+  choose.onclick = () => file.click();
+  row.appendChild(choose);
+  if (read.fileName) {
+    const go = node("button", "btn", "Read it");
+    go.onclick = runExtract;
+    row.appendChild(go);
+  }
+  drop.append(row, file);
+
+  file.onchange = () => { if (file.files[0]) takeFile(file.files[0]); };
+  drop.ondragover = (event) => { event.preventDefault(); drop.classList.add("over"); };
+  drop.ondragleave = () => drop.classList.remove("over");
+  drop.ondrop = (event) => {
+    event.preventDefault();
+    drop.classList.remove("over");
+    const dropped = event.dataTransfer.files[0];
+    if (dropped) takeFile(dropped);
+  };
+  return drop;
+}
+
+async function takeFile(file) {
+  const limit = state.limits.document || 400000;
+  let text = "";
+  try {
+    text = await file.text();
+  } catch (error) {
+    toast("Cannot read that file: " + error.message, true);
+    return;
+  }
+  if (text.length > limit) {
+    toast("That file is longer than " + limit.toLocaleString() + " characters. Split it up.", true);
+    return;
+  }
+  if (!text.trim()) {
+    toast("That file has no words in it.", true);
+    return;
+  }
+  state.read = Object.assign({}, state.read, {
+    fileName: file.name,
+    text,
+    result: null,
+    error: null,
+  });
+  drawExtractPage();
+}
+
+async function runExtract() {
+  const read = state.read;
+  if (!read || !read.text) return;
+  const where = termsLists().some((s) => s.id === read.into) ? read.into : null;
+  state.read = Object.assign({}, read, { busy: true, error: null, result: null });
+  drawExtractPage();
+  try {
+    const result = await api("POST", "/v1/tools/extract", {
+      text: read.text,
+      filename: read.fileName,
+      system_id: where,
+      use_model: read.useModel !== false,
     });
-    state.termEditing = false;
-    await loadTerms();
-    await openTerm(state.termId, true);
-    toast("Saved " + word);
-  } catch (error) { toast(error.message, true); }
+    // Everything new starts ticked. A word that already says something else
+    // starts unticked, because changing an agreed definition is a decision
+    // somebody has to make on purpose.
+    result.candidates.forEach((found) => { found.take = found.status === "new"; });
+    state.read = Object.assign({}, state.read, { busy: false, result });
+  } catch (error) {
+    state.read = Object.assign({}, state.read, { busy: false, error: error.message });
+  }
+  if (state.view === "tools" && state.toolId === "extract") drawExtractPage();
+}
+
+function foundSection(result, where, fileName) {
+  const section = node("section");
+  const counts = result.counts;
+  section.appendChild(node("h3", null, "What it found"));
+
+  if (!counts.total) {
+    section.appendChild(
+      toolSay(
+        "Nothing in " + fileName + " reads as a definition. A document has to say " +
+          "what a word means, not only use it.",
+        "warn"
+      )
+    );
+    return section;
+  }
+
+  const stack = node("div", "stack");
+  const say = (label, value) => {
+    const part = node("span");
+    part.appendChild(node("b", null, String(value)));
+    part.appendChild(document.createTextNode(" " + label));
+    return part;
+  };
+  stack.append(
+    say("found", counts.total),
+    say("new", counts.new),
+    say("already the same", counts.same),
+    say("say something else", counts.different)
+  );
+  section.appendChild(stack);
+
+  if (result.model_error) {
+    section.appendChild(
+      toolSay(
+        "The plain reading pass found " + counts.from_text + ". The model did not " +
+          "run: " + result.model_error,
+        "warn"
+      )
+    );
+  }
+
+  const table = document.createElement("table");
+  table.className = "found";
+  const head = document.createElement("thead");
+  head.innerHTML =
+    "<tr><th></th><th>Term</th><th>Definition</th><th>Where it stands</th><th>Found by</th></tr>";
+  const body = document.createElement("tbody");
+  for (const found of result.candidates) body.appendChild(foundRow(found, section));
+  table.append(head, body);
+  section.appendChild(table);
+
+  const actions = node("div", "row");
+  actions.style.marginTop = "16px";
+  const go = node("button", "btn", "");
+  const status = node("span", "saved");
+  const retally = () => {
+    const taken = result.candidates.filter((f) => f.take).length;
+    go.textContent = taken === 1 ? "Put 1 term on the list" : "Put " + taken + " terms on the list";
+    go.disabled = taken === 0;
+    go.style.opacity = taken ? "1" : "0.5";
+  };
+  section.retally = retally;
+  go.onclick = () => importFound(result, where, fileName, status, retally);
+  actions.append(go, status);
+  section.appendChild(actions);
+  section.appendChild(
+    node(
+      "p",
+      "hint",
+      "Every new term goes on as a draft. A word already on the list is only " +
+        "changed when you tick it, and its old wording stays in the history."
+    )
+  );
+  retally();
+  return section;
+}
+
+const STATUS_WORDS = {
+  new: "Not on the list",
+  same: "Already the same",
+  different: "Says something else",
+};
+
+function foundRow(found, section) {
+  const row = document.createElement("tr");
+
+  const pick = node("td", "pick");
+  const box = document.createElement("input");
+  box.type = "checkbox";
+  box.checked = !!found.take;
+  box.disabled = found.status === "same";
+  box.title = found.status === "same" ? "This list already says exactly this" : "Put this one on the list";
+  box.onchange = () => {
+    found.take = box.checked;
+    row.className = box.checked ? "" : "off";
+    if (section.retally) section.retally();
+  };
+  pick.appendChild(box);
+
+  const word = node("td", "wordcol", found.word);
+  const body = node("td", "body");
+  body.appendChild(document.createTextNode(found.definition));
+  if (found.status === "different" && found.current_definition) {
+    const was = node("span", "was");
+    was.appendChild(node("b", null, "The list says now: "));
+    was.appendChild(document.createTextNode(found.current_definition));
+    body.appendChild(was);
+  }
+  if (found.source) {
+    const src = node("span", "src", "From the document: " + found.source);
+    body.appendChild(src);
+  }
+
+  const state_ = node("td", "state");
+  const pill = node("span", "pill" + (found.status === "same" ? " published" : ""), STATUS_WORDS[found.status]);
+  state_.appendChild(pill);
+
+  const by = node("td", null, found.found_by === "model" ? "The model" : "The layout");
+  by.title = found.found_by === "model"
+    ? "A model read this out of the prose. Check it."
+    : "Copied from the document, word for word.";
+
+  row.append(pick, word, body, state_, by);
+  row.className = box.checked ? "" : "off";
+  return row;
+}
+
+async function importFound(result, where, fileName, status, retally) {
+  const taken = result.candidates.filter((found) => found.take);
+  if (!taken.length) return;
+  status.textContent = "Putting them on the list";
+  status.className = "saved working";
+
+  try {
+    let systemId = where;
+    // No list was picked, so make one named after the file. This is the only
+    // place a list is created by this tool, and only on a direct press.
+    if (!systemId || systemId === NEW_LIST) {
+      const name = listNameFor(fileName);
+      const made = await api("POST", "/v1/knowledge-based-systems", {
+        name,
+        description: "Terms read out of " + fileName + ".",
+        type: "terms-list",
+      });
+      systemId = made.id;
+      await loadSystems();
+    }
+
+    const answer = await api("POST", "/v1/knowledge-based-systems/" + systemId + "/import", {
+      terms: taken.map((found) => ({
+        word: found.word,
+        definition: found.definition,
+        term_id: found.status === "different" ? found.term_id : null,
+      })),
+    });
+
+    const parts = [];
+    if (answer.added) parts.push(answer.added + " added as drafts");
+    if (answer.updated) parts.push(answer.updated + " changed");
+    if (answer.failed.length) parts.push(answer.failed.length + " refused");
+    status.textContent = parts.join(", ") || "Nothing changed";
+    status.className = "saved" + (answer.failed.length ? " bad" : "");
+    if (answer.failed.length) {
+      toast(answer.failed[0].word + ": " + answer.failed[0].error, true);
+    } else {
+      toast("On the list. Every new word is a draft until you publish it.");
+    }
+
+    // Take the ones that landed off the table, so a second press cannot put
+    // them on twice.
+    const refused = new Set(answer.failed.map((f) => f.word));
+    result.candidates = result.candidates.filter(
+      (found) => !found.take || refused.has(found.word)
+    );
+    result.counts.total = result.candidates.length;
+    await loadSystems();
+    state.read = Object.assign({}, state.read, { into: systemId });
+    if (!result.candidates.length) {
+      await pickSystem(systemId);
+      return;
+    }
+    drawExtractPage();
+  } catch (error) {
+    status.textContent = error.message;
+    status.className = "saved bad";
+  }
+}
+
+/* Open the reading tool with one list already picked. This is what the button
+   above a list does, and what /k/<system>/import opens. */
+async function readInto(systemId, keepAddress) {
+  state.read = Object.assign({}, state.read, { into: systemId, result: null, error: null });
+  await showTools("extract", keepAddress);
+}
+
+/* A list named after the file it came from: "safety-handbook.md" reads as
+   "Safety handbook terms". */
+function listNameFor(fileName) {
+  const stem = (fileName || "document").replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ").trim();
+  const words = stem ? stem.charAt(0).toUpperCase() + stem.slice(1) : "Document";
+  const name = words + " terms";
+  const limit = state.limits.name || 120;
+  return name.length > limit ? name.slice(0, limit) : name;
 }
 
 /* ---------- wiring ---------- */
@@ -1565,28 +4293,37 @@ document.querySelectorAll("[data-icon]").forEach((el) => setIcon(el, el.dataset.
 document.querySelectorAll("thead th.sortable .arrow").forEach((el) => { el.innerHTML = icon("sortNone", 12); });
 
 $("rail-toggle").onclick = () => setRail(!state.railTight);
-$("help-button").onclick = () => showHelp();
+
+/* While the rail is closed, a click anywhere in it opens it and does nothing
+   else. Nobody has to find a small arrow, and no click while closed can set off
+   something you cannot see. Clicking a type icon opens that group as well. */
+$("rail").addEventListener(
+  "click",
+  (event) => {
+    if (!state.railTight) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const chip = event.target.closest(".strip button");
+    if (chip) state.shutGroups.delete(chip.dataset.group);
+    setRail(false);
+    drawRail();
+  },
+  true
+);
+$("docs-button").onclick = () => showDocs("conexus");
+$("api-button").onclick = () => showApi(null);
+$("tools-button").onclick = () => showTools(state.toolId);
+$("reports-button").onclick = () => showReport(null, null);
+$("read-doc").onclick = () => readInto(state.systemId);
 $("new-system").onclick = newSystemDialog;
 $("blank-new").onclick = newSystemDialog;
 $("who-button").onclick = () => askWho(false);
-$("title").onclick = renameInline;
-$("status-select").onchange = (event) => saveSystem({ lifecycle_status_id: event.target.value });
-
-$("term-edit").onclick = () => { state.termEditing = true; drawTerm(); };
-$("term-cancel").onclick = () => { state.termEditing = false; drawTerm(); };
-$("term-save").onclick = saveTerm;
+$("title").onclick = () => showList();
+$("title").title = "Back to all the terms in this list";
 $("term-delete").onclick = () => deleteTerm(currentTerm());
-$("term-status").onchange = async () => {
-  if (state.termEditing) return;
-  try {
-    await api("PATCH", "/v1/knowledge-based-systems/" + state.systemId + "/items/" + state.termId, {
-      lifecycle_status_id: $("term-status").value,
-    });
-    await loadTerms();
-    await openTerm(state.termId, true);
-    toast("Saved");
-  } catch (error) { toast(error.message, true); }
-};
+$("term-back").innerHTML = icon("chevronLeft", 14) + "All terms";
+$("term-back").title = "Back to every word in this list";
+$("term-back").onclick = () => showList();
 
 $("add-term").onclick = () => {
   state.addingNew = true;
@@ -1595,7 +4332,6 @@ $("add-term").onclick = () => {
 };
 
 $("search").oninput = (event) => { state.filter = event.target.value; drawTerms(); };
-$("words-search").oninput = (event) => { state.filter = event.target.value; drawWordRail(); };
 
 document.querySelectorAll("thead th.sortable").forEach((th) => {
   th.onclick = () => {
@@ -1610,8 +4346,9 @@ $("system-menu").onclick = (event) => {
   event.stopPropagation();
   const system = currentSystem();
   openMenu(event.currentTarget, [
-    { text: "Open report", run: () => window.open("/v1/knowledge-based-systems/" + system.id + "/report", "_blank") },
-    { text: "Rename", run: renameInline },
+    { text: "Read a document into this list", run: () => readInto(system.id) },
+    { text: "Open report", run: () => showReport("terms", system.id) },
+    { text: "Rename", run: () => showAbout().then(focusName) },
     { sep: true },
     {
       text: "Delete this system",
@@ -1636,11 +4373,16 @@ document.addEventListener("keydown", (event) => {
   const typing = event.target.tagName === "INPUT" || event.target.tagName === "TEXTAREA";
   if (event.key === "/" && !typing) {
     event.preventDefault();
-    (state.view === "term" ? $("words-search") : $("search")).focus();
+    if (state.view === "term") showList();
+    $("search").focus();
   }
-  if (event.key === "Escape" && state.view === "term" && !document.querySelector(".veil")) {
-    if (state.termEditing) { state.termEditing = false; drawTerm(); }
-    else showList();
+  if (event.key === "Escape" && state.view === "term" && !typing && !document.querySelector(".veil")) {
+    showList();
+  }
+  // Escape walks back out of a report: one report, every report, then the words.
+  if (event.key === "Escape" && state.view === "report" && !document.querySelector(".veil")) {
+    if (state.reportId) showReport(null, null);
+    else if (state.systemId) showList();
   }
 });
 
@@ -1654,6 +4396,7 @@ document.addEventListener("keydown", (event) => {
   setRail(localStorage.getItem("conexus.railTight") === "1");
   try {
     state.statuses = await api("GET", "/v1/lifecycle-statuses");
+    await Promise.all([loadLimits(), loadReports(), loadEndpoints()]);
     await loadSystems();
     await applyAddress();
     syncAddress(true);

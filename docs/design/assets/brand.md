@@ -18,7 +18,7 @@ mark reads as a container that is still being filled.
 | Name | Hex | Where it is used |
 |---|---|---|
 | Brand blue | `#0A4C86` | The arc and the nodes, on a light background |
-| Brand blue, light | `#5AA9E6` | The arc and the nodes, on a dark background |
+| Mark on dark | `#FFFFFF` | The arc and the nodes, on a dark background such as a browser tab strip |
 | Brand orange | `#FF751F` | The two links, on any background |
 
 The first and third values are the same as `--brand` and `--accent` in
@@ -29,7 +29,7 @@ The first and third values are the same as `--brand` and `--accent` in
 `#0A4C86` is a dark colour. On a dark background it turns into a smudge. Measured
 contrast, where 3 to 1 is the WCAG AA floor for a graphic:
 
-| Background | `#0A4C86` | `#5AA9E6` | `#FF751F` |
+| Background | `#0A4C86` | `#FFFFFF` | `#FF751F` |
 |---|---|---|---|
 | White `#FFFFFF` | **8.78** | 1.60 | 2.69 |
 | App light `#F6F7F9` | **8.19** | 1.49 | 2.51 |
@@ -95,8 +95,11 @@ It is the same mark, drawn again for small sizes:
 - The blank space is trimmed.
 
 At 16 pixels the links are dropped completely. Two orange lines under one pixel wide turn
-into grey mush and make the mark harder to read, not easier. `favicon-light-16.png` and
-`favicon-dark-16.png` are the only files without them.
+into grey mush and make the mark harder to read, not easier. `favicon-16.png` is the only
+file without them.
+
+The favicon sits on a solid brand blue tile with the mark in white, so it reads on a light
+tab strip and on a dark one without having to guess which it is on.
 
 Do not use the logo as a favicon, and do not use the favicon as a logo.
 

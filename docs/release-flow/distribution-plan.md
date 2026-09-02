@@ -13,7 +13,7 @@ We do not ship a company's words from here. A company keeps its own terms in its
 
 | Step | Page | Ships | Start it when |
 |---|---|---|---|
-| 0 | [[versioning]] | The version number every channel uses | Now |
+| 0 | [[version-standard]] | The version number every channel uses | Now |
 | 1 | [[github-releases]] | The build, the C header, the OpenAPI file, checksums | Now |
 | 2 | [[crates-io]] | The Rust crate `conexus` | The API stops changing every week |
 | 3 | [[npm]] | The JavaScript client | A web project asks for it |
@@ -32,7 +32,7 @@ Everything starts with a version number on a commit. That number becomes a git t
 ./ci/release.sh patch
 ```
 
-That one command feeds every channel above. [[versioning]] says how the number is chosen. Each channel page says what comes out the other end.
+That one command feeds every channel above. [[version-standard]] says how the number is chosen. Each channel page says what comes out the other end.
 
 ## What we will not do
 

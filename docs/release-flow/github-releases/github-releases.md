@@ -36,7 +36,7 @@ A GitHub Release page, made for you, with a built archive for every target liste
 
 ## What the output looks like
 
-Go to `https://github.com/terrancemacgregor/ebedded-dictionary/releases/tag/v0.1.0` and you see:
+Go to `https://github.com/terrancemacgregor/conexus/releases/tag/v0.1.0` and you see:
 
 ```
 Release v0.1.0

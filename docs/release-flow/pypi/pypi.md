@@ -27,7 +27,7 @@ HTTP client for the Conexus local server.
 
 pip install conexus-client
 
-Homepage   github.com/terrancemacgregor/ebedded-dictionary
+Homepage   github.com/terrancemacgregor/conexus
 License    MIT
 Requires   Python >=3.9
 ```

@@ -2,7 +2,7 @@
 
 [[home]]
 
-A starter SKOS file at `ebedded-dictionary-vocab.ttl`. It has one concept, User, so the
+A starter SKOS file at `conexus-vocab.ttl`. It has one concept, User, so the
 project has a valid vocabulary on day one.
 
 Add a term when this project already uses the word. Give it a `skos:prefLabel`

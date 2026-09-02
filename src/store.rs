@@ -7,7 +7,9 @@ use crate::error::{ConexusError, Result};
 use crate::models::{
     KnowledgeBasedSystem, LifecycleStatus, Term, TestData, LIFECYCLE_DEPRECATION,
     LIFECYCLE_DEPRECATION_ID, LIFECYCLE_DRAFT, LIFECYCLE_DRAFT_ID, LIFECYCLE_PUBLISHED,
-    LIFECYCLE_PUBLISHED_ID, OBJECT_KNOWLEDGE_BASED_SYSTEM, OBJECT_TERM, TYPE_TERMS_LIST,
+    LIFECYCLE_PUBLISHED_ID, LIMIT_DEFINITION, LIMIT_DESCRIPTION, LIMIT_LANGUAGE,
+    LIMIT_LONG_DESCRIPTION, LIMIT_NAME, LIMIT_WORD, OBJECT_KNOWLEDGE_BASED_SYSTEM, OBJECT_TERM,
+    TYPE_TERMS_LIST,
 };
 
 const MIGRATION_001: &str = r#"
@@ -44,6 +46,23 @@ CREATE TABLE version (
     UNIQUE (object_id, version_number)
 );
 "#;
+
+/// A field somebody must fill in: not blank, and no longer than the limit.
+fn needed(field: &'static str, value: &str, limit: usize) -> Result<()> {
+    if value.trim().is_empty() {
+        return Err(ConexusError::Blank(field));
+    }
+    optional(field, value, limit)
+}
+
+/// A field somebody may leave out, but not overrun. Length is counted in
+/// characters, so a reader and the server agree on what "too long" means.
+fn optional(field: &'static str, value: &str, limit: usize) -> Result<()> {
+    if value.chars().count() > limit {
+        return Err(ConexusError::TooLong(field, limit));
+    }
+    Ok(())
+}
 
 pub fn default_db_path() -> PathBuf {
     std::env::current_dir()
@@ -96,7 +115,74 @@ impl Conexus {
             self.migrate_to_generic_version_table()?;
             self.conn
                 .execute("INSERT INTO schema_migrations (version) VALUES (2)", [])?;
+            current = 2;
         }
+        if current < 3 {
+            // Say what a set of words is for. Older rows start with no answer.
+            self.conn.execute(
+                "ALTER TABLE knowledge_based_system
+                 ADD COLUMN description TEXT NOT NULL DEFAULT ''",
+                [],
+            )?;
+            self.conn
+                .execute("INSERT INTO schema_migrations (version) VALUES (3)", [])?;
+            current = 3;
+        }
+        if current < 4 {
+            // Room for the whole story, not only the one line.
+            self.conn.execute(
+                "ALTER TABLE knowledge_based_system
+                 ADD COLUMN long_description TEXT NOT NULL DEFAULT ''",
+                [],
+            )?;
+            self.conn
+                .execute("INSERT INTO schema_migrations (version) VALUES (4)", [])?;
+            current = 4;
+        }
+        if current < 5 {
+            // Machine settings: which model to call for a tool, and the key for
+            // it. Deliberately outside the version table. A setting is how this
+            // machine is set up, not a piece of agreed knowledge, and an API key
+            // must never end up in a history a report can read back.
+            self.conn.execute(
+                "CREATE TABLE setting (
+                    key TEXT PRIMARY KEY,
+                    value TEXT NOT NULL
+                )",
+                [],
+            )?;
+            self.conn
+                .execute("INSERT INTO schema_migrations (version) VALUES (5)", [])?;
+        }
+        Ok(())
+    }
+
+    /// Read one machine setting. Missing reads back as `None`, never an error,
+    /// so a fresh database behaves the same as one that was set and cleared.
+    pub fn setting(&self, key: &str) -> Result<Option<String>> {
+        let value = self
+            .conn
+            .query_row(
+                "SELECT value FROM setting WHERE key = ?1",
+                params![key],
+                |row| row.get(0),
+            )
+            .optional()?;
+        Ok(value)
+    }
+
+    pub fn set_setting(&self, key: &str, value: &str) -> Result<()> {
+        self.conn.execute(
+            "INSERT INTO setting (key, value) VALUES (?1, ?2)
+             ON CONFLICT (key) DO UPDATE SET value = excluded.value",
+            params![key, value],
+        )?;
+        Ok(())
+    }
+
+    pub fn clear_setting(&self, key: &str) -> Result<()> {
+        self.conn
+            .execute("DELETE FROM setting WHERE key = ?1", params![key])?;
         Ok(())
     }
 
@@ -171,6 +257,7 @@ FROM knowledge_based_system_version
         self.seed_lookups()?;
         let system = self.create_system(
             "Test terms",
+            "The words a car workshop agreed on, used to try Conexus out.",
             TYPE_TERMS_LIST,
             "en",
             LIFECYCLE_PUBLISHED_ID,
@@ -232,17 +319,21 @@ FROM knowledge_based_system_version
     pub fn create_system(
         &self,
         name: &str,
+        description: &str,
         system_type: &str,
         language: &str,
         lifecycle_status_id: &str,
         user_id: Option<&str>,
     ) -> Result<KnowledgeBasedSystem> {
+        needed("name", name, LIMIT_NAME)?;
+        optional("description", description, LIMIT_DESCRIPTION)?;
+        needed("language", language, LIMIT_LANGUAGE)?;
         let id = Uuid::new_v4().to_string();
         self.conn.execute(
             "INSERT INTO knowledge_based_system
-                (id, knowledge_based_system_name, type, supported_language, lifecycle_status_id)
-             VALUES (?1, ?2, ?3, ?4, ?5)",
-            params![id, name, system_type, language, lifecycle_status_id],
+                (id, knowledge_based_system_name, description, type, supported_language, lifecycle_status_id)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+            params![id, name, description, system_type, language, lifecycle_status_id],
         )?;
         let system = self.get_system(&id)?;
         self.record_version(
@@ -258,16 +349,19 @@ FROM knowledge_based_system_version
         let row = self
             .conn
             .query_row(
-                "SELECT id, knowledge_based_system_name, type, supported_language, lifecycle_status_id
+                "SELECT id, knowledge_based_system_name, description, long_description,
+                        type, supported_language, lifecycle_status_id
                  FROM knowledge_based_system WHERE id = ?1",
                 params![id],
                 |row| {
                     Ok(KnowledgeBasedSystem {
                         id: row.get(0)?,
                         knowledge_based_system_name: row.get(1)?,
-                        system_type: row.get(2)?,
-                        supported_language: row.get(3)?,
-                        lifecycle_status_id: row.get(4)?,
+                        description: row.get(2)?,
+                        long_description: row.get(3)?,
+                        system_type: row.get(4)?,
+                        supported_language: row.get(5)?,
+                        lifecycle_status_id: row.get(6)?,
                     })
                 },
             )
@@ -277,7 +371,8 @@ FROM knowledge_based_system_version
 
     pub fn list_systems(&self) -> Result<Vec<KnowledgeBasedSystem>> {
         let mut stmt = self.conn.prepare(
-            "SELECT id, knowledge_based_system_name, type, supported_language, lifecycle_status_id
+            "SELECT id, knowledge_based_system_name, description, long_description,
+                    type, supported_language, lifecycle_status_id
              FROM knowledge_based_system
              ORDER BY knowledge_based_system_name",
         )?;
@@ -285,9 +380,11 @@ FROM knowledge_based_system_version
             Ok(KnowledgeBasedSystem {
                 id: row.get(0)?,
                 knowledge_based_system_name: row.get(1)?,
-                system_type: row.get(2)?,
-                supported_language: row.get(3)?,
-                lifecycle_status_id: row.get(4)?,
+                description: row.get(2)?,
+                long_description: row.get(3)?,
+                system_type: row.get(4)?,
+                supported_language: row.get(5)?,
+                lifecycle_status_id: row.get(6)?,
             })
         })?;
         let mut out = Vec::new();
@@ -297,23 +394,51 @@ FROM knowledge_based_system_version
         Ok(out)
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub fn update_system(
         &self,
         id: &str,
         name: Option<&str>,
+        description: Option<&str>,
+        long_description: Option<&str>,
         language: Option<&str>,
         lifecycle_status_id: Option<&str>,
         user_id: Option<&str>,
     ) -> Result<KnowledgeBasedSystem> {
         let current = self.get_system(id)?;
+        // Check what the caller sent, not what is already stored. A field that
+        // was written when a limit was longer stays as it is, and does not
+        // stand in the way of changing something else.
+        if let Some(value) = name {
+            needed("name", value, LIMIT_NAME)?;
+        }
+        if let Some(value) = description {
+            optional("short description", value, LIMIT_DESCRIPTION)?;
+        }
+        if let Some(value) = long_description {
+            optional("detailed description", value, LIMIT_LONG_DESCRIPTION)?;
+        }
+        if let Some(value) = language {
+            needed("language", value, LIMIT_LANGUAGE)?;
+        }
         let name = name.unwrap_or(&current.knowledge_based_system_name);
+        let description = description.unwrap_or(&current.description);
+        let long_description = long_description.unwrap_or(&current.long_description);
         let language = language.unwrap_or(&current.supported_language);
         let lifecycle_status_id = lifecycle_status_id.unwrap_or(&current.lifecycle_status_id);
         self.conn.execute(
             "UPDATE knowledge_based_system
-             SET knowledge_based_system_name = ?1, supported_language = ?2, lifecycle_status_id = ?3
-             WHERE id = ?4",
-            params![name, language, lifecycle_status_id, id],
+             SET knowledge_based_system_name = ?1, description = ?2, long_description = ?3,
+                 supported_language = ?4, lifecycle_status_id = ?5
+             WHERE id = ?6",
+            params![
+                name,
+                description,
+                long_description,
+                language,
+                lifecycle_status_id,
+                id
+            ],
         )?;
         let system = self.get_system(id)?;
         self.record_version(
@@ -357,6 +482,8 @@ FROM knowledge_based_system_version
         user_id: Option<&str>,
     ) -> Result<Term> {
         self.require_terms_list(system_id)?;
+        needed("word", word, LIMIT_WORD)?;
+        needed("definition", definition, LIMIT_DEFINITION)?;
         let id = Uuid::new_v4().to_string();
         let insert = self.conn.execute(
             "INSERT INTO term (id, system_id, word, definition, lifecycle_status_id)
@@ -453,6 +580,12 @@ FROM knowledge_based_system_version
     ) -> Result<Term> {
         self.require_terms_list(system_id)?;
         let current = self.get_term(system_id, term_id)?;
+        if let Some(value) = word {
+            needed("word", value, LIMIT_WORD)?;
+        }
+        if let Some(value) = definition {
+            needed("definition", value, LIMIT_DEFINITION)?;
+        }
         let word = word.unwrap_or(&current.word);
         let definition = definition.unwrap_or(&current.definition);
         let lifecycle_status_id = lifecycle_status_id.unwrap_or(&current.lifecycle_status_id);
@@ -626,6 +759,8 @@ FROM knowledge_based_system_version
                 self.update_system(
                     &system.id,
                     Some(&system.knowledge_based_system_name),
+                    Some(&system.description),
+                    Some(&system.long_description),
                     Some(&system.supported_language),
                     Some(&system.lifecycle_status_id),
                     user_id,

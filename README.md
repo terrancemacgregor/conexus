@@ -1,14 +1,21 @@
 # Conexus
 
-Conexus is a local knowledge-based system library. It gives a project one agreed list of words and what they mean, so that people, software, and agents all use the same language.
+**The edge hiding in plain sight: your connected terms.**
 
-The first knowledge type is a **terms list**, which is a glossary. It holds each word your team uses and the one meaning everybody has agreed on. That way nobody has to guess, and two teams cannot use the same word to mean different things.
+Conexus is an embeddable open source library. It sits in front of a local knowledge organization system. Agents and programs talk to it through a REST API described in OpenAPI, and a project that embeds it can call the same behaviour in process.
 
-Conexus runs on your machine. It stores everything in one SQLite file. It has no cloud service and no account.
+A knowledge type is a way of organizing and structuring information for the semantic web. There are many knowledge types. The first one Conexus implements is a **terms list**: a flat set of agreed terms, with no relationships between them. A term inside it is an official word plus a definition, similar to a glossary.
+
+Conexus also includes a reporting engine that turns what you have written into branded output, such as training material and glossaries.
+
+People use different words for the same thing, and the same word for different things. Search misses records, teams talk past each other, software guesses, and training stays slow because there is no single list of what the project means. That costs sales, causes expensive mistakes, and leaves knowledge disconnected.
+
+A project embeds a version of the library and builds its own local terms list against it. It runs on your machine, stores everything in one SQLite file, and has no cloud service and no account.
 
 - Full plan: [docs/architecture/fullplan.md](docs/architecture/fullplan.md)
 - How it ships: [docs/distribution/distribution-plan.md](docs/distribution/distribution-plan.md)
 - API contract: [api/conexus-openapi.yaml](api/conexus-openapi.yaml)
+- How we test: [docs/testing/testing.md](docs/testing/testing.md)
 
 ---
 
@@ -23,8 +30,8 @@ curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
 Then get the code and build it:
 
 ```bash
-git clone https://github.com/terrancemacgregor/ebedded-dictionary.git
-cd ebedded-dictionary
+git clone https://github.com/terrancemacgregor/conexus.git
+cd conexus
 cargo build --release
 ```
 
@@ -54,8 +61,10 @@ conexus listening on http://127.0.0.1:8787 (no authentication). db=/path/to/cone
 
 | What you want to do | How to do it |
 |---|---|
-| Learn what the pieces are | Click **Help** at the foot of the left rail |
+| Learn what the pieces are | Click **Documentation** at the foot of the left rail |
 | Make a knowledge system | Click **+** on a group in the left rail, or **+** at the top to pick a type |
+| Say what a system is for | Open it and click the pencil on the strip under the toolbar. It saves as you type |
+| Write the detailed description | Open the **About** tab. It has no practical limit, and every save is versioned with your name |
 | Open one | Click its name in the left rail |
 | Hide a whole group | Click the group name, such as **Terms lists** |
 | Hide the left rail | Click the arrow next to the logo. The group icons stay, so you can still get back |
@@ -71,8 +80,9 @@ conexus listening on http://127.0.0.1:8787 (no authentication). db=/path/to/cone
 | See what a word used to say | Open the word. Its history is under the definition |
 | See who changed a word | Look at the **Who** column in that history |
 | Undo a bad edit | Click **Restore** on an older version |
-| See the branded report | Open the **...** menu, then **Open report** |
-| See every system at once | Click **Overview report** at the foot of the left rail |
+| See a report | Click **Reports** at the foot of the left rail. It opens in the middle panel, so the rail stays put |
+| Save or print a report | Open the report, then click **Printable page** |
+| Read the API | Click **Documentation**, then **API** |
 | Change who you are | Click your name at the foot of the left rail |
 
 ### Page addresses
@@ -82,9 +92,14 @@ Every page has its own address, so you can bookmark a word or paste a link to it
 | Address | Page |
 |---|---|
 | `/` | Home. Opens the first knowledge system |
-| `/help` | What the pieces are, and the kinds of knowledge system that exist |
+| `/docs` | The documentation, with a page per topic in its own rail |
+| `/docs/{topic}` | One documentation page, such as `/docs/api` |
 | `/k/{system}` | One knowledge system and its terms |
+| `/k/{system}/about` | What that system is for, in full, with its history |
 | `/k/{system}/t/{term}` | One term, with its definition and its full history |
+| `/r` | Every report |
+| `/r/{report}` | One report about the whole project |
+| `/k/{system}/r/{report}` | One report about one knowledge system |
 
 `k` marks a knowledge system and `t` marks a term, so you can tell what an address points at by reading it.
 
@@ -107,7 +122,13 @@ Times are stored in UTC and shown in the time zone of the browser reading them. 
 
 The editor opens read-only, so you can look up a word without anything getting in the way. Editing appears only on the row you are changing. Inside a row, `Enter` saves and `Escape` cancels.
 
-The left rail groups systems by type, so a terms list sits under **Terms lists**. Right now that is the only type, and the Help page lists the other kinds of knowledge system that exist and are not built yet. The editor is built the same way the API is: when the API gains a type, the type gets its own group in the rail and its own card in the **+** dialog.
+The left rail groups systems by type, so a terms list sits under **Terms lists**. Right now that is the only type. The editor is built the same way the API is: when the API gains a type, the type gets its own group in the rail, its own card in the **+** dialog, and its own page in the documentation.
+
+### Limits
+
+The server decides how much text each field takes and refuses anything longer with a 400 that names the field. It publishes those numbers at `/v1/limits`, and the editor reads them at start up so a browser stops you at the same point the server would. That way one pasted page cannot break a screen or fill the database.
+
+A long definition is shown in the table as its first three lines and then an ellipsis, so one entry can never push the rest off the screen. Open the word to read all of it.
 
 The whole editor is one HTML page built into the binary, so there is nothing to install and no build step. Its icons come from [Lucide](https://lucide.dev) and are inlined for the same reason.
 

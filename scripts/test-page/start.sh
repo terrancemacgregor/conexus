@@ -10,16 +10,28 @@ URLFILE="$STATE/url"
 LOGFILE="$STATE/server.log"
 mkdir -p "$STATE"
 
+# A server is only reusable if it is running, answering, AND serving this
+# folder. A server left over from an older path of this project answers health
+# checks but cannot find its own files, so check the folder it reports.
 alive() {
   [ -f "$PIDFILE" ] && [ -f "$URLFILE" ] || return 1
   kill -0 "$(cat "$PIDFILE")" 2>/dev/null || return 1
-  curl -fsS --max-time 2 "$(cat "$URLFILE")health" >/dev/null 2>&1
+  local health
+  health="$(curl -fsS --max-time 2 "$(cat "$URLFILE")health" 2>/dev/null)" || return 1
+  [ "$(printf '%s' "$health" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("here",""))' 2>/dev/null)" = "$HERE" ]
+}
+
+stop_stale() {
+  [ -f "$PIDFILE" ] || return 0
+  kill "$(cat "$PIDFILE")" 2>/dev/null || true
+  rm -f "$PIDFILE" "$URLFILE"
 }
 
 if alive; then
   URL="$(cat "$URLFILE")"
   echo "reusing server at $URL"
 else
+  stop_stale
   : > "$LOGFILE"
   nohup python3 "$HERE/server.py" > "$STATE/url.tmp" 2>"$LOGFILE" < /dev/null &
   PID=$!

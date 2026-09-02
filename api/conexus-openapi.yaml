@@ -28,13 +28,18 @@ paths:
               type: object
               required: [name, type]
               properties:
-                name: { type: string }
+                name: { type: string, maxLength: 120 }
+                description:
+                  type: string
+                  maxLength: 240
+                  description: What this set of words is for, in one line.
                 type: { type: string, example: terms-list }
-                supported_language: { type: string, example: en }
+                supported_language: { type: string, maxLength: 32, example: en }
                 lifecycle_status_id: { type: string }
       responses:
         "201":
           description: Created
+        "400": { description: A field is blank or longer than its limit }
 
   /v1/knowledge-based-systems/{systemId}:
     parameters:
@@ -49,8 +54,30 @@ paths:
         "404": { description: Not found }
     patch:
       summary: Update a system
+      description: Send only the fields that change.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: string, maxLength: 120 }
+                description:
+                  type: string
+                  maxLength: 240
+                  description: The one line shown above the words.
+                long_description:
+                  type: string
+                  maxLength: 100000
+                  description: >
+                    The whole story, as long as it needs to be. Saved like any
+                    other field, so each change writes a version with the name
+                    from the X-Conexus-User header.
+                supported_language: { type: string, maxLength: 32 }
+                lifecycle_status_id: { type: string }
       responses:
         "200": { description: Updated }
+        "400": { description: A field is blank or longer than its limit }
         "404": { description: Not found }
     delete:
       summary: Delete a system
@@ -84,11 +111,12 @@ paths:
               type: object
               required: [word, definition]
               properties:
-                word: { type: string }
-                definition: { type: string }
+                word: { type: string, maxLength: 120 }
+                definition: { type: string, maxLength: 4000 }
                 lifecycle_status_id: { type: string }
       responses:
         "201": { description: Created }
+        "400": { description: A field is blank or longer than its limit }
         "409": { description: Not a terms list, or duplicate word }
 
   /v1/knowledge-based-systems/{systemId}/items/{itemId}:
@@ -108,26 +136,356 @@ paths:
     patch:
       responses:
         "200": { description: Updated }
+        "400": { description: A field is blank or longer than its limit }
         "404": { description: Not found }
     delete:
       responses:
         "204": { description: Deleted }
         "404": { description: Not found }
 
-  /v1/knowledge-based-systems/{systemId}/report:
+  /v1/limits:
     get:
-      summary: Branded HTML glossary for one system
+      summary: How long each field may be, in characters
+      description: >
+        The server decides these and refuses anything longer with 400. The
+        editor reads them at start up so a browser stops you before you get
+        that far. One answer, in one place.
+      responses:
+        "200":
+          description: A field name to character count map
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  name: { type: integer }
+                  description: { type: integer }
+                  long_description: { type: integer }
+                  language: { type: integer }
+                  word: { type: integer }
+                  definition: { type: integer }
+                  user: { type: integer }
+                  document: { type: integer }
+                  base_url: { type: integer }
+                  model: { type: integer }
+                  api_key: { type: integer }
+
+  /v1/knowledge-based-systems/{systemId}/import:
+    parameters:
+      - in: path
+        name: systemId
+        required: true
+        schema: { type: string }
+    post:
+      summary: Put a batch of terms on a terms list
+      description: >
+        A term with no item id is created as a draft, because a word taken out
+        of a document is a suggestion and only a person publishes. A term with
+        an item id changes the definition of the term already there, and the
+        old wording stays in the version history. One term that fails does not
+        stop the rest: it comes back in "failed" with the reason.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [terms]
+              properties:
+                terms:
+                  type: array
+                  items:
+                    type: object
+                    required: [word, definition]
+                    properties:
+                      word: { type: string, maxLength: 120 }
+                      definition: { type: string, maxLength: 4000 }
+                      term_id:
+                        type: string
+                        description: Change this term instead of making a new one.
+      responses:
+        "200":
+          description: What happened
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  added: { type: integer }
+                  updated: { type: integer }
+                  failed:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        word: { type: string }
+                        error: { type: string }
+        "404": { description: Not found }
+        "409": { description: Not a terms list }
+
+  /v1/tools:
+    get:
+      summary: Every tool this server has
+      responses:
+        "200": { description: Tools }
+
+  /v1/tools/providers:
+    get:
+      summary: The model services this server knows how to call
+      description: >
+        Only to fill a picker in with sensible values. A service that is not on
+        this list still works: set any address and any model name.
+      responses:
+        "200":
+          description: Services
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    id: { type: string }
+                    label: { type: string }
+                    base_url: { type: string }
+                    key_url: { type: string }
+
+  /v1/tools/extract/config:
+    get:
+      summary: Which model this machine calls
+      description: >
+        The key never leaves the machine. This answer carries only the last four
+        characters of it, which is enough to tell one key from another.
+      responses:
+        "200":
+          description: The setup
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  provider: { type: string }
+                  base_url: { type: string }
+                  model: { type: string }
+                  configured:
+                    type: boolean
+                    description: True when there is enough here to make a call.
+                  key_hint: { type: string, example: ends 4f2a }
+    put:
+      summary: Set the service, address, model, and key
+      description: >
+        Send only what changes. A key left out keeps the one already stored, so
+        the model can be changed without retyping a key the editor never showed
+        anybody. A key sent as an empty string forgets it.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                provider: { type: string, example: xai }
+                base_url: { type: string, maxLength: 400 }
+                model: { type: string, maxLength: 120 }
+                api_key: { type: string, maxLength: 400 }
+      responses:
+        "200": { description: The setup, with no key in it }
+        "400": { description: A field is blank or longer than its limit }
+    delete:
+      summary: Forget the key and the whole setup
+      responses:
+        "200": { description: The setup, now empty }
+
+  /v1/tools/extract/models:
+    get:
+      summary: Which models the stored key can reach
+      description: Asked of the service itself, so nobody has to guess a model name.
+      responses:
+        "200":
+          description: Model names
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { type: string }
+        "409": { description: No model is set up on this machine }
+        "502": { description: The model service failed }
+
+  /v1/tools/extract/check:
+    post:
+      summary: One tiny call, to prove the key and the model work together
+      responses:
+        "200": { description: It works }
+        "409": { description: No model is set up on this machine }
+        "502": { description: The model service failed }
+
+  /v1/tools/extract:
+    post:
+      summary: Read a document and say which terms it defines
+      description: >
+        Writes nothing, so a program can look before it acts. Two passes run.
+        The text pass reads the shapes that are already a definition and copies
+        them word for word. The model pass reads the prose. Every candidate says
+        which pass found it, in "found_by". Where both find the same word the
+        text pass wins.
+
+        With a system id, each candidate is marked against that list: "new",
+        "same", or "different". With no system id everything comes back "new".
+
+        The model pass is best effort. A machine with no key set up still gets
+        the text pass, and the reason there is no more comes back in
+        "model_error" rather than as a failure.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [text]
+              properties:
+                text: { type: string, maxLength: 400000 }
+                filename: { type: string }
+                system_id: { type: string }
+                use_model: { type: boolean, default: true }
+      responses:
+        "200":
+          description: What the document defines
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  filename: { type: string }
+                  model_used: { type: boolean }
+                  model_error: { type: string, nullable: true }
+                  counts:
+                    type: object
+                    properties:
+                      total: { type: integer }
+                      new: { type: integer }
+                      same: { type: integer }
+                      different: { type: integer }
+                      from_text: { type: integer }
+                      from_model: { type: integer }
+                  candidates:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        word: { type: string }
+                        definition: { type: string }
+                        source:
+                          type: string
+                          description: The line it came out of, so a reader can check it.
+                        found_by: { type: string, enum: [text, model] }
+                        status: { type: string, enum: [new, same, different] }
+                        term_id: { type: string, nullable: true }
+                        current_definition: { type: string, nullable: true }
+        "400": { description: The document is blank or longer than its limit }
+        "404": { description: The system id is not a system here }
+
+  /v1/endpoints:
+    get:
+      summary: Every address this server answers
+      description: >
+        The editor draws its API page from this list, so what a reader sees in
+        the app is what the server actually serves.
+      responses:
+        "200":
+          description: Endpoints
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    method: { type: string }
+                    path: { type: string }
+                    group: { type: string }
+                    summary: { type: string }
+
+  /v1/openapi.yaml:
+    get:
+      summary: This contract, served from the binary
+      responses:
+        "200":
+          content:
+            text/yaml: {}
+
+  /v1/reports:
+    get:
+      summary: Every report this server can draw
+      description: >
+        The editor reads this list at start up and shows one entry per report,
+        so a new report needs no change to the editor. A report with scope
+        "project" covers everything; one with scope "system" is drawn for a
+        single knowledge system.
+      responses:
+        "200":
+          description: Reports
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    id: { type: string }
+                    title: { type: string }
+                    blurb: { type: string }
+                    scope: { type: string, enum: [project, system] }
+                    icon: { type: string }
+
+  /v1/reports/{reportId}:
+    get:
+      summary: One report about the whole project, as HTML
+      parameters:
+        - in: path
+          name: reportId
+          required: true
+          schema: { type: string }
+        - in: query
+          name: fragment
+          description: 1 returns the body of the report with no page around it.
+          schema: { type: string }
       responses:
         "200":
           description: HTML
           content:
             text/html: {}
+        "404": { description: No such report }
 
-  /v1/reports/overview:
+  /v1/knowledge-based-systems/{systemId}/reports/{reportId}:
     get:
-      summary: Branded HTML overview of all systems
+      summary: One report about one knowledge system, as HTML
+      parameters:
+        - in: path
+          name: systemId
+          required: true
+          schema: { type: string }
+        - in: path
+          name: reportId
+          required: true
+          schema: { type: string }
+        - in: query
+          name: fragment
+          description: 1 returns the body of the report with no page around it.
+          schema: { type: string }
       responses:
         "200":
+          description: HTML
+          content:
+            text/html: {}
+        "404": { description: No such report or system }
+
+  /v1/knowledge-based-systems/{systemId}/report:
+    get:
+      summary: Branded HTML glossary for one system
+      description: The first name for the terms report. Kept so old links work.
+      responses:
+        "200":
+          description: HTML
           content:
             text/html: {}
 

@@ -27,7 +27,7 @@ HTTP client for the Conexus local server.
 Install
   npm i conexus-client
 
-Repository   github.com/terrancemacgregor/ebedded-dictionary
+Repository   github.com/terrancemacgregor/conexus
 License      MIT
 Unpacked     8.2 kB
 ```

@@ -1,4 +1,4 @@
-# Versioning
+# Version standard
 
 [[distribution-plan]]
 
@@ -45,7 +45,7 @@ Push both to origin? [y/N] y
   pushed v0.1.1
 
 GitHub is now building the release:
-https://github.com/terrancemacgregor/ebedded-dictionary/actions
+https://github.com/terrancemacgregor/conexus/actions
 ```
 
 ## What the three words mean
