@@ -186,6 +186,33 @@ impl Conexus {
         Ok(())
     }
 
+    /// Take a secret off this machine for good.
+    ///
+    /// A plain delete is not enough. SQLite leaves the old bytes sitting in the
+    /// file until something else needs the page, so a key you thought you had
+    /// removed can still be read straight out of the database with `strings`.
+    /// So: write over it first, then delete the row, then rewrite the file.
+    pub fn forget_secret(&self, key: &str) -> Result<()> {
+        let length = self
+            .setting(key)?
+            .map(|value| value.len().max(64))
+            .unwrap_or(0);
+        if length > 0 {
+            // Two passes of filler, so the original is not simply followed by a
+            // same-length blank that hints at what was there.
+            for filler in ['x', '0'] {
+                let over: String = std::iter::repeat_n(filler, length).collect();
+                self.set_setting(key, &over)?;
+            }
+            self.clear_setting(key)?;
+        }
+        // Rewrite the file so freed pages go with it. This runs even when there
+        // was nothing to clear, because a key removed by an older version, or
+        // by a plain delete, is still lying in the file waiting to be read.
+        self.conn.execute_batch("VACUUM")?;
+        Ok(())
+    }
+
     fn migrate_to_generic_version_table(&self) -> Result<()> {
         self.conn.execute_batch(
             r#"

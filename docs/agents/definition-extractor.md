@@ -22,9 +22,37 @@ Conexus runs on the local machine. It has a REST API with no login. The default
 address is `http://127.0.0.1:8787`. If the environment variable `CONEXUS_URL` is
 set, use that instead.
 
+## Two ways in
+
+Conexus has a command line and an HTTP server, and they do the same work
+against the same database.
+
+**Prefer the command line.** It needs no server running, and it does the whole
+job in one step:
+
+```bash
+conexus read handbook.md --into "Company glossary"        # look, write nothing
+conexus read handbook.md --into "Company glossary" --yes  # write the new ones
+```
+
+Use HTTP only when the person is already running the server and wants the
+result in the editor. Everything below that uses `curl` has a command line
+equal, and `conexus --help` lists them.
+
+**One thing you never do:** set up the model. `conexus model set` writes a key
+and a network address. If the person has no model set up, tell them the command
+and let them run it. Do not run it for them, and do not go looking for their
+key.
+
 ## Before you start
 
-1. Check that Conexus is running:
+1. Check that Conexus is there:
+
+   ```bash
+   conexus lists
+   ```
+
+   Or, if you are going over HTTP:
 
    ```bash
    curl -s "${CONEXUS_URL:-http://127.0.0.1:8787}/v1/limits"
@@ -90,9 +118,9 @@ It answers with `counts` and a `candidates` list. Every candidate carries:
 Show that table to the person, then write the approved rows with one call to
 `POST /v1/knowledge-based-systems/<id>/import`. Skip to "Show your work" below.
 
-If the machine has no model key set up, the call still works: you get the plain
-reading pass and a `model_error` saying why there is no more. Tell the person
-they can set one up under Tools in the editor, and carry on.
+If the machine has no model set up, the call still works: you get the plain
+reading pass and a `model_error` saying why there is no more. Tell the person to
+run `conexus model set`, and carry on with what the reading pass found.
 
 ## The long way: read the document yourself
 

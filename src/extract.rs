@@ -24,6 +24,13 @@ pub const SETTING_PROVIDER: &str = "extract.provider";
 pub const SETTING_BASE_URL: &str = "extract.base_url";
 pub const SETTING_MODEL: &str = "extract.model";
 pub const SETTING_API_KEY: &str = "extract.api_key";
+/// The name of a keychain item to read the key out of at the moment of the
+/// call, so the key itself never sits in the database at all.
+pub const SETTING_KEYCHAIN: &str = "extract.keychain";
+
+/// A key here beats everything stored on the machine. This is the way to run
+/// Conexus in a script, or on a machine where you want nothing written down.
+pub const KEY_ENV: &str = "CONEXUS_API_KEY";
 
 /// Which pass found a candidate.
 pub const FOUND_BY_TEXT: &str = "text";
@@ -75,9 +82,16 @@ pub const PROVIDERS: &[Provider] = &[
         wire: Wire::OpenAi,
     },
     Provider {
-        id: "custom",
-        label: "Anything OpenAI compatible",
+        id: "local",
+        label: "A model on this machine (Ollama, LM Studio)",
         base_url: "http://127.0.0.1:11434/v1",
+        key_url: "",
+        wire: Wire::OpenAi,
+    },
+    Provider {
+        id: "custom",
+        label: "Anything else OpenAI compatible",
+        base_url: "",
         key_url: "",
         wire: Wire::OpenAi,
     },
@@ -97,6 +111,7 @@ pub struct ProviderConfig {
     pub base_url: String,
     pub model: String,
     pub api_key: String,
+    pub key_source: KeySource,
 }
 
 impl ProviderConfig {
@@ -106,15 +121,121 @@ impl ProviderConfig {
             .unwrap_or(Wire::OpenAi)
     }
 
-    /// True when there is enough here to make a call.
+    /// True when there is enough here to make a call. A key is deliberately not
+    /// part of this. A model running on this machine, through Ollama or LM
+    /// Studio, wants no key at all, and requiring one turned every local model
+    /// away before it was ever tried. A service that does want a key answers
+    /// 401, and that message is passed straight back to the person.
     pub fn is_ready(&self) -> bool {
-        !self.base_url.trim().is_empty()
-            && !self.model.trim().is_empty()
-            && !self.api_key.trim().is_empty()
+        !self.base_url.trim().is_empty() && !self.model.trim().is_empty()
+    }
+
+    pub fn has_key(&self) -> bool {
+        !self.api_key.trim().is_empty()
+    }
+
+    /// True when the address points back at this machine.
+    pub fn is_local(&self) -> bool {
+        let host = self
+            .base_url
+            .trim()
+            .trim_start_matches("http://")
+            .trim_start_matches("https://");
+        let host = host.split(['/', ':']).next().unwrap_or("");
+        matches!(host, "localhost" | "127.0.0.1" | "::1" | "0.0.0.0") || host.ends_with(".local")
+    }
+
+    /// Whether the key should go out with the call.
+    ///
+    /// A key that was written down for a service on the internet must not be
+    /// posted to whatever happens to be listening on this machine. Point
+    /// Conexus at a local model and the stored key stays where it is. A key set
+    /// in the environment is a decision somebody made in that shell for that
+    /// run, so that one is sent.
+    pub fn sends_key(&self) -> bool {
+        if !self.has_key() {
+            return false;
+        }
+        !self.is_local() || self.key_source == KeySource::Environment
+    }
+
+    /// Say why a stored key is being held back, if it is.
+    pub fn withheld(&self) -> Option<String> {
+        if self.has_key() && !self.sends_key() {
+            return Some(format!(
+                "The key from {} is not sent to {}, because a key written down for a \
+                 service on the internet should not go to whatever is listening on this \
+                 machine. Set {KEY_ENV} in your shell if you meant to send one.",
+                self.key_source.say(),
+                self.base_url
+            ));
+        }
+        None
     }
 
     fn url(&self, path: &str) -> String {
         format!("{}/{}", self.base_url.trim_end_matches('/'), path)
+    }
+}
+
+/// Where the key for a call came from. Worth saying out loud, because a key in
+/// the environment silently beating the one you set is the kind of surprise
+/// that costs an afternoon.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum KeySource {
+    /// The `CONEXUS_API_KEY` environment variable.
+    Environment,
+    /// A keychain item, named in the setup and read at the moment of the call.
+    Keychain(String),
+    /// Written into this project's database.
+    Stored,
+    /// There is no key, which is right for a model running on this machine.
+    None,
+}
+
+impl KeySource {
+    pub fn say(&self) -> String {
+        match self {
+            KeySource::Environment => format!("the {KEY_ENV} environment variable"),
+            KeySource::Keychain(item) => format!("the keychain item {item}"),
+            KeySource::Stored => "this project's database".to_string(),
+            KeySource::None => "nowhere: no key is set".to_string(),
+        }
+    }
+}
+
+/// Read a key out of the login keychain at the moment it is needed, so it never
+/// has to be written into the database.
+pub fn from_keychain(item: &str) -> Result<String> {
+    #[cfg(target_os = "macos")]
+    {
+        let out = std::process::Command::new("security")
+            .args(["find-generic-password", "-s", item, "-w"])
+            .output()?;
+        if !out.status.success() {
+            let why = String::from_utf8_lossy(&out.stderr);
+            return Err(ConexusError::Provider(format!(
+                "cannot read the keychain item {item}: {}",
+                why.trim()
+            )));
+        }
+        let key = String::from_utf8_lossy(&out.stdout).trim().to_string();
+        if key.is_empty() {
+            return Err(ConexusError::Provider(format!(
+                "the keychain item {item} is empty"
+            )));
+        }
+        Ok(key)
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = item;
+        Err(ConexusError::Provider(
+            "reading a keychain only works on macOS. Use the CONEXUS_API_KEY \
+             environment variable instead."
+                .to_string(),
+        ))
     }
 }
 
@@ -128,6 +249,8 @@ pub struct ConfigView {
     pub model: String,
     pub configured: bool,
     pub key_hint: String,
+    /// Where the key comes from, in words. Never the key.
+    pub key_from: String,
 }
 
 /// Show a key as its last four characters. A key too short to be real is shown
@@ -142,6 +265,65 @@ pub fn key_hint(key: &str) -> String {
         .rev()
         .collect();
     format!("ends {tail}")
+}
+
+/// Read the setup out of a database and work out where the key comes from.
+/// One place does this, so the command line and the server can never disagree
+/// about which model is about to be called.
+///
+/// Order: the environment beats a keychain item, and a keychain item beats
+/// anything written into the database.
+pub fn config_from(db: &crate::store::Conexus) -> Result<ProviderConfig> {
+    let provider = db
+        .setting(SETTING_PROVIDER)?
+        .unwrap_or_else(|| DEFAULT_PROVIDER.to_string());
+    let known = provider_by_id(&provider);
+    let base_url = db
+        .setting(SETTING_BASE_URL)?
+        .filter(|value| !value.trim().is_empty())
+        .unwrap_or_else(|| known.map(|p| p.base_url.to_string()).unwrap_or_default());
+    let model = db.setting(SETTING_MODEL)?.unwrap_or_default();
+
+    let from_env = std::env::var(KEY_ENV).ok().filter(|v| !v.trim().is_empty());
+    let keychain_item = db
+        .setting(SETTING_KEYCHAIN)?
+        .filter(|value| !value.trim().is_empty());
+    let stored = db
+        .setting(SETTING_API_KEY)?
+        .filter(|value| !value.trim().is_empty());
+
+    let (api_key, source) = match (from_env, keychain_item, stored) {
+        (Some(key), _, _) => (key, KeySource::Environment),
+        (None, Some(item), _) => (from_keychain(&item)?, KeySource::Keychain(item)),
+        (None, None, Some(key)) => (key, KeySource::Stored),
+        (None, None, None) => (String::new(), KeySource::None),
+    };
+
+    Ok(ProviderConfig {
+        provider,
+        base_url,
+        model,
+        api_key,
+        key_source: source,
+    })
+}
+
+pub fn config_view(config: &ProviderConfig) -> ConfigView {
+    ConfigView {
+        provider: config.provider.clone(),
+        base_url: config.base_url.clone(),
+        model: config.model.clone(),
+        configured: config.is_ready(),
+        key_hint: if config.sends_key() {
+            key_hint(&config.api_key)
+        } else {
+            String::new()
+        },
+        key_from: match config.withheld() {
+            Some(why) => why,
+            None => config.key_source.say(),
+        },
+    }
 }
 
 /// One word the document might define.
@@ -488,6 +670,22 @@ fn json_body(answer: &str) -> Option<String> {
 
 /* ---------- talking to the service ---------- */
 
+/// Put the key on a request, in whichever header the service wants it. A setup
+/// with no key sends none, which is what a model on this machine expects.
+fn with_key(request: reqwest::RequestBuilder, config: &ProviderConfig) -> reqwest::RequestBuilder {
+    let request = match config.wire() {
+        Wire::Anthropic => request.header("anthropic-version", "2023-06-01"),
+        Wire::OpenAi => request,
+    };
+    if !config.sends_key() {
+        return request;
+    }
+    match config.wire() {
+        Wire::OpenAi => request.bearer_auth(&config.api_key),
+        Wire::Anthropic => request.header("x-api-key", &config.api_key),
+    }
+}
+
 fn client(seconds: u64) -> Result<reqwest::Client> {
     reqwest::Client::builder()
         .timeout(std::time::Duration::from_secs(seconds))
@@ -504,9 +702,7 @@ async fn call_model(
 ) -> Result<String> {
     let client = client(seconds)?;
     let request = match config.wire() {
-        Wire::OpenAi => client
-            .post(config.url("chat/completions"))
-            .bearer_auth(&config.api_key)
+        Wire::OpenAi => with_key(client.post(config.url("chat/completions")), config)
             .json(&serde_json::json!({
                 "model": config.model,
                 "messages": [
@@ -515,10 +711,7 @@ async fn call_model(
                 ],
                 "temperature": 0,
             })),
-        Wire::Anthropic => client
-            .post(config.url("messages"))
-            .header("x-api-key", &config.api_key)
-            .header("anthropic-version", "2023-06-01")
+        Wire::Anthropic => with_key(client.post(config.url("messages")), config)
             .json(&serde_json::json!({
                 "model": config.model,
                 "max_tokens": 8000,
@@ -599,18 +792,11 @@ fn service_error(status: u16, body: &str) -> String {
 /// Ask the service which models this key can use, so nobody has to guess a
 /// model name. Returns the ids, sorted.
 pub async fn list_models(config: &ProviderConfig) -> Result<Vec<String>> {
-    if config.api_key.trim().is_empty() || config.base_url.trim().is_empty() {
+    if config.base_url.trim().is_empty() {
         return Err(ConexusError::NoProvider);
     }
     let client = client(20)?;
-    let url = config.url("models");
-    let request = match config.wire() {
-        Wire::OpenAi => client.get(&url).bearer_auth(&config.api_key),
-        Wire::Anthropic => client
-            .get(&url)
-            .header("x-api-key", &config.api_key)
-            .header("anthropic-version", "2023-06-01"),
-    };
+    let request = with_key(client.get(config.url("models")), config);
     let response = request
         .send()
         .await

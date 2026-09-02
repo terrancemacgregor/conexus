@@ -1,60 +1,672 @@
-//! Local HTTP service. No authentication. Any process on this machine can call it.
+//! The Conexus command line.
+//!
+//! Everything Conexus does can be done from here, with no browser and no
+//! server running. That is on purpose. The library is the product; the editor
+//! is one optional face on top of it.
+//!
+//! Setting up which model to call lives here and nowhere else. The HTTP server
+//! has no authentication, so anything on this machine can call it. A setup that
+//! could be written over HTTP would let any of those quietly point the address
+//! at a service they own and have your documents sent there. Reading the setup
+//! over HTTP is fine. Writing it is not.
 
+use std::path::PathBuf;
+use std::process::ExitCode;
 use std::sync::{Arc, Mutex};
 
+use conexus::extract::{self, KeySource, ProviderConfig};
 use conexus::http::{router, AppState};
-use conexus::{default_db_path, Conexus};
+use conexus::models::{LIFECYCLE_DRAFT_ID, TYPE_TERMS_LIST};
+use conexus::{default_db_path, Conexus, ConexusError};
 
-#[tokio::main]
-async fn main() {
-    let mut db_path = default_db_path();
-    let mut bind = "127.0.0.1:8787".to_string();
-    let mut project_name = "Conexus".to_string();
-    let mut args = std::env::args().skip(1);
+const USAGE: &str = "\
+conexus: a local knowledge-based system. The first knowledge type is a terms list.
+
+  conexus serve [--bind HOST:PORT] [--name PROJECT]
+      Run the editor and the REST API. No authentication: anything on this
+      machine can call it.
+
+  conexus lists
+      Every knowledge system in this project.
+
+  conexus terms <list>
+      Every term on one list. <list> is a name or the start of an id.
+
+  conexus read <file> [--into <list>] [--no-model] [--yes] [--replace] [--json]
+      Find the terms a document defines. Prints what it found and writes
+      nothing. Add --yes to put the new ones on a list as drafts. Add
+      --replace as well to also take the ones that say something else.
+      With no --into, --yes makes a new list named after the file.
+
+  conexus model show
+  conexus model set [--provider ID] [--url ADDRESS] [--model NAME]
+                    [--key KEY | --key-stdin | --keychain ITEM | --no-key]
+  conexus model models          Which models your key can actually reach.
+  conexus model test            One tiny call, to prove it works.
+  conexus model forget          Take the whole setup off this machine.
+  conexus model providers       The services Conexus knows how to call.
+
+Every command takes --db PATH. The default is conexus.sqlite in this folder.
+
+The key is looked for in this order: the CONEXUS_API_KEY environment
+variable, then a keychain item if you named one, then the database. A model
+running on this machine through Ollama or LM Studio needs no key at all.
+";
+
+fn main() -> ExitCode {
+    match run() {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(Trouble::Usage(message)) => {
+            eprintln!("{message}");
+            eprintln!("\nRun `conexus --help` to see every command.");
+            ExitCode::from(2)
+        }
+        Err(Trouble::Failed(message)) => {
+            eprintln!("{message}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+enum Trouble {
+    /// The command was typed wrong. Say what, and point at the help.
+    Usage(String),
+    /// The command was right and the work did not succeed.
+    Failed(String),
+}
+
+impl From<ConexusError> for Trouble {
+    fn from(error: ConexusError) -> Self {
+        Trouble::Failed(error.to_string())
+    }
+}
+
+impl From<std::io::Error> for Trouble {
+    fn from(error: std::io::Error) -> Self {
+        Trouble::Failed(error.to_string())
+    }
+}
+
+type Done = Result<(), Trouble>;
+
+/// The flags every command shares, pulled out of the arguments wherever they
+/// appear, so `conexus --db x read f` and `conexus read f --db x` both work.
+struct Common {
+    db_path: PathBuf,
+    rest: Vec<String>,
+}
+
+fn take_common(args: Vec<String>) -> Result<Common, Trouble> {
+    let mut db_path: Option<PathBuf> = std::env::var("CONEXUS_DB").ok().map(PathBuf::from);
+    let mut rest = Vec::new();
+    let mut args = args.into_iter();
     while let Some(arg) = args.next() {
-        match arg.as_str() {
-            "serve" => {}
-            "--db" => {
-                if let Some(p) = args.next() {
-                    db_path = p.into();
-                }
-            }
-            "--bind" => {
-                if let Some(b) = args.next() {
-                    bind = b;
-                }
-            }
-            "--name" => {
-                if let Some(n) = args.next() {
-                    project_name = n;
-                }
-            }
-            "--help" | "-h" => {
-                eprintln!(
-                    "conexus serve [--db PATH] [--bind HOST:PORT] [--name PROJECT]\nThis HTTP server has no authentication."
-                );
-                return;
-            }
-            other => {
-                eprintln!("unknown arg: {other}");
-                std::process::exit(2);
-            }
+        if arg == "--db" {
+            let value = args
+                .next()
+                .ok_or_else(|| Trouble::Usage("--db needs a path after it.".into()))?;
+            db_path = Some(PathBuf::from(value));
+        } else {
+            rest.push(arg);
+        }
+    }
+    Ok(Common {
+        db_path: db_path.unwrap_or_else(default_db_path),
+        rest,
+    })
+}
+
+fn open(common: &Common) -> Result<Conexus, Trouble> {
+    let db = Conexus::open_path(&common.db_path)?;
+    db.seed_lookups()?;
+    Ok(db)
+}
+
+fn run() -> Done {
+    let common = take_common(std::env::args().skip(1).collect())?;
+    let mut rest = common.rest.iter().map(String::as_str);
+    match rest.next() {
+        None | Some("--help") | Some("-h") | Some("help") => {
+            println!("{USAGE}");
+            Ok(())
+        }
+        Some("--version") | Some("-V") => {
+            println!("conexus {}", env!("CARGO_PKG_VERSION"));
+            Ok(())
+        }
+        Some("serve") => serve(&common),
+        Some("lists") => lists(&common),
+        Some("terms") => terms(&common, rest.next()),
+        Some("read") => read(&common),
+        Some("model") => model(&common, rest.next()),
+        Some(other) => Err(Trouble::Usage(format!("There is no `{other}` command."))),
+    }
+}
+
+/// Find one flag's value in the arguments.
+fn flag<'a>(args: &'a [String], name: &str) -> Option<&'a str> {
+    let at = args.iter().position(|arg| arg == name)?;
+    args.get(at + 1).map(String::as_str)
+}
+
+fn has(args: &[String], name: &str) -> bool {
+    args.iter().any(|arg| arg == name)
+}
+
+/* ---------- serve ---------- */
+
+fn serve(common: &Common) -> Done {
+    let bind = flag(&common.rest, "--bind").unwrap_or("127.0.0.1:8787").to_string();
+    let project_name = flag(&common.rest, "--name").unwrap_or("Conexus").to_string();
+    let db = open(common)?;
+    let db_path = common.db_path.clone();
+
+    let runtime = tokio::runtime::Runtime::new()?;
+    runtime.block_on(async move {
+        let app = router(AppState {
+            db: Arc::new(Mutex::new(db)),
+            project_name,
+        });
+        let listener = tokio::net::TcpListener::bind(&bind)
+            .await
+            .map_err(|error| Trouble::Failed(format!("cannot listen on {bind}: {error}")))?;
+        eprintln!(
+            "conexus listening on http://{bind} (no authentication). db={}",
+            db_path.display()
+        );
+        eprintln!("the model setup is read only over HTTP. change it with `conexus model set`.");
+        axum::serve(listener, app)
+            .await
+            .map_err(|error| Trouble::Failed(error.to_string()))
+    })
+}
+
+/* ---------- looking at what is there ---------- */
+
+fn lists(common: &Common) -> Done {
+    let db = open(common)?;
+    let systems = db.list_systems()?;
+    if systems.is_empty() {
+        println!("No knowledge systems yet. The editor makes one, or use the API.");
+        return Ok(());
+    }
+    for system in systems {
+        let count = db.list_terms(&system.id).map(|t| t.len()).unwrap_or(0);
+        println!(
+            "{}  {:<32} {:<12} {} terms",
+            &system.id[..8],
+            cut(&system.knowledge_based_system_name, 32),
+            system.system_type,
+            count
+        );
+    }
+    Ok(())
+}
+
+fn terms(common: &Common, which: Option<&str>) -> Done {
+    let which = which.ok_or_else(|| Trouble::Usage("Say which list: `conexus terms <list>`.".into()))?;
+    let db = open(common)?;
+    let system = find_list(&db, which)?;
+    let terms = db.list_terms(&system.id)?;
+    if terms.is_empty() {
+        println!("{} has no terms yet.", system.knowledge_based_system_name);
+        return Ok(());
+    }
+    for term in terms {
+        let status = db
+            .lifecycle_name(&term.lifecycle_status_id)
+            .unwrap_or_else(|_| "unknown".into());
+        println!("{:<24} {:<12} {}", cut(&term.word, 24), status, term.definition);
+    }
+    Ok(())
+}
+
+/// Match a list by the start of its id, or by name, however it is capitalized.
+/// Refuses a name that matches more than one rather than guessing.
+fn find_list(db: &Conexus, which: &str) -> Result<conexus::KnowledgeBasedSystem, Trouble> {
+    let systems = db.list_systems()?;
+    let needle = which.to_lowercase();
+    let hits: Vec<_> = systems
+        .iter()
+        .filter(|system| {
+            system.id.to_lowercase().starts_with(&needle)
+                || system.knowledge_based_system_name.to_lowercase() == needle
+        })
+        .collect();
+    match hits.len() {
+        1 => Ok(hits[0].clone()),
+        0 => Err(Trouble::Failed(format!(
+            "No knowledge system here is called {which}. Run `conexus lists` to see them."
+        ))),
+        _ => Err(Trouble::Failed(format!(
+            "{which} matches {} of them. Use the id instead.",
+            hits.len()
+        ))),
+    }
+}
+
+fn cut(words: &str, width: usize) -> String {
+    if words.chars().count() <= width {
+        return words.to_string();
+    }
+    let mut out: String = words.chars().take(width.saturating_sub(1)).collect();
+    out.push('.');
+    out
+}
+
+/* ---------- read a document ---------- */
+
+fn read(common: &Common) -> Done {
+    let args = &common.rest;
+    let path = args
+        .get(1)
+        .filter(|arg| !arg.starts_with("--"))
+        .ok_or_else(|| Trouble::Usage("Say which file: `conexus read <file>`.".into()))?;
+    let text = std::fs::read_to_string(path)
+        .map_err(|error| Trouble::Failed(format!("cannot read {path}: {error}")))?;
+    extract::check_size(&text)?;
+
+    let db = open(common)?;
+    let into = match flag(args, "--into") {
+        Some(which) => Some(find_list(&db, which)?),
+        None => None,
+    };
+    if let Some(system) = &into {
+        if system.system_type != TYPE_TERMS_LIST {
+            return Err(Trouble::Failed(format!(
+                "{} is a {}, not a terms list.",
+                system.knowledge_based_system_name, system.system_type
+            )));
         }
     }
 
-    let conexus = Conexus::open_path(&db_path).expect("open database");
-    conexus.seed_lookups().expect("seed lookups");
-    let state = AppState {
-        db: Arc::new(Mutex::new(conexus)),
-        project_name,
+    // The plain reading pass first, and always. It calls nobody.
+    let text_pass = extract::from_text(&text);
+
+    let config = extract::config_from(&db)?;
+    let mut model_pass = Vec::new();
+    let mut model_error: Option<String> = None;
+    if has(args, "--no-model") {
+        model_error = Some("--no-model was given".into());
+    } else if !config.is_ready() {
+        model_error = Some("no model is set up. Run `conexus model set`".into());
+    } else {
+        eprintln!("Asking {} to read the prose.", config.model);
+        let runtime = tokio::runtime::Runtime::new()?;
+        match runtime.block_on(extract::from_model(&config, &text)) {
+            Ok(found) => model_pass = found,
+            Err(error) => model_error = Some(error.to_string()),
+        }
+    }
+
+    let candidates = extract::merge(text_pass, model_pass);
+
+    // Mark each one against the target list, exactly as the editor does.
+    let mut rows = Vec::new();
+    for candidate in candidates {
+        let existing = match &into {
+            Some(system) => db.get_term_by_word(&system.id, &candidate.word).ok(),
+            None => None,
+        };
+        let (status, term_id) = match existing {
+            None => ("new", None),
+            Some(term) => {
+                let same = term.definition.trim() == candidate.definition.trim();
+                (if same { "same" } else { "different" }, Some(term.id))
+            }
+        };
+        rows.push((candidate, status, term_id));
+    }
+
+    if has(args, "--json") {
+        let out: Vec<_> = rows
+            .iter()
+            .map(|(candidate, status, term_id)| {
+                serde_json::json!({
+                    "word": candidate.word,
+                    "definition": candidate.definition,
+                    "source": candidate.source,
+                    "found_by": candidate.found_by,
+                    "status": status,
+                    "term_id": term_id,
+                })
+            })
+            .collect();
+        println!("{}", serde_json::to_string_pretty(&out).unwrap_or_default());
+    } else {
+        if rows.is_empty() {
+            println!("Nothing in {path} reads as a definition.");
+        }
+        for (candidate, status, _) in &rows {
+            println!(
+                "{:<10} {:<7} {:<24} {}",
+                status,
+                candidate.found_by,
+                cut(&candidate.word, 24),
+                candidate.definition
+            );
+        }
+    }
+    if let Some(why) = &model_error {
+        eprintln!("The model did not run: {why}.");
+    }
+
+    if !has(args, "--yes") {
+        eprintln!(
+            "\n{} found. Nothing was written. Add --yes to put the new ones on a list.",
+            rows.len()
+        );
+        return Ok(());
+    }
+
+    // Writing. New words always, and words that say something else only when
+    // asked for by name, because changing an agreed definition is a decision.
+    let replace = has(args, "--replace");
+    let wanted: Vec<_> = rows
+        .iter()
+        .filter(|(_, status, _)| *status == "new" || (replace && *status == "different"))
+        .collect();
+    if wanted.is_empty() {
+        eprintln!("\nNothing to write.");
+        return Ok(());
+    }
+
+    let system = match into {
+        Some(system) => system,
+        None => {
+            // No list was named, so make one after the file rather than guess at
+            // an existing one.
+            let name = list_name_for(path);
+            let made = db.create_system(
+                &name,
+                &format!("Terms read out of {path}."),
+                TYPE_TERMS_LIST,
+                "en",
+                LIFECYCLE_DRAFT_ID,
+                author().as_deref(),
+            )?;
+            eprintln!("Made a new list called {name}.");
+            made
+        }
     };
-    let app = router(state);
-    let listener = tokio::net::TcpListener::bind(&bind)
-        .await
-        .expect("bind");
+
+    let mut added = 0;
+    let mut updated = 0;
+    let mut failed = 0;
+    for (candidate, status, term_id) in wanted {
+        let result = match (status, term_id) {
+            (&"different", Some(id)) => db
+                .update_term(
+                    &system.id,
+                    id,
+                    None,
+                    Some(&candidate.definition),
+                    None,
+                    author().as_deref(),
+                )
+                .map(|_| false),
+            _ => db
+                .create_term(
+                    &system.id,
+                    &candidate.word,
+                    &candidate.definition,
+                    LIFECYCLE_DRAFT_ID,
+                    author().as_deref(),
+                )
+                .map(|_| true),
+        };
+        match result {
+            Ok(true) => added += 1,
+            Ok(false) => updated += 1,
+            Err(error) => {
+                failed += 1;
+                eprintln!("{}: {error}", candidate.word);
+            }
+        }
+    }
     eprintln!(
-        "conexus listening on http://{bind} (no authentication). db={}",
-        db_path.display()
+        "\n{added} added as drafts, {updated} changed, {failed} refused, on {}.",
+        system.knowledge_based_system_name
     );
-    axum::serve(listener, app).await.expect("server");
+    Ok(())
+}
+
+/// Who to record against a change. The library has no login, so the machine's
+/// user name is the honest answer unless somebody says otherwise.
+fn author() -> Option<String> {
+    std::env::var("CONEXUS_USER")
+        .ok()
+        .or_else(|| std::env::var("USER").ok())
+        .filter(|name| !name.trim().is_empty())
+}
+
+fn list_name_for(path: &str) -> String {
+    let stem = std::path::Path::new(path)
+        .file_stem()
+        .map(|s| s.to_string_lossy().to_string())
+        .unwrap_or_else(|| "Document".into())
+        .replace(['_', '-'], " ");
+    let stem = stem.trim();
+    let mut chars = stem.chars();
+    let head = match chars.next() {
+        Some(first) => first.to_uppercase().collect::<String>() + chars.as_str(),
+        None => "Document".to_string(),
+    };
+    cut(&format!("{head} terms"), conexus::models::LIMIT_NAME)
+}
+
+/* ---------- the model setup ---------- */
+
+fn model(common: &Common, which: Option<&str>) -> Done {
+    match which {
+        None | Some("show") => model_show(common),
+        Some("set") => model_set(common),
+        Some("models") => model_models(common),
+        Some("test") => model_test(common),
+        Some("forget") => model_forget(common),
+        Some("providers") => {
+            for provider in extract::PROVIDERS {
+                println!("{:<10} {:<46} {}", provider.id, provider.label, provider.base_url);
+            }
+            Ok(())
+        }
+        Some(other) => Err(Trouble::Usage(format!("There is no `model {other}` command."))),
+    }
+}
+
+/// The same limits the library holds, checked here so the command line can
+/// never store something a later call would refuse.
+fn fits(field: &str, value: &str, limit: usize) -> Done {
+    if value.chars().count() > limit {
+        return Err(Trouble::Usage(format!(
+            "That {field} is longer than {limit} characters."
+        )));
+    }
+    Ok(())
+}
+
+fn model_show(common: &Common) -> Done {
+    let db = open(common)?;
+    let config = extract::config_from(&db)?;
+    println!("service   {}", config.provider);
+    println!(
+        "address   {}",
+        if config.base_url.is_empty() { "not set" } else { &config.base_url }
+    );
+    println!(
+        "model     {}",
+        if config.model.is_empty() { "not set" } else { &config.model }
+    );
+    println!("key from  {}", config.key_source.say());
+    if config.has_key() {
+        println!("key       {}", extract::key_hint(&config.api_key));
+    }
+    println!();
+    if let Some(why) = config.withheld() {
+        println!("{why}\n");
+    }
+    if config.is_ready() {
+        println!("Ready. Run `conexus model test` to prove it.");
+    } else {
+        println!("Not ready. Set a model with `conexus model set --model NAME`.");
+    }
+    if matches!(config.key_source, KeySource::Environment) {
+        println!(
+            "Note: {} is set, so it wins over anything stored here.",
+            extract::KEY_ENV
+        );
+    }
+    Ok(())
+}
+
+fn model_set(common: &Common) -> Done {
+    let args = &common.rest;
+    let db = open(common)?;
+    let mut touched = false;
+
+    if let Some(provider) = flag(args, "--provider") {
+        if extract::provider_by_id(provider).is_none() {
+            let known: Vec<_> = extract::PROVIDERS.iter().map(|p| p.id).collect();
+            return Err(Trouble::Usage(format!(
+                "There is no service called {provider}. Known: {}.",
+                known.join(", ")
+            )));
+        }
+        db.set_setting(extract::SETTING_PROVIDER, provider)?;
+        // Picking a service fills its address in, unless one is given here too.
+        if flag(args, "--url").is_none() {
+            if let Some(known) = extract::provider_by_id(provider) {
+                db.set_setting(extract::SETTING_BASE_URL, known.base_url)?;
+            }
+        }
+        touched = true;
+    }
+    if let Some(url) = flag(args, "--url") {
+        fits("address", url, conexus::models::LIMIT_BASE_URL)?;
+        db.set_setting(extract::SETTING_BASE_URL, url.trim())?;
+        touched = true;
+    }
+    if let Some(model) = flag(args, "--model") {
+        fits("model", model, conexus::models::LIMIT_MODEL)?;
+        db.set_setting(extract::SETTING_MODEL, model.trim())?;
+        touched = true;
+    }
+
+    // Where the key comes from. These four are exclusive: saying two of them is
+    // a typo, not a preference, so it is refused rather than guessed at.
+    let ways = ["--key", "--key-stdin", "--keychain", "--no-key"]
+        .iter()
+        .filter(|way| has(args, way))
+        .count();
+    if ways > 1 {
+        return Err(Trouble::Usage(
+            "Give only one of --key, --key-stdin, --keychain, or --no-key.".into(),
+        ));
+    }
+
+    if let Some(item) = flag(args, "--keychain") {
+        // Read it once now, so a name that does not work fails here and not in
+        // the middle of reading a document.
+        let key = extract::from_keychain(item)?;
+        db.set_setting(extract::SETTING_KEYCHAIN, item)?;
+        db.forget_secret(extract::SETTING_API_KEY)?;
+        println!(
+            "The key will be read from the keychain item {item} at the moment it is \
+             needed, and {}. Nothing secret is stored in the database.",
+            extract::key_hint(&key)
+        );
+        touched = true;
+    } else if has(args, "--key-stdin") {
+        let mut key = String::new();
+        std::io::Read::read_to_string(&mut std::io::stdin(), &mut key)?;
+        let key = key.trim();
+        if key.is_empty() {
+            return Err(Trouble::Failed("nothing came in on standard input.".into()));
+        }
+        db.set_setting(extract::SETTING_API_KEY, key)?;
+        db.clear_setting(extract::SETTING_KEYCHAIN)?;
+        touched = true;
+    } else if let Some(key) = flag(args, "--key") {
+        fits("key", key, conexus::models::LIMIT_API_KEY)?;
+        db.set_setting(extract::SETTING_API_KEY, key.trim())?;
+        db.clear_setting(extract::SETTING_KEYCHAIN)?;
+        eprintln!(
+            "Careful: a key typed on the command line goes into your shell history. \
+             `--key-stdin` or `--keychain ITEM` keeps it out."
+        );
+        touched = true;
+    } else if has(args, "--no-key") {
+        db.forget_secret(extract::SETTING_API_KEY)?;
+        db.clear_setting(extract::SETTING_KEYCHAIN)?;
+        touched = true;
+    }
+
+    if !touched {
+        return Err(Trouble::Usage(
+            "Nothing to set. Give at least one of --provider, --url, --model, or a key.".into(),
+        ));
+    }
+    println!();
+    model_show(common)
+}
+
+fn ready_config(common: &Common) -> Result<ProviderConfig, Trouble> {
+    let db = open(common)?;
+    let config = extract::config_from(&db)?;
+    if config.base_url.trim().is_empty() {
+        return Err(Trouble::Failed(
+            "No address is set. Run `conexus model set --provider xai`.".into(),
+        ));
+    }
+    Ok(config)
+}
+
+fn model_models(common: &Common) -> Done {
+    let config = ready_config(common)?;
+    let runtime = tokio::runtime::Runtime::new()?;
+    let names = runtime.block_on(extract::list_models(&config))?;
+    if names.is_empty() {
+        println!("The service did not name any models.");
+        return Ok(());
+    }
+    for name in names {
+        println!("{name}");
+    }
+    println!("\nPick one with `conexus model set --model NAME`.");
+    Ok(())
+}
+
+fn model_test(common: &Common) -> Done {
+    let config = ready_config(common)?;
+    if config.model.trim().is_empty() {
+        return Err(Trouble::Failed(
+            "No model is set. Run `conexus model models` to see what your key can reach.".into(),
+        ));
+    }
+    eprintln!("Asking {} at {}.", config.model, config.base_url);
+    let runtime = tokio::runtime::Runtime::new()?;
+    let answer = runtime.block_on(extract::check(&config))?;
+    println!("It works. The model said: {answer}");
+    Ok(())
+}
+
+fn model_forget(common: &Common) -> Done {
+    let db = open(common)?;
+    db.forget_secret(extract::SETTING_API_KEY)?;
+    for key in [
+        extract::SETTING_KEYCHAIN,
+        extract::SETTING_MODEL,
+        extract::SETTING_BASE_URL,
+        extract::SETTING_PROVIDER,
+    ] {
+        db.clear_setting(key)?;
+    }
+    println!("The setup is off this machine.");
+    if std::env::var(extract::KEY_ENV).is_ok() {
+        println!(
+            "Note: {} is still set in this shell, and it would still be used.",
+            extract::KEY_ENV
+        );
+    }
+    Ok(())
 }

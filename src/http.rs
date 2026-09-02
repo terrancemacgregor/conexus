@@ -9,7 +9,7 @@ use axum::{Json, Router};
 use serde::{Deserialize, Serialize};
 
 use crate::error::ConexusError;
-use crate::extract::{self, ConfigView, ProviderConfig};
+use crate::extract;
 use crate::models::{
     LIFECYCLE_DRAFT_ID, LIMIT_API_KEY, LIMIT_BASE_URL, LIMIT_DEFINITION, LIMIT_DESCRIPTION,
     LIMIT_DOCUMENT, LIMIT_LANGUAGE, LIMIT_LONG_DESCRIPTION, LIMIT_MODEL, LIMIT_NAME, LIMIT_USER,
@@ -120,17 +120,6 @@ pub struct RestoreBody {
    Set up which model this machine calls, read a document with it, and load what
    it found onto a terms list. The key stays in the local database and is never
    sent back out of the server. */
-
-#[derive(Deserialize)]
-pub struct ConfigBody {
-    pub provider: Option<String>,
-    pub base_url: Option<String>,
-    pub model: Option<String>,
-    /// Leave this out to keep the key already stored. Send an empty string to
-    /// forget it. This is how a person changes the model without retyping a key
-    /// the editor never showed them in the first place.
-    pub api_key: Option<String>,
-}
 
 #[derive(Deserialize)]
 pub struct ExtractBody {
@@ -328,35 +317,7 @@ pub const ENDPOINTS: &[Endpoint] = &[
         method: "GET",
         path: "/v1/tools/extract/config",
         group: "Tools",
-        summary: "Which model this machine calls. The key is never sent back, only the last four characters.",
-        body: "",
-    },
-    Endpoint {
-        method: "PUT",
-        path: "/v1/tools/extract/config",
-        group: "Tools",
-        summary: "Set the service, address, model, and key. Leave the key out to keep the one stored.",
-        body: "{\n  \"provider\": \"xai\",\n  \"model\": \"grok-4\",\n  \"api_key\": \"paste your key here\"\n}",
-    },
-    Endpoint {
-        method: "DELETE",
-        path: "/v1/tools/extract/config",
-        group: "Tools",
-        summary: "Forget the key and the whole setup.",
-        body: "",
-    },
-    Endpoint {
-        method: "GET",
-        path: "/v1/tools/extract/models",
-        group: "Tools",
-        summary: "Which models the stored key can reach, so nobody guesses a model name.",
-        body: "",
-    },
-    Endpoint {
-        method: "POST",
-        path: "/v1/tools/extract/check",
-        group: "Tools",
-        summary: "One tiny call, to prove the key and the model work together.",
+        summary: "Which model this machine calls, read only. Never the key, only its last four characters. Change it with `conexus model set`.",
         body: "",
     },
     Endpoint {
@@ -469,14 +430,9 @@ pub fn router(state: AppState) -> Router {
         // Its setup lives on this machine and never leaves it.
         .route("/v1/tools", get(list_tools))
         .route("/v1/tools/providers", get(list_providers))
-        .route(
-            "/v1/tools/extract/config",
-            get(get_extract_config)
-                .put(put_extract_config)
-                .delete(delete_extract_config),
-        )
-        .route("/v1/tools/extract/models", get(list_extract_models))
-        .route("/v1/tools/extract/check", post(check_extract_config))
+        // Read only. Changing the setup is `conexus model set`, not an HTTP
+        // call: see the note on the handler.
+        .route("/v1/tools/extract/config", get(get_extract_config))
         .route("/v1/tools/extract", post(run_extract))
         // Reports. `/v1/reports` says what reports exist, so the editor can
         // list them without knowing their names in advance.
@@ -767,35 +723,6 @@ async fn system_report(
 
 /* ---------- the extract tool ---------- */
 
-/// Read the setup out of the database, filling anything unset from the chosen
-/// provider's own defaults.
-fn read_config(db: &Conexus) -> Result<ProviderConfig, ConexusError> {
-    let provider = db
-        .setting(extract::SETTING_PROVIDER)?
-        .unwrap_or_else(|| extract::DEFAULT_PROVIDER.to_string());
-    let known = extract::provider_by_id(&provider);
-    let base_url = db
-        .setting(extract::SETTING_BASE_URL)?
-        .filter(|value| !value.trim().is_empty())
-        .unwrap_or_else(|| known.map(|p| p.base_url.to_string()).unwrap_or_default());
-    Ok(ProviderConfig {
-        provider,
-        base_url,
-        model: db.setting(extract::SETTING_MODEL)?.unwrap_or_default(),
-        api_key: db.setting(extract::SETTING_API_KEY)?.unwrap_or_default(),
-    })
-}
-
-fn config_view(config: &ProviderConfig) -> ConfigView {
-    ConfigView {
-        provider: config.provider.clone(),
-        base_url: config.base_url.clone(),
-        model: config.model.clone(),
-        configured: config.is_ready(),
-        key_hint: extract::key_hint(&config.api_key),
-    }
-}
-
 /// What tools this server has, so the editor can draw them without knowing
 /// their names in advance. The same idea as `/v1/reports`.
 async fn list_tools() -> impl IntoResponse {
@@ -824,86 +751,18 @@ async fn list_providers() -> impl IntoResponse {
     Json(rows)
 }
 
+/// Which model this machine calls, read only. There is no way to change it from
+/// here on purpose. This server has no authentication, so anything running on
+/// the machine can call it, and a setup that could be written over HTTP would
+/// let any of them quietly repoint the address at a service they own and have
+/// your documents sent there. Setup is the command line's job:
+/// `conexus model set`.
 async fn get_extract_config(
     State(state): State<AppState>,
 ) -> Result<impl IntoResponse, ConexusError> {
     let db = state.db.lock().expect("db lock");
-    Ok(Json(config_view(&read_config(&db)?)))
-}
-
-async fn put_extract_config(
-    State(state): State<AppState>,
-    Json(body): Json<ConfigBody>,
-) -> Result<impl IntoResponse, ConexusError> {
-    let db = state.db.lock().expect("db lock");
-    if let Some(provider) = &body.provider {
-        if provider.trim().is_empty() {
-            return Err(ConexusError::Blank("provider"));
-        }
-        db.set_setting(extract::SETTING_PROVIDER, provider.trim())?;
-    }
-    if let Some(base_url) = &body.base_url {
-        if base_url.chars().count() > LIMIT_BASE_URL {
-            return Err(ConexusError::TooLong("address", LIMIT_BASE_URL));
-        }
-        db.set_setting(extract::SETTING_BASE_URL, base_url.trim())?;
-    }
-    if let Some(model) = &body.model {
-        if model.chars().count() > LIMIT_MODEL {
-            return Err(ConexusError::TooLong("model", LIMIT_MODEL));
-        }
-        db.set_setting(extract::SETTING_MODEL, model.trim())?;
-    }
-    // A key left out keeps the one already stored. A key sent empty forgets it.
-    if let Some(api_key) = &body.api_key {
-        if api_key.chars().count() > LIMIT_API_KEY {
-            return Err(ConexusError::TooLong("key", LIMIT_API_KEY));
-        }
-        if api_key.trim().is_empty() {
-            db.clear_setting(extract::SETTING_API_KEY)?;
-        } else {
-            db.set_setting(extract::SETTING_API_KEY, api_key.trim())?;
-        }
-    }
-    Ok(Json(config_view(&read_config(&db)?)))
-}
-
-async fn delete_extract_config(
-    State(state): State<AppState>,
-) -> Result<impl IntoResponse, ConexusError> {
-    let db = state.db.lock().expect("db lock");
-    for key in [
-        extract::SETTING_API_KEY,
-        extract::SETTING_MODEL,
-        extract::SETTING_BASE_URL,
-        extract::SETTING_PROVIDER,
-    ] {
-        db.clear_setting(key)?;
-    }
-    Ok(Json(config_view(&read_config(&db)?)))
-}
-
-/// Which models the stored key can reach, so nobody has to guess a model name.
-async fn list_extract_models(
-    State(state): State<AppState>,
-) -> Result<impl IntoResponse, ConexusError> {
-    let config = {
-        let db = state.db.lock().expect("db lock");
-        read_config(&db)?
-    };
-    Ok(Json(extract::list_models(&config).await?))
-}
-
-/// One tiny call, only to prove the key and the model work together.
-async fn check_extract_config(
-    State(state): State<AppState>,
-) -> Result<impl IntoResponse, ConexusError> {
-    let config = {
-        let db = state.db.lock().expect("db lock");
-        read_config(&db)?
-    };
-    let answer = extract::check(&config).await?;
-    Ok(Json(serde_json::json!({ "ok": true, "answer": answer })))
+    let config = extract::config_from(&db)?;
+    Ok(Json(extract::config_view(&config)))
 }
 
 /// Read a document and say what it defines. This writes nothing.
@@ -922,7 +781,7 @@ async fn run_extract(
     let want_model = body.use_model.unwrap_or(true);
     let config = {
         let db = state.db.lock().expect("db lock");
-        read_config(&db)?
+        extract::config_from(&db)?
     };
     let mut model_error: Option<String> = None;
     let mut model_pass = Vec::new();

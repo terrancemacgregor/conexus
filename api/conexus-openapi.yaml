@@ -252,10 +252,16 @@ paths:
 
   /v1/tools/extract/config:
     get:
-      summary: Which model this machine calls
+      summary: Which model this machine calls, read only
       description: >
+        There is deliberately no way to change this over HTTP. This server has
+        no authentication, so anything running on the machine can call it, and a
+        setup that could be written here would let any of them repoint the
+        address at a service they own and have your documents sent there.
+        Changing it is the command line's job: `conexus model set`.
+
         The key never leaves the machine. This answer carries only the last four
-        characters of it, which is enough to tell one key from another.
+        characters of it, and a plain sentence saying where the key comes from.
       responses:
         "200":
           description: The setup
@@ -269,55 +275,19 @@ paths:
                   model: { type: string }
                   configured:
                     type: boolean
-                    description: True when there is enough here to make a call.
+                    description: >
+                      True when there is an address and a model. A key is not
+                      part of this: a model running on the machine through
+                      Ollama or LM Studio wants none, and a service that does
+                      want one answers 401.
                   key_hint: { type: string, example: ends 4f2a }
-    put:
-      summary: Set the service, address, model, and key
-      description: >
-        Send only what changes. A key left out keeps the one already stored, so
-        the model can be changed without retyping a key the editor never showed
-        anybody. A key sent as an empty string forgets it.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                provider: { type: string, example: xai }
-                base_url: { type: string, maxLength: 400 }
-                model: { type: string, maxLength: 120 }
-                api_key: { type: string, maxLength: 400 }
-      responses:
-        "200": { description: The setup, with no key in it }
-        "400": { description: A field is blank or longer than its limit }
-    delete:
-      summary: Forget the key and the whole setup
-      responses:
-        "200": { description: The setup, now empty }
-
-  /v1/tools/extract/models:
-    get:
-      summary: Which models the stored key can reach
-      description: Asked of the service itself, so nobody has to guess a model name.
-      responses:
-        "200":
-          description: Model names
-          content:
-            application/json:
-              schema:
-                type: array
-                items: { type: string }
-        "409": { description: No model is set up on this machine }
-        "502": { description: The model service failed }
-
-  /v1/tools/extract/check:
-    post:
-      summary: One tiny call, to prove the key and the model work together
-      responses:
-        "200": { description: It works }
-        "409": { description: No model is set up on this machine }
-        "502": { description: The model service failed }
+                  key_from:
+                    type: string
+                    description: >
+                      Where the key comes from, in words, never the key. The
+                      CONEXUS_API_KEY environment variable beats a keychain
+                      item, and a keychain item beats anything in the database.
+                    example: the keychain item terry-pi-grok-key
 
   /v1/tools/extract:
     post:

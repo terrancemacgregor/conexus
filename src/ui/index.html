@@ -1438,12 +1438,30 @@ function docReading() {
     "import can never damage a list nobody named.</p></section>" +
 
     "<section><h3>The model, and the key</h3>" +
-    "<p>The model runs somewhere else, so it needs an account and a key. Set it up under " +
-    "Tools. The key is kept in this project's database on this machine. It never goes into a " +
-    "report, an export, or the history, and the setup page only ever shows its last four " +
-    "characters.</p>" +
-    "<p>With no key set up, the tool still works. You get the plain reading pass on its own, " +
-    "and a line saying why there is no more.</p></section>" +
+    "<p>A model that runs somewhere else needs an account and a key. A model that runs on " +
+    "this machine, through Ollama or LM Studio, needs neither: give it an address and a " +
+    "model name and leave the key alone.</p>" +
+    "<p>Setting this up is done on the command line, with <code>conexus model set</code>, " +
+    "and it cannot be done from this app. That is on purpose. This server has no login, so " +
+    "anything running on your machine can call it. If a web page could change the setup, " +
+    "any of those could quietly point the address at somebody else's service and your " +
+    "documents would go there. The Tools page shows you what is set up and the commands to " +
+    "change it.</p>" +
+    "<p>The key is never shown back to you, only its last four characters. It can be kept " +
+    "out of the database altogether: name a keychain item and Conexus reads it at the moment " +
+    "of the call, or set <code>CONEXUS_API_KEY</code> and that beats everything else. " +
+    "Whatever you choose, it never goes into a report, an export, or the history.</p>" +
+    "<p>With no model set up, the tool still works. You get the plain reading pass on its " +
+    "own, and a line saying why there is no more.</p></section>" +
+
+    "<section><h3>With no browser at all</h3>" +
+    "<p><code>conexus read &lt;file&gt;</code> prints what a document defines and writes " +
+    "nothing. Add <code>--into &lt;list&gt;</code> to mark each word against a list you " +
+    "already have, and <code>--yes</code> to put the new ones on it as drafts. With no " +
+    "<code>--into</code>, it makes a new list named after the file. " +
+    "<code>--replace</code> also takes the ones that say something else. " +
+    "<code>conexus lists</code> and <code>conexus terms &lt;list&gt;</code> show you what " +
+    "is there.</p></section>" +
 
     "<section><h3>From a program</h3>" +
     "<p><code>POST /v1/tools/extract</code> reads a document and answers with what it found. " +
@@ -3567,10 +3585,10 @@ const TOOLS = [
     id: "setup",
     label: "Model setup",
     lede:
-      "Which language model this machine calls, and the key to call it with. " +
-      "The key is kept in this project's database on this machine. It never goes " +
-      "into a report, an export, or the history, and this page only ever shows " +
-      "you its last four characters.",
+      "Which language model this machine calls. This page shows you the setup " +
+      "and cannot change it: setting it up is done on the command line, so a web " +
+      "page can never repoint where your documents get sent. The key is never " +
+      "shown back to you, only its last four characters.",
   },
 ];
 
@@ -3664,223 +3682,122 @@ function drawToolsBar(tool) {
 function drawSetupPage() {
   const page = $("tools-page");
   page.innerHTML = "";
-  const config = state.toolConfig || {
-    provider: "xai", base_url: "", model: "", configured: false, key_hint: "",
-  };
+  const config = state.toolConfig;
 
   page.appendChild(node("h2", null, "Model setup"));
   page.appendChild(node("p", "lede", toolById("setup").lede));
 
-  if (!state.toolConfig) {
+  if (!config) {
     page.appendChild(toolSay("Cannot read the setup from the server.", "bad"));
     return;
   }
+
   page.appendChild(
     config.configured
       ? toolSay(
-          "Ready. This machine calls " + config.model + " at " + config.base_url +
-            " with a key that " + (config.key_hint || "is stored here") + ".",
+          "Ready. This machine calls " + config.model + " at " + config.base_url + ".",
           "ok"
         )
       : toolSay(
-          "Not set up yet. Fill in the three boxes below and Conexus can read a " +
-            "document for you. Until then the reading pass still works on its own.",
+          "No model is set up. Until one is, reading a document still works: you " +
+            "get the plain reading pass on its own.",
           "warn"
         )
   );
 
-  const save = async (patch) => {
-    state.toolConfig = await api("PUT", "/v1/tools/extract/config", patch);
-  };
-
-  /* The service. A picked value, so it is a picker and choosing saves. */
-  const serviceField = node("div", "field");
-  const serviceLabel = node("label");
-  serviceLabel.appendChild(node("span", null, "Service"));
-  const service = document.createElement("select");
-  for (const provider of state.providers) {
-    const option = document.createElement("option");
-    option.value = provider.id;
-    option.textContent = provider.label;
-    service.appendChild(option);
+  const facts = node("section");
+  facts.appendChild(node("h3", null, "How this machine is set up"));
+  const table = document.createElement("table");
+  table.className = "found";
+  const rows = [
+    ["Service", config.provider],
+    ["Address", config.base_url || "not set"],
+    ["Model", config.model || "not set"],
+    ["Key comes from", config.key_from],
+  ];
+  if (config.key_hint) rows.push(["Key", config.key_hint]);
+  const body = document.createElement("tbody");
+  for (const [label, value] of rows) {
+    const tr = document.createElement("tr");
+    const key = node("td", "wordcol", label);
+    const val = node("td", "body", value);
+    tr.append(key, val);
+    body.appendChild(tr);
   }
-  service.value = config.provider;
-  serviceField.append(serviceLabel, service);
-  const known = providerById(config.provider);
-  if (known && known.key_url) {
-    const hint = node("p", "hint");
-    hint.appendChild(document.createTextNode("Get a key at "));
-    const link = document.createElement("a");
-    link.href = known.key_url;
-    link.target = "_blank";
-    link.rel = "noreferrer";
-    link.textContent = known.key_url;
-    hint.appendChild(link);
-    hint.appendChild(document.createTextNode("."));
-    serviceField.appendChild(hint);
-  }
-  page.appendChild(serviceField);
+  table.appendChild(body);
+  facts.appendChild(table);
+  page.appendChild(facts);
 
-  /* The address. */
-  const addressField = node("div", "field");
-  const addressLabel = node("label");
-  addressLabel.appendChild(node("span", null, "Address"));
-  addressLabel.appendChild(node("span", "spacer"));
-  const address = document.createElement("input");
-  address.type = "text";
-  address.value = config.base_url;
-  address.placeholder = known ? known.base_url : "https://api.x.ai/v1";
-  cap(address, "base_url");
-  addressLabel.appendChild(counterFor(address, "base_url"));
-  const addressSaved = node("span", "saved");
-  addressLabel.appendChild(addressSaved);
-  addressField.append(addressLabel, address);
-  addressField.appendChild(
-    node("p", "hint", "The base address of the service, with no path after it.")
-  );
-  typeToSave(address, "base_url", addressSaved, (value) => save({ base_url: value }));
-  page.appendChild(addressField);
+  page.appendChild(commandsSection());
+}
 
-  /* Choosing the service fills the address in and saves both at once. */
-  service.onchange = async () => {
-    const picked = providerById(service.value);
-    try {
-      await save({ provider: service.value, base_url: picked ? picked.base_url : "" });
-      toast("Service set to " + (picked ? picked.label : service.value));
-      drawSetupPage();
-    } catch (error) {
-      toast(error.message, true);
-    }
-  };
+/* Why there are no boxes on this page.
 
-  /* The model. Nobody should have to guess a model name, so there is a button
-     that asks the service which models this key can actually reach. */
-  const modelField = node("div", "field");
-  const modelLabel = node("label");
-  modelLabel.appendChild(node("span", null, "Model"));
-  modelLabel.appendChild(node("span", "spacer"));
-  const model = document.createElement("input");
-  model.type = "text";
-  model.value = config.model;
-  model.placeholder = "grok-4";
-  cap(model, "model");
-  modelLabel.appendChild(counterFor(model, "model"));
-  const modelSaved = node("span", "saved");
-  modelLabel.appendChild(modelSaved);
-  modelField.append(modelLabel, model);
-  const saveModel = typeToSave(model, "model", modelSaved, (value) => save({ model: value }));
-  const modelRow = node("div", "row");
-  modelRow.style.marginTop = "8px";
-  const pick = node("button", "btn ghost sm", "Pick from your key");
-  pick.title = "Ask the service which models this key can reach";
-  pick.onclick = () => pickModel(model, saveModel);
-  modelRow.appendChild(pick);
-  modelField.appendChild(modelRow);
-  modelField.appendChild(
-    node("p", "hint", "Type the exact model name the service uses, or press the button and choose one.")
-  );
-  page.appendChild(modelField);
-
-  /* The key. */
-  const keyField = node("div", "field");
-  const keyLabel = node("label");
-  keyLabel.appendChild(node("span", null, "Key"));
-  keyLabel.appendChild(node("span", "spacer"));
-  const key = document.createElement("input");
-  key.type = "password";
-  key.value = "";
-  key.autocomplete = "off";
-  key.spellcheck = false;
-  key.placeholder = config.configured
-    ? "A key is stored, and it " + (config.key_hint || "is not shown")
-    : "Paste your key here";
-  cap(key, "api_key");
-  keyLabel.appendChild(counterFor(key, "api_key"));
-  const keySaved = node("span", "saved");
-  keyLabel.appendChild(keySaved);
-  keyField.append(keyLabel, key);
-  keyField.appendChild(
+   This server has no login. Anything running on this machine can call it. If
+   the setup could be written from here, any of those could quietly point the
+   address at a service it owns and have your documents sent there. Reading the
+   setup is safe. Writing it is not, so writing it lives on the command line,
+   where only somebody at the keyboard can do it. */
+function commandsSection() {
+  const section = node("section");
+  section.appendChild(node("h3", null, "Changing it"));
+  section.appendChild(
     node(
       "p",
       "hint",
-      "The key is stored in this project's database on this machine. Leave this " +
-        "box empty to keep the key already stored. To take it away, use Forget this setup."
+      "This page cannot change the setup, and that is on purpose. This server " +
+        "has no login, so anything running on this machine can call it. A setup " +
+        "that could be written from a web page could be repointed at somebody " +
+        "else's service without you seeing it, and your documents would go there. " +
+        "Run these in the folder that holds your Conexus database."
     )
   );
-  // An empty box means keep, so a blank save is never sent.
-  typeToSave(key, "api_key", keySaved, async (value) => {
-    if (!value.trim()) return;
-    await save({ api_key: value });
-    key.value = "";
-    drawSetupPage();
-  });
-  page.appendChild(keyField);
 
-  /* Prove it works, and a way to take it all back off the machine. */
-  const actions = node("div", "row");
-  const test = node("button", "btn", "Test it");
-  const result = node("span", "saved");
-  test.onclick = async () => {
-    result.textContent = "Asking the service";
-    result.className = "saved working";
-    try {
-      const answer = await api("POST", "/v1/tools/extract/check");
-      result.textContent = "It works. The model said: " + answer.answer;
-      result.className = "saved";
-    } catch (error) {
-      result.textContent = error.message;
-      result.className = "saved bad";
-    }
-  };
-  const forget = node("button", "btn ghost", "Forget this setup");
-  forget.onclick = async () => {
-    if (!confirm("Take the key and the model off this machine?")) return;
-    try {
-      state.toolConfig = await api("DELETE", "/v1/tools/extract/config");
-      toast("The key is gone from this machine");
-      drawSetupPage();
-    } catch (error) {
-      toast(error.message, true);
-    }
-  };
-  actions.append(test, result, node("span", "spacer"), forget);
-  page.appendChild(actions);
-}
+  const lines = [
+    ["conexus model show", "What is set up now."],
+    ["conexus model providers", "The services Conexus knows how to call."],
+    ["conexus model set --provider xai --keychain MY_KEY_ITEM", "Point it at a service, and read the key out of your keychain when it is needed."],
+    ["conexus model models", "Which models your key can actually reach."],
+    ["conexus model set --model grok-4.5", "Choose one of them."],
+    ["conexus model test", "One tiny call, to prove it works."],
+    ["conexus model forget", "Take the whole setup off this machine."],
+  ];
 
-/* Ask the service what it has, and let somebody choose instead of guess. */
-async function pickModel(field, saveField) {
-  const body = node("div");
-  body.appendChild(node("p", "hint", "Asking the service which models your key can reach."));
-  openModal("Choose a model", body, "Close", closeModal);
-  let names = [];
-  try {
-    names = await api("GET", "/v1/tools/extract/models");
-  } catch (error) {
-    body.innerHTML = "";
-    body.appendChild(toolSay(error.message, "bad"));
-    return;
+  const table = document.createElement("table");
+  table.className = "found";
+  const body = document.createElement("tbody");
+  for (const [command, what] of lines) {
+    const tr = document.createElement("tr");
+    const left = node("td", "body");
+    const code = document.createElement("code");
+    code.textContent = command;
+    left.appendChild(code);
+    const right = node("td", "body was", what);
+    tr.append(left, right);
+    body.appendChild(tr);
   }
-  body.innerHTML = "";
-  if (!names.length) {
-    body.appendChild(toolSay("The service did not name any models. Type the name instead.", "warn"));
-    return;
-  }
-  const list = node("div", "picks");
-  list.style.display = "flex";
-  list.style.flexWrap = "wrap";
-  list.style.gap = "6px";
-  for (const name of names) {
-    const button = node("button", "btn ghost sm", name);
-    button.onclick = async () => {
-      field.value = name;
-      closeModal();
-      await saveField();
-      toast("Model set to " + name);
-      drawSetupPage();
-    };
-    list.appendChild(button);
-  }
-  body.appendChild(list);
+  table.appendChild(body);
+  section.appendChild(table);
+
+  section.appendChild(
+    node(
+      "p",
+      "hint",
+      "A key set in the CONEXUS_API_KEY environment variable beats anything " +
+        "stored here. A model running on this machine through Ollama or LM Studio " +
+        "needs no key at all: set the address and the model name and leave the key alone."
+    )
+  );
+  section.appendChild(
+    node(
+      "p",
+      "hint",
+      "The whole tool works from the command line too. `conexus read <file>` " +
+        "prints what a document defines and writes nothing; add --yes to put the " +
+        "new ones on a list."
+    )
+  );
+  return section;
 }
 
 /* ---------- read a document ---------- */
@@ -3904,10 +3821,11 @@ function drawExtractPage() {
   if (!ready) {
     const say = toolSay(
       "No model is set up on this machine, so only the plain reading pass will run. " +
-        "That still finds every definition the document already lays out as one. ",
+        "That still finds every definition the document already lays out as one. " +
+        "Setting a model up is done on the command line: ",
       "warn"
     );
-    const link = node("button", "link", "Set up a model");
+    const link = node("button", "link", "see how");
     link.onclick = () => showTools("setup");
     say.appendChild(link);
     say.appendChild(document.createTextNode("."));

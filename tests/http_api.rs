@@ -707,18 +707,26 @@ There is one rule on the shop floor at all times: wear your boots.
     );
 }
 
-/// The key is stored on the machine and never comes back out over HTTP.
+/// The setup is read only over HTTP, and the key never comes back out of the
+/// machine at all. Changing which model gets called is the command line's job,
+/// because this server has no authentication.
 #[tokio::test]
-async fn the_model_key_never_leaves_the_machine() {
+async fn the_model_setup_cannot_be_changed_over_http() {
     let dir = tempfile::tempdir().unwrap();
     let db = Conexus::open_path(dir.path().join("t.sqlite")).unwrap();
     db.seed_lookups().unwrap();
+
+    // Set up the way the command line does: straight at the library.
+    db.set_setting(conexus::extract::SETTING_MODEL, "grok-4.5").unwrap();
+    db.set_setting(conexus::extract::SETTING_API_KEY, "xai-secret-value-4f2a")
+        .unwrap();
+
     let app = router(AppState {
         db: Arc::new(Mutex::new(db)),
         project_name: "Test".into(),
     });
 
-    let empty = app
+    let shown = app
         .clone()
         .oneshot(
             Request::get("/v1/tools/extract/config")
@@ -727,97 +735,178 @@ async fn the_model_key_never_leaves_the_machine() {
         )
         .await
         .unwrap();
-    let empty = body_json(empty).await;
-    assert_eq!(empty["configured"], false);
-    assert_eq!(empty["provider"], "xai");
-
-    let set = app
-        .clone()
-        .oneshot(
-            Request::put("/v1/tools/extract/config")
-                .header("content-type", "application/json")
-                .body(Body::from(
-                    json!({"model":"grok-4","api_key":"xai-secret-value-4f2a"}).to_string(),
-                ))
-                .unwrap(),
-        )
-        .await
-        .unwrap();
-    let set = body_json(set).await;
-    assert_eq!(set["configured"], true);
-    assert_eq!(set["model"], "grok-4");
-    assert_eq!(set["key_hint"], "ends 4f2a");
+    let shown = body_json(shown).await;
+    assert_eq!(shown["configured"], true);
+    assert_eq!(shown["model"], "grok-4.5");
+    assert_eq!(shown["key_hint"], "ends 4f2a");
+    assert_eq!(shown["key_from"], "this project's database");
     assert!(
-        !set.to_string().contains("xai-secret-value"),
+        !shown.to_string().contains("xai-secret-value"),
         "the key must never be sent back"
     );
 
-    // A call with no key field keeps the key already stored.
-    let kept = app
-        .clone()
-        .oneshot(
-            Request::put("/v1/tools/extract/config")
-                .header("content-type", "application/json")
-                .body(Body::from(json!({"model":"grok-4-fast"}).to_string()))
-                .unwrap(),
-        )
-        .await
-        .unwrap();
-    let kept = body_json(kept).await;
-    assert_eq!(kept["configured"], true);
-    assert_eq!(kept["model"], "grok-4-fast");
+    // Nothing on this server will write it. A caller trying gets told the
+    // method is not allowed, not a quiet success.
+    for request in [
+        Request::put("/v1/tools/extract/config")
+            .header("content-type", "application/json")
+            .body(Body::from(r#"{"model":"something-else"}"#))
+            .unwrap(),
+        Request::delete("/v1/tools/extract/config")
+            .body(Body::empty())
+            .unwrap(),
+    ] {
+        let refused = app.clone().oneshot(request).await.unwrap();
+        assert_eq!(
+            refused.status(),
+            StatusCode::METHOD_NOT_ALLOWED,
+            "the setup must not be writable over HTTP"
+        );
+    }
 
-    let gone = app
-        .clone()
-        .oneshot(
-            Request::delete("/v1/tools/extract/config")
-                .body(Body::empty())
-                .unwrap(),
-        )
-        .await
-        .unwrap();
-    assert_eq!(body_json(gone).await["configured"], false);
-
-    // With no key set up, asking for a model list says so plainly rather than
-    // reaching out to nowhere.
-    let asked = app
-        .clone()
-        .oneshot(
-            Request::get("/v1/tools/extract/models")
-                .body(Body::empty())
-                .unwrap(),
-        )
-        .await
-        .unwrap();
-    assert_eq!(asked.status(), StatusCode::CONFLICT);
-
-    // The reading pass still works with no model, and says why there is no more.
-    let read = app
-        .clone()
-        .oneshot(
-            Request::post("/v1/tools/extract")
-                .header("content-type", "application/json")
-                .body(Body::from(
-                    json!({"text":"Hoist: The machine that lifts a car off the floor."})
-                        .to_string(),
-                ))
-                .unwrap(),
-        )
-        .await
-        .unwrap();
-    assert_eq!(read.status(), StatusCode::OK);
-    let read = body_json(read).await;
-    assert_eq!(read["counts"]["total"], 1);
-    assert_eq!(read["model_used"], false);
-    assert!(read["model_error"].as_str().unwrap().contains("no model"));
-
-    // The editor pages for the tool are served.
-    for path in ["/tools", "/tools/extract", "/tools/setup"] {
-        let page = app
+    // The old ways of spending the key from a web page are gone too.
+    for path in ["/v1/tools/extract/models", "/v1/tools/extract/check"] {
+        let gone = app
             .clone()
             .oneshot(Request::get(path).body(Body::empty()).unwrap())
             .await
             .unwrap();
-        assert_eq!(page.status(), StatusCode::OK, "tool page {path}");
+        assert_eq!(gone.status(), StatusCode::NOT_FOUND, "{path} must be gone");
     }
+
+    // The setup did not move.
+    let after = app
+        .clone()
+        .oneshot(
+            Request::get("/v1/tools/extract/config")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(body_json(after).await["model"], "grok-4.5");
+}
+
+/// A model running on this machine wants no key, and asking for one used to
+/// turn every local model away before it was ever tried.
+#[test]
+fn a_local_model_needs_no_key() {
+    let dir = tempfile::tempdir().unwrap();
+    let db = Conexus::open_path(dir.path().join("t.sqlite")).unwrap();
+    db.set_setting(conexus::extract::SETTING_PROVIDER, "local")
+        .unwrap();
+    db.set_setting(
+        conexus::extract::SETTING_BASE_URL,
+        "http://127.0.0.1:11434/v1",
+    )
+    .unwrap();
+    db.set_setting(conexus::extract::SETTING_MODEL, "llama3.2")
+        .unwrap();
+
+    let config = conexus::extract::config_from(&db).unwrap();
+    assert!(!config.has_key());
+    assert!(
+        config.is_ready(),
+        "an address and a model is enough. A service that wants a key says 401."
+    );
+    assert!(config.is_local());
+    assert_eq!(config.key_source, conexus::extract::KeySource::None);
+}
+
+/// A key written down for a service on the internet must not be posted to
+/// whatever happens to be listening on this machine.
+#[test]
+fn a_stored_key_is_not_sent_to_a_local_address() {
+    let dir = tempfile::tempdir().unwrap();
+    let db = Conexus::open_path(dir.path().join("t.sqlite")).unwrap();
+    db.set_setting(conexus::extract::SETTING_MODEL, "llama3.2")
+        .unwrap();
+    db.set_setting(conexus::extract::SETTING_API_KEY, "xai-real-remote-key-4f2a")
+        .unwrap();
+
+    // Pointed at a service on the internet, the key goes.
+    db.set_setting(conexus::extract::SETTING_BASE_URL, "https://api.x.ai/v1")
+        .unwrap();
+    let remote = conexus::extract::config_from(&db).unwrap();
+    assert!(remote.sends_key());
+    assert!(remote.withheld().is_none());
+
+    // Pointed back at this machine, it stays where it is.
+    db.set_setting(
+        conexus::extract::SETTING_BASE_URL,
+        "http://127.0.0.1:11434/v1",
+    )
+    .unwrap();
+    let local = conexus::extract::config_from(&db).unwrap();
+    assert!(local.has_key());
+    assert!(!local.sends_key(), "a stored key must not go to localhost");
+    assert!(local.withheld().unwrap().contains("not sent"));
+
+    // Saying so in the shell, for that run, is a decision, so that one is sent.
+    std::env::set_var(conexus::extract::KEY_ENV, "a-key-meant-for-the-local-server");
+    let asked_for = conexus::extract::config_from(&db).unwrap();
+    assert!(asked_for.sends_key());
+    std::env::remove_var(conexus::extract::KEY_ENV);
+}
+
+/// A key named in a keychain item is never written into the database, and the
+/// setup says out loud where the key came from.
+#[test]
+fn the_key_can_stay_out_of_the_database() {
+    let dir = tempfile::tempdir().unwrap();
+    let db = Conexus::open_path(dir.path().join("t.sqlite")).unwrap();
+    db.set_setting(conexus::extract::SETTING_MODEL, "grok-4.5")
+        .unwrap();
+    db.set_setting(conexus::extract::SETTING_API_KEY, "xai-stored-value-1111")
+        .unwrap();
+
+    // An environment key beats anything stored, and says so.
+    std::env::set_var(conexus::extract::KEY_ENV, "xai-from-the-environment-2222");
+    let config = conexus::extract::config_from(&db).unwrap();
+    assert_eq!(config.key_source, conexus::extract::KeySource::Environment);
+    assert_eq!(config.api_key, "xai-from-the-environment-2222");
+    assert!(config.key_source.say().contains("CONEXUS_API_KEY"));
+    std::env::remove_var(conexus::extract::KEY_ENV);
+
+    let config = conexus::extract::config_from(&db).unwrap();
+    assert_eq!(config.key_source, conexus::extract::KeySource::Stored);
+    assert_eq!(config.api_key, "xai-stored-value-1111");
+}
+
+/// A key taken off the machine has to be gone from the file, not merely gone
+/// from the table. SQLite leaves deleted bytes lying in the file, so a plain
+/// delete leaves the key readable with `strings`.
+#[test]
+fn forgetting_a_key_takes_it_out_of_the_file() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("t.sqlite");
+    let secret = "xai-a-very-secret-value-that-must-not-survive";
+    {
+        let db = Conexus::open_path(&path).unwrap();
+        db.set_setting(conexus::extract::SETTING_API_KEY, secret)
+            .unwrap();
+    }
+    let on_disk = std::fs::read(&path).unwrap();
+    assert!(
+        find(&on_disk, secret.as_bytes()),
+        "the key should be in the file while it is set"
+    );
+
+    {
+        let db = Conexus::open_path(&path).unwrap();
+        db.forget_secret(conexus::extract::SETTING_API_KEY).unwrap();
+        assert_eq!(
+            db.setting(conexus::extract::SETTING_API_KEY).unwrap(),
+            None
+        );
+    }
+    let on_disk = std::fs::read(&path).unwrap();
+    assert!(
+        !find(&on_disk, secret.as_bytes()),
+        "the key must not be readable in the file after forgetting it"
+    );
+}
+
+fn find(haystack: &[u8], needle: &[u8]) -> bool {
+    haystack.windows(needle.len()).any(|slice| slice == needle)
 }

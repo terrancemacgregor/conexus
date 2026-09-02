@@ -150,7 +150,68 @@ cargo run --bin conexus -- serve --db ./my-terms.sqlite --bind 127.0.0.1:9000 --
 
 ---
 
-## 3. Use the REST API
+## 3. Use the command line
+
+Everything Conexus does can be done with no browser and no server running. Run these in the folder that holds your database, or add `--db PATH` to any of them.
+
+```bash
+conexus lists                 # every knowledge system here
+conexus terms "Company glossary"
+```
+
+### Read a document into a list
+
+Most teams already wrote their words down somewhere. Point Conexus at that file and it finds the terms it defines.
+
+```bash
+# Look, and write nothing
+conexus read handbook.md --into "Company glossary"
+
+# Put the new ones on the list as drafts
+conexus read handbook.md --into "Company glossary" --yes
+```
+
+| Option | What it does |
+|---|---|
+| `--into <list>` | Mark each word against this list: new, already the same, or says something else. A name, or the start of an id |
+| `--yes` | Actually write. Without it, nothing is written |
+| `--replace` | Also take the words that say something else. The old wording stays in the history |
+| `--no-model` | Plain reading only. Calls nobody and costs nothing |
+| `--json` | Print what it found as JSON, for a script |
+
+With no `--into`, `--yes` makes a new list named after the file, so an import can never damage a list you did not name. New words always land as **drafts**: a word found in a file is a suggestion, and only a person publishes.
+
+### Set up the model
+
+Two passes run when you read a document. The first is plain reading of the shapes that are already a definition, and it costs nothing. The second sends the prose to a language model. That second pass needs a model set up.
+
+```bash
+conexus model providers                                  # what Conexus can call
+conexus model set --provider xai --keychain MY_KEY_ITEM  # read the key from the keychain
+conexus model models                                     # what your key can reach
+conexus model set --model grok-4.5
+conexus model test                                       # one tiny call, to prove it
+```
+
+Where the key comes from, in order:
+
+1. The `CONEXUS_API_KEY` environment variable. This beats everything.
+2. A keychain item, if you named one with `--keychain`. Read at the moment of the call, so nothing secret is written to the database. macOS only.
+3. The database, if you used `--key` or `--key-stdin`.
+
+A model running on your own machine, through Ollama or LM Studio, needs no key at all:
+
+```bash
+conexus model set --provider local --model llama3.2
+```
+
+A key stored for a service on the internet is never sent to an address on this machine. If you meant to send one to a local server, set `CONEXUS_API_KEY` for that run.
+
+**Why this is not in the editor.** The server has no login, so anything running on your machine can call it. If a web page could change this setup, any of those programs could quietly point the address at a service they own and have your documents sent there. The editor shows you what is set up and the commands to change it, and nothing more.
+
+---
+
+## 4. Use the REST API
 
 The editor uses the same API you can call yourself. Every route returns JSON.
 
@@ -199,6 +260,9 @@ curl http://127.0.0.1:8787/v1/knowledge-based-systems/$SYSTEM_ID/report
 | `DELETE /v1/knowledge-based-systems/{id}/items/{itemId}` | Remove one term |
 | `GET /v1/knowledge-based-systems/{id}/report` | Branded HTML for one list |
 | `GET /v1/reports/overview` | Branded HTML for every list |
+| `POST /v1/knowledge-based-systems/{id}/import` | Put a batch of terms on a list. New ones land as drafts |
+| `POST /v1/tools/extract` | Read a document and say what it defines. Writes nothing |
+| `GET /v1/tools/extract/config` | Which model this machine calls. Read only: change it with `conexus model set` |
 | `GET /v1/objects/{objectId}/versions` | List every saved version of one object, oldest first |
 | `POST /v1/objects/{objectId}/restore` | Put an object back to an earlier version |
 
@@ -211,7 +275,7 @@ Error codes:
 
 ---
 
-## 4. Embed the library in a Rust project
+## 5. Embed the library in a Rust project
 
 Add the crate, then call it directly. No server needed.
 
@@ -240,7 +304,7 @@ The in-process path and the HTTP path run the same code. They cannot drift apart
 
 ---
 
-## 5. Other languages
+## 6. Other languages
 
 | Language | How to call Conexus | File |
 |---|---|---|
@@ -252,7 +316,7 @@ SQLite does not fit inside browser WebAssembly in this version, so browser code 
 
 ---
 
-## 6. Versions
+## 7. Versions
 
 Conexus versions four things on purpose. See section 13 of [the full plan](docs/architecture/fullplan.md).
 
@@ -265,7 +329,7 @@ Every change to a system or a term writes a snapshot. That is how `POST /v1/obje
 
 ---
 
-## 7. Develop
+## 8. Develop
 
 ```bash
 cargo test                              # run every test
@@ -281,6 +345,6 @@ The test page in `scripts/test-page` runs the suite in a browser and shows a pas
 
 ---
 
-## 8. License
+## 9. License
 
 MIT.
