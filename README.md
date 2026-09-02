@@ -23,19 +23,29 @@ A project embeds a version of the library and builds its own local terms list ag
 
 ### The short way
 
+This repository is private, so you need a GitHub token that can read it. `gh auth token` prints one:
+
 ```bash
-curl -fsSL https://raw.githubusercontent.com/terrancemacgregor/conexus/main/install.sh | sh
+export GITHUB_TOKEN="$(gh auth token)"
+curl -fsSL -H "Authorization: Bearer $GITHUB_TOKEN" \
+  https://raw.githubusercontent.com/terrancemacgregor/conexus/main/install.sh | sh
 ```
 
-That works out which build fits your machine, checks the download against the published checksum, and puts one file in `~/.local/bin`. It needs no Rust and nothing runs as root. Read [install.sh](install.sh) first if you would rather see what it does; it is short on purpose.
+That works out which build fits your machine, checks the download against the published checksum, and puts one file in `~/.local/bin`. It needs no Rust and nothing runs as root. A download that does not match its checksum is thrown away rather than installed. Read [install.sh](install.sh) first if you would rather see what it does; it is short on purpose.
 
 | Setting | What it does |
 |---|---|
+| `GITHUB_TOKEN` | A token that can read this repository. Required while it is private |
 | `CONEXUS_VERSION=v0.1.0` | Install that exact version instead of the newest |
 | `CONEXUS_INSTALL_DIR=/usr/local/bin` | Put it somewhere else |
-| `GITHUB_TOKEN=...` | Needed only while this repository is private |
 
 Builds are published for macOS on Apple silicon and Intel, and Linux on 64 bit Intel/AMD and ARM. Anything else builds from source.
+
+When this repository becomes public, the token goes away and the line is just:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/terrancemacgregor/conexus/main/install.sh | sh
+```
 
 ### From source
 
