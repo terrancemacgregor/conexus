@@ -19,7 +19,25 @@ A project embeds a version of the library and builds its own local terms list ag
 
 ---
 
-## 1. Before you start
+## 1. Install
+
+### The short way
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/terrancemacgregor/conexus/main/install.sh | sh
+```
+
+That works out which build fits your machine, checks the download against the published checksum, and puts one file in `~/.local/bin`. It needs no Rust and nothing runs as root. Read [install.sh](install.sh) first if you would rather see what it does; it is short on purpose.
+
+| Setting | What it does |
+|---|---|
+| `CONEXUS_VERSION=v0.1.0` | Install that exact version instead of the newest |
+| `CONEXUS_INSTALL_DIR=/usr/local/bin` | Put it somewhere else |
+| `GITHUB_TOKEN=...` | Needed only while this repository is private |
+
+Builds are published for macOS on Apple silicon and Intel, and Linux on 64 bit Intel/AMD and ARM. Anything else builds from source.
+
+### From source
 
 You need Rust. If you do not have it:
 
@@ -27,15 +45,19 @@ You need Rust. If you do not have it:
 curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
 ```
 
-Then get the code and build it:
+Then:
 
 ```bash
 git clone https://github.com/terrancemacgregor/conexus.git
 cd conexus
-cargo build --release
+cargo install --path .
 ```
 
-The build makes `target/release/conexus`. That one file is the server and the command line tool.
+That puts `conexus` on your PATH. To build without installing, `cargo build --release` makes `target/release/conexus`. Either way it is one file: the library, the server, and the command line tool.
+
+```bash
+conexus --help
+```
 
 ---
 
@@ -46,7 +68,7 @@ This is the fastest way to see what Conexus does.
 **Step 1.** Start the server:
 
 ```bash
-cargo run --bin conexus -- serve
+conexus serve
 ```
 
 You will see this:
@@ -137,7 +159,7 @@ The whole editor is one HTML page built into the binary, so there is nothing to 
 ### Options
 
 ```bash
-cargo run --bin conexus -- serve --db ./my-terms.sqlite --bind 127.0.0.1:9000 --name "Acme"
+conexus serve --db ./my-terms.sqlite --bind 127.0.0.1:9000 --name "Acme"
 ```
 
 | Option | What it does | Default |
@@ -347,4 +369,4 @@ The test page in `scripts/test-page` runs the suite in a browser and shows a pas
 
 ## 9. License
 
-MIT.
+MIT. See [LICENSE](LICENSE).

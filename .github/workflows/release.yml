@@ -1,0 +1,166 @@
+# Build the release, on GitHub, from a tag.
+#
+# A tag is the only way to publish. Nothing here runs on a laptop, and no token
+# lives in this repository: GITHUB_TOKEN is handed to the job by GitHub itself.
+#
+#   git tag v0.1.0
+#   git push origin v0.1.0
+#
+# That push builds one binary per platform, writes a checksum for each, and
+# opens a GitHub Release holding all of them.
+
+name: release
+
+on:
+  push:
+    tags:
+      - "v*"
+  # Useful for trying the build without publishing anything.
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  # The tag says the version. Cargo.toml says the version. If they disagree,
+  # stop here rather than shipping a binary that reports the wrong number.
+  check:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: The tag and Cargo.toml must agree
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          set -eu
+          tag="${GITHUB_REF#refs/tags/v}"
+          crate="$(grep -m1 '^version = ' Cargo.toml | cut -d'"' -f2)"
+          if [ "$tag" != "$crate" ]; then
+            echo "The tag says $tag and Cargo.toml says $crate."
+            echo "Set the version in Cargo.toml first, commit it, then tag that commit."
+            exit 1
+          fi
+          echo "Both say $tag."
+
+  build:
+    needs: check
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: aarch64-apple-darwin
+            runner: macos-14
+            what: macOS, Apple silicon
+          - target: x86_64-apple-darwin
+            runner: macos-14
+            what: macOS, Intel
+          - target: x86_64-unknown-linux-gnu
+            runner: ubuntu-22.04
+            what: Linux, 64 bit Intel or AMD
+          - target: aarch64-unknown-linux-gnu
+            runner: ubuntu-22.04
+            what: Linux, 64 bit ARM
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      # SQLite is compiled from C into the binary, so a build for another
+      # machine's processor needs that machine's C compiler.
+      - name: Get the ARM Linux compiler
+        if: matrix.target == 'aarch64-unknown-linux-gnu'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-aarch64-linux-gnu
+          {
+            echo "CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER=aarch64-linux-gnu-gcc"
+            echo "CC_aarch64_unknown_linux_gnu=aarch64-linux-gnu-gcc"
+          } >> "$GITHUB_ENV"
+
+      - name: Build
+        run: cargo build --release --locked --target ${{ matrix.target }}
+
+      # One archive per platform, holding the binary and the things a person
+      # needs beside it: how to use it, the C header for embedding, and the API
+      # contract.
+      - name: Make the archive
+        run: |
+          set -eu
+          version="${GITHUB_REF#refs/tags/}"
+          case "$version" in refs/*) version="untagged" ;; esac
+          name="conexus-${version}-${{ matrix.target }}"
+          mkdir -p "stage/$name"
+          cp "target/${{ matrix.target }}/release/conexus" "stage/$name/"
+          cp README.md "stage/$name/"
+          cp include/conexus.h "stage/$name/"
+          cp api/conexus-openapi.yaml "stage/$name/"
+          [ -f LICENSE ] && cp LICENSE "stage/$name/" || true
+          tar -czf "$name.tar.gz" -C stage "$name"
+          echo "ARCHIVE=$name.tar.gz" >> "$GITHUB_ENV"
+
+      - name: Check it runs
+        # A binary built for another processor cannot be run here, so only the
+        # ones built for this runner are tried.
+        if: matrix.target == 'aarch64-apple-darwin' || matrix.target == 'x86_64-unknown-linux-gnu'
+        run: ./target/${{ matrix.target }}/release/conexus --version
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.target }}
+          path: ${{ env.ARCHIVE }}
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: incoming
+          merge-multiple: true
+
+      # One checksum file for the whole release. install.sh reads this and
+      # refuses to install anything that does not match.
+      - name: Write the checksums
+        run: |
+          set -eu
+          cd incoming
+          sha256sum *.tar.gz > SHA256SUMS
+          cat SHA256SUMS
+
+      - name: Open the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -eu
+          version="${GITHUB_REF#refs/tags/}"
+          {
+            echo "## Install"
+            echo
+            echo '```bash'
+            echo "curl -fsSL https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/main/install.sh | sh"
+            echo '```'
+            echo
+            echo "Or pin this exact version:"
+            echo
+            echo '```bash'
+            echo "curl -fsSL https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/main/install.sh | CONEXUS_VERSION=${version} sh"
+            echo '```'
+            echo
+            echo "Then \`conexus --help\`."
+            echo
+            echo "## What is in each archive"
+            echo
+            echo "The \`conexus\` binary, the README, the C header for embedding,"
+            echo "and the OpenAPI contract. \`SHA256SUMS\` covers every archive."
+          } > notes.md
+          gh release create "$version" \
+            --title "$version" \
+            --notes-file notes.md \
+            --verify-tag \
+            incoming/*
