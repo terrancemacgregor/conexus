@@ -13,7 +13,7 @@ People use different words for the same thing, and the same word for different t
 A project embeds a version of the library and builds its own local terms list against it. It runs on your machine, stores everything in one SQLite file, and has no cloud service and no account.
 
 - Full plan: [docs/architecture/fullplan.md](docs/architecture/fullplan.md)
-- How it ships: [docs/distribution/distribution-plan.md](docs/distribution/distribution-plan.md)
+- Project rules: [docs/project-rules.md](docs/project-rules.md)
 - API contract: [api/conexus-openapi.yaml](api/conexus-openapi.yaml)
 - How we test: [docs/testing/testing.md](docs/testing/testing.md)
 
