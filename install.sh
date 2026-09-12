@@ -1,19 +1,15 @@
 #!/bin/sh
 # Install Conexus.
 #
-# This repository is private, so you need a GitHub token that can read it:
-#
-#   export GITHUB_TOKEN="$(gh auth token)"
-#   curl -fsSL -H "Authorization: Bearer $GITHUB_TOKEN" \
-#     https://raw.githubusercontent.com/terrancemacgregor/conexus/main/install.sh | sh
+#   curl -fsSL https://raw.githubusercontent.com/terrancemacgregor/conexus/main/install.sh | sh
 #
 # It works out which build fits this machine, downloads it from the GitHub
 # release, checks it against the published checksum, and puts one file on your
 # PATH. Nothing else is touched, and nothing runs as root.
 #
 # Settings, all optional:
-#   GITHUB_TOKEN         A token that can read the repository. Required while
-#                        the repository is private. `gh auth token` prints one.
+#   GITHUB_TOKEN         A token, only needed if GitHub rate limits you.
+#                        `gh auth token` prints one.
 #   CONEXUS_VERSION      A tag such as v0.1.0. The default is the newest release.
 #   CONEXUS_INSTALL_DIR  Where to put the binary. The default is ~/.local/bin.
 #
@@ -85,15 +81,11 @@ else
 fi
 
 if ! json "$where" "$work/release.json"; then
-    if [ -z "$TOKEN" ]; then
-        stop "cannot read $REPO.
-This repository is private, so a token is needed:
-    export GITHUB_TOKEN=\"\$(gh auth token)\"
-Then run this again."
-    fi
     stop "cannot find that release in $REPO.
-Check the token can read the repository, and that the version exists at
+Check the version exists at
     https://github.com/$REPO/releases
+If GitHub is rate limiting you, a token raises the limit:
+    export GITHUB_TOKEN=\"\$(gh auth token)\"
 $build_it_yourself"
 fi
 
