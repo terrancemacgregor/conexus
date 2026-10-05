@@ -10,7 +10,7 @@ This is the working plan for Conexus. [[plans]] is the short product brief. This
 
 Conexus is an embeddable open-source library. It sits in front of a local knowledge organization system. Agents and programs talk to it through a REST API described in OpenAPI. 
 
-A knowledge type is a way of organizing and structuring information for the semantic web.  While there are many types of knowledge, the first knowledge type that we will implement is a terms list type. A term is an official word plus a definition, similar to a glossary. 
+A knowledge type is a way of organizing and structuring information for the semantic web.  While there are many types of knowledge, the first knowledge type that we will implement is a terms list type. A term is an official word plus a definition, similar to a glossary. The second knowledge type is a concept scheme, after W3C SKOS: a tree of concepts, where each concept has one preferred label and at most one broader concept. 
 
 The library includes a reporting engine for generating branded outputs like training materials and glossaries.
 
@@ -70,6 +70,31 @@ We version every item, not only knowledge-based systems. Terms, systems, and lat
 - `definition` (what this project means by that word)
 - `lifecycle_status_id`
 
+### Concept KnowledgeBasedSystem (only when `type` is `concept-scheme`)
+
+A concept scheme is a knowledge-based system that holds a tree of concepts, after W3C SKOS. The system itself is the `skos:ConceptScheme`.
+
+The system also carries:
+
+- `levels` (the level names, top first, such as Component, Feature, Subfeature. May be empty)
+
+Each concept:
+
+- `id` (uuid_v4)
+- `pref_label` (the official word, `skos:prefLabel`, unique inside that system)
+- `alt_labels` (other names for the same concept, `skos:altLabel`. Up to 20)
+- `definition` (what this project means by that concept, `skos:definition`. May be empty)
+- `broader_id` (the concept above it, `skos:broader`. Empty for a top concept)
+- `lifecycle_status_id`
+
+Rules:
+
+- One broader concept at most. SKOS allows more; Conexus keeps the tree a tree. Narrower is worked out from broader, never stored.
+- No loops: a concept cannot sit under itself or under anything below it.
+- A concept's level comes from its depth. When levels are named, nothing may sit below the last level, and each level is exported as a `skos:Collection`.
+- A concept with concepts under it cannot be deleted.
+- The scheme exports as SKOS in Turtle.
+
 ## 8. API
 
 The single source of truth is the OpenAPI specification stored as a YAML file named conexus-openapi.yaml.
@@ -80,6 +105,11 @@ Resources:
 - `GET/PATCH/DELETE /v1/knowledge-based-systems/{systemId}`
 - `GET/POST /v1/knowledge-based-systems/{systemId}/items`
 - `GET/PATCH/DELETE /v1/knowledge-based-systems/{systemId}/items/{itemId}`
+- `GET/PUT /v1/knowledge-based-systems/{systemId}/levels`
+- `GET/POST /v1/knowledge-based-systems/{systemId}/concepts`
+- `GET/PATCH/DELETE /v1/knowledge-based-systems/{systemId}/concepts/{conceptId}`
+- `GET /v1/knowledge-based-systems/{systemId}/tree`
+- `GET /v1/knowledge-based-systems/{systemId}/export.ttl`
 
 Behavior:
 
@@ -125,7 +155,7 @@ Core stays one Rust codebase. Bindings wrap it. They do not fork the model.
 ### Knowledge-based system reporting
 
 - Generates a branded HTML report for a single knowledge-based system.
-- Displays the system's terms with their words and definitions.
+- Displays the system's terms with their words and definitions. For a concept scheme, the concept tree report shows the outline with each concept's level, labels, and definition.
 - Uses the header template for branding.
 - Uses the output abstraction layer to produce the report.
 - Export format: HTML.

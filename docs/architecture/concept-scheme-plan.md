@@ -2,7 +2,8 @@
 
 [[fullplan]]
 
-Status: proposal, waiting for approval. Nothing is built yet.
+Status: approved and built on the `feature/concept-scheme` branch. Where the build
+differs from the first proposal, this page says what was built.
 
 ## What it is
 
@@ -41,10 +42,14 @@ existing changes; only new tables are added.
 - `concept`: id, system_id, pref_label, definition, broader_id (empty for a top concept),
   lifecycle_status_id. Unique (system_id, pref_label).
 - `concept_alt_label`: concept_id, label. Unique per concept.
-- `concept_level`: system_id, depth (1, 2, 3...), name. One row per level.
+- `levels` column on `knowledge_based_system`: the level names as a JSON list, top first.
+  The first proposal had a separate `concept_level` table. A column was simpler, and it
+  means the levels are part of the system's own version, so restoring a scheme restores
+  its levels too.
 
-Versioning: concepts and level lists are written to the existing `version` table with the
-`X-Conexus-User` name, as types `concept` and `concept-levels`. Restore works through the
+Versioning: concepts are written to the existing `version` table with the
+`X-Conexus-User` name, as type `concept`. A change to the levels writes a new version of
+the system. Restore works through the
 existing `/v1/objects/{id}/restore`. A restored concept whose parent is gone comes back at
 the top.
 

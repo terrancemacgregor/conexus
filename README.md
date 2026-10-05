@@ -6,6 +6,8 @@ Conexus is an embeddable open source library. It sits in front of a local knowle
 
 A knowledge type is a way of organizing and structuring information for the semantic web. There are many knowledge types. The first one Conexus implements is a **terms list**: a flat set of agreed terms, with no relationships between them. A term inside it is an official word plus a definition, similar to a glossary.
 
+The second is a **concept scheme**, after [W3C SKOS](https://www.w3.org/TR/skos-reference/): a tree of concepts. Each concept has one official label, the other names people use for it, a definition, and at most one concept above it. A scheme can name its levels, such as Component, Feature, and Subfeature, and nothing can go below the last one. It exports as SKOS in Turtle, so other tools can read it.
+
 Conexus also includes a reporting engine that turns what you have written into branded output, such as training material and glossaries.
 
 People use different words for the same thing, and the same word for different things. Search misses records, teams talk past each other, software guesses, and training stays slow because there is no single list of what the project means. That costs sales, causes expensive mistakes, and leaves knowledge disconnected.
@@ -119,11 +121,12 @@ Every page has its own address, so you can bookmark a word or paste a link to it
 | `/k/{system}` | One knowledge system and its terms |
 | `/k/{system}/about` | What that system is for, in full, with its history |
 | `/k/{system}/t/{term}` | One term, with its definition and its full history |
+| `/k/{system}/c/{concept}` | One concept in a concept scheme, with its labels, its place in the tree, and its history |
 | `/r` | Every report |
 | `/r/{report}` | One report about the whole project |
 | `/k/{system}/r/{report}` | One report about one knowledge system |
 
-`k` marks a knowledge system and `t` marks a term, so you can tell what an address points at by reading it.
+`k` marks a knowledge system, `t` marks a term, and `c` marks a concept, so you can tell what an address points at by reading it.
 
 Each id is shortened to the first 8 characters, the way git shortens a commit hash. If two ids ever started with the same 8 characters, the editor uses more of them. A full id always works too, so a link never breaks.
 
@@ -144,7 +147,22 @@ Times are stored in UTC and shown in the time zone of the browser reading them. 
 
 The editor opens read-only, so you can look up a word without anything getting in the way. Editing appears only on the row you are changing. Inside a row, `Enter` saves and `Escape` cancels.
 
-The left rail groups systems by type, so a terms list sits under **Terms lists**. Right now that is the only type. The editor is built the same way the API is: when the API gains a type, the type gets its own group in the rail, its own card in the **+** dialog, and its own page in the documentation.
+The left rail groups systems by type, so a terms list sits under **Terms lists** and a concept scheme sits under **Concept schemes**. The editor is built the same way the API is: each type gets its own group in the rail, its own card in the **+** dialog, and its own page in the documentation.
+
+### Concept schemes
+
+| What you want to do | How to do it |
+|---|---|
+| Make one | Click **+** on **Concept schemes** in the left rail |
+| Name the levels | Open the **About** tab and type one name per level, top first, such as Component, Feature, Subfeature |
+| Add a top concept | Click **Add concept** |
+| Add a concept under another | Click the arrow on that row, or **Add under this** on its page |
+| Fold a branch away | Click the small arrow beside the concept's name |
+| Give a concept other names | Open it, type a name in **Other names**, and press `Enter` |
+| Move a concept | Open it and click the pencil beside **Under**. Only places that fit are offered |
+| Export it | Click the menu at the top right, then **Export as SKOS (Turtle)** |
+
+A concept's level comes from how deep it sits, so it can never disagree with the tree. A concept cannot be added below the last level, and a concept with concepts under it cannot be deleted until they are moved or deleted.
 
 ### Limits
 
@@ -179,7 +197,11 @@ Everything Conexus does can be done with no browser and no server running. Run t
 ```bash
 conexus lists                 # every knowledge system here
 conexus terms "Company glossary"
+conexus tree "Product structure"            # a concept scheme as an indented tree
+conexus export "Product structure" --base https://example.com/product/ --out product.ttl
 ```
+
+`conexus export` writes a concept scheme as SKOS in Turtle. `--base` starts every address. Without it, addresses look like `urn:conexus:<scheme id>:<concept id>`, which are valid but not on the web. `--published` leaves drafts out, and anything under a draft. Concepts in deprecation stay in, marked `owl:deprecated`, so a reader knows the old word is retired.
 
 ### Read a document into a list
 
@@ -263,6 +285,32 @@ curl "http://127.0.0.1:8787/v1/knowledge-based-systems/$SYSTEM_ID/items?word=Car
 curl http://127.0.0.1:8787/v1/knowledge-based-systems/$SYSTEM_ID/report
 ```
 
+A concept scheme works the same way:
+
+```bash
+# Make a concept scheme and name its levels
+curl -X POST http://127.0.0.1:8787/v1/knowledge-based-systems \
+  -H 'content-type: application/json' \
+  -d '{"name":"Product structure","type":"concept-scheme"}'
+SCHEME_ID=<the id from above>
+curl -X PUT http://127.0.0.1:8787/v1/knowledge-based-systems/$SCHEME_ID/levels \
+  -H 'content-type: application/json' \
+  -d '{"levels":["Component","Feature","Subfeature"]}'
+
+# A top concept, then one under it
+curl -X POST http://127.0.0.1:8787/v1/knowledge-based-systems/$SCHEME_ID/concepts \
+  -H 'content-type: application/json' \
+  -d '{"pref_label":"Blog","definition":"The articles we publish."}'
+BLOG_ID=<the id from above>
+curl -X POST http://127.0.0.1:8787/v1/knowledge-based-systems/$SCHEME_ID/concepts \
+  -H 'content-type: application/json' \
+  -d '{"pref_label":"Listen","alt_labels":["Audio"],"definition":"I can listen to an article.","broader_id":"'$BLOG_ID'"}'
+
+# The whole tree, and the same thing as SKOS
+curl http://127.0.0.1:8787/v1/knowledge-based-systems/$SCHEME_ID/tree
+curl http://127.0.0.1:8787/v1/knowledge-based-systems/$SCHEME_ID/export.ttl
+```
+
 ### All routes
 
 | Method and path | What it does |
@@ -280,6 +328,15 @@ curl http://127.0.0.1:8787/v1/knowledge-based-systems/$SYSTEM_ID/report
 | `GET /v1/knowledge-based-systems/{id}/items/{itemId}` | Read one term |
 | `PATCH /v1/knowledge-based-systems/{id}/items/{itemId}` | Change one term |
 | `DELETE /v1/knowledge-based-systems/{id}/items/{itemId}` | Remove one term |
+| `GET /v1/knowledge-based-systems/{id}/levels` | The level names of a concept scheme |
+| `PUT /v1/knowledge-based-systems/{id}/levels` | Name the levels, top first |
+| `GET /v1/knowledge-based-systems/{id}/concepts` | List the concepts. Add `?label=Audio` to find one by any label, or `?broader={conceptId}` for the ones under a concept |
+| `POST /v1/knowledge-based-systems/{id}/concepts` | Add a concept |
+| `GET /v1/knowledge-based-systems/{id}/concepts/{conceptId}` | Read one concept |
+| `PATCH /v1/knowledge-based-systems/{id}/concepts/{conceptId}` | Change one concept, or move it with `broader_id` |
+| `DELETE /v1/knowledge-based-systems/{id}/concepts/{conceptId}` | Remove one concept that has nothing under it |
+| `GET /v1/knowledge-based-systems/{id}/tree` | The whole concept scheme as nested JSON |
+| `GET /v1/knowledge-based-systems/{id}/export.ttl` | The concept scheme as SKOS in Turtle |
 | `GET /v1/knowledge-based-systems/{id}/report` | Branded HTML for one list |
 | `GET /v1/reports/overview` | Branded HTML for every list |
 | `POST /v1/knowledge-based-systems/{id}/import` | Put a batch of terms on a list. New ones land as drafts |
@@ -290,8 +347,8 @@ curl http://127.0.0.1:8787/v1/knowledge-based-systems/$SYSTEM_ID/report
 
 Error codes:
 
-- `404` means the system or the term does not exist.
-- `409` means the system is not a terms list, or that word is already in the list.
+- `404` means the system, the term, or the concept does not exist.
+- `409` means the system is the wrong type for that route, or the change breaks a rule: a word or preferred label already in use, a concept under itself, a concept below the last level, or a concept deleted while others sit under it.
 
 `api/conexus-openapi.yaml` is the full contract. It covers both the HTTP calls and the in-process calls.
 
@@ -302,23 +359,41 @@ Error codes:
 Add the crate, then call it directly. No server needed.
 
 ```rust
-use conexus::{Conexus, TYPE_TERMS_LIST, LIFECYCLE_PUBLISHED_ID};
+use conexus::{Conexus, LIFECYCLE_PUBLISHED_ID, TYPE_CONCEPT_SCHEME, TYPE_TERMS_LIST};
 
 let db = Conexus::open_default()?;      // or Conexus::open_path("./my-terms.sqlite")?
 db.seed_lookups()?;
+let me = Some("Terry MacGregor");       // who made the change, for the history
 
-let system = db.create_system("Company glossary", TYPE_TERMS_LIST, "en", LIFECYCLE_PUBLISHED_ID)?;
+let system = db.create_system(
+    "Company glossary",
+    "The words the parts desk uses with customers.",
+    TYPE_TERMS_LIST,
+    "en",
+    LIFECYCLE_PUBLISHED_ID,
+    me,
+)?;
 
 db.create_term(
     &system.id,
     "Car",
     "A road vehicle with four wheels that carries people.",
     LIFECYCLE_PUBLISHED_ID,
+    me,
 )?;
 
 let car = db.get_term_by_word(&system.id, "Car")?;
 println!("{}: {}", car.word, car.definition);
+
+// A concept scheme: name the levels, then build the tree.
+let product = db.create_system("Product structure", "", TYPE_CONCEPT_SCHEME, "en", LIFECYCLE_PUBLISHED_ID, me)?;
+db.set_levels(&product.id, &["Component".into(), "Feature".into(), "Subfeature".into()], me)?;
+let blog = db.create_concept(&product.id, "Blog", &[], "The articles we publish.", None, LIFECYCLE_PUBLISHED_ID, me)?;
+db.create_concept(&product.id, "Listen", &["Audio".into()], "I can listen to an article.", Some(&blog.id), LIFECYCLE_PUBLISHED_ID, me)?;
+println!("{}", db.export_turtle(&product.id, Some("https://example.com/product/"), false)?);
 ```
+
+`cargo run --example product_structure` builds a small product structure and prints it as Turtle.
 
 The default database file is `conexus.sqlite` in the current folder. Pass a path to `open_path` to change it.
 

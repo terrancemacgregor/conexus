@@ -9,7 +9,7 @@ export function createClient(base = "http://127.0.0.1:8787") {
     if (res.status === 204) return null;
     if (!res.ok) throw new Error(await res.text());
     const type = res.headers.get("content-type") || "";
-    if (type.includes("html")) return await res.text();
+    if (type.includes("html") || type.includes("turtle")) return await res.text();
     return await res.json();
   }
   return {
@@ -23,5 +23,21 @@ export function createClient(base = "http://127.0.0.1:8787") {
       req("POST", `/v1/knowledge-based-systems/${id}/items`, body),
     restore: (objectId, version_number) =>
       req("POST", `/v1/objects/${objectId}/restore`, { version_number }),
+    // Concept schemes (type "concept-scheme"), after W3C SKOS.
+    setLevels: (id, levels) =>
+      req("PUT", `/v1/knowledge-based-systems/${id}/levels`, { levels }),
+    listConcepts: (id) => req("GET", `/v1/knowledge-based-systems/${id}/concepts`),
+    lookupConcept: (id, label) =>
+      req("GET", `/v1/knowledge-based-systems/${id}/concepts?label=${encodeURIComponent(label)}`),
+    createConcept: (id, body) =>
+      req("POST", `/v1/knowledge-based-systems/${id}/concepts`, body),
+    updateConcept: (id, conceptId, body) =>
+      req("PATCH", `/v1/knowledge-based-systems/${id}/concepts/${conceptId}`, body),
+    tree: (id) => req("GET", `/v1/knowledge-based-systems/${id}/tree`),
+    exportTurtle: (id, base) =>
+      req(
+        "GET",
+        `/v1/knowledge-based-systems/${id}/export.ttl` + (base ? `?base=${encodeURIComponent(base)}` : "")
+      ),
   };
 }

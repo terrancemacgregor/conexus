@@ -18,7 +18,7 @@ class ConexusClient:
             if res.status == 204 or not raw:
                 return None
             ctype = res.headers.get("Content-Type", "")
-            if "html" in ctype:
+            if "html" in ctype or "turtle" in ctype:
                 return raw.decode()
             return json.loads(raw)
 
@@ -40,3 +40,37 @@ class ConexusClient:
             f"/v1/knowledge-based-systems/{system_id}/items",
             {"word": word, "definition": definition},
         )
+
+    # Concept schemes (type "concept-scheme"), after W3C SKOS.
+
+    def set_levels(self, system_id, levels):
+        return self._req(
+            "PUT",
+            f"/v1/knowledge-based-systems/{system_id}/levels",
+            {"levels": levels},
+        )
+
+    def create_concept(self, system_id, pref_label, definition="", broader_id=None, alt_labels=None):
+        return self._req(
+            "POST",
+            f"/v1/knowledge-based-systems/{system_id}/concepts",
+            {
+                "pref_label": pref_label,
+                "definition": definition,
+                "broader_id": broader_id,
+                "alt_labels": alt_labels or [],
+            },
+        )
+
+    def lookup_concept(self, system_id, label):
+        return self._req(
+            "GET",
+            f"/v1/knowledge-based-systems/{system_id}/concepts?label={quote(label)}",
+        )
+
+    def tree(self, system_id):
+        return self._req("GET", f"/v1/knowledge-based-systems/{system_id}/tree")
+
+    def export_turtle(self, system_id, base=None):
+        query = f"?base={quote(base, safe='')}" if base else ""
+        return self._req("GET", f"/v1/knowledge-based-systems/{system_id}/export.ttl{query}")

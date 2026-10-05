@@ -3975,7 +3975,7 @@ function placePicker(concept, system, selected) {
   for (const place of placesFor(concept, system)) {
     const option = document.createElement("option");
     option.value = place.id;
-    option.textContent = "  ".repeat(place.depth - 1) + place.pref_label;
+    option.textContent = "\u00a0\u00a0".repeat(place.depth - 1) + place.pref_label;
     if (place.id === selected) option.selected = true;
     select.appendChild(option);
   }
