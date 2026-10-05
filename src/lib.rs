@@ -1,5 +1,6 @@
 //! Conexus: a local knowledge-based system library.
-//! The first knowledge type is a terms list.
+//! The first knowledge type is a terms list. The second is a concept scheme,
+//! after W3C SKOS.
 
 pub mod error;
 pub mod extract;
@@ -7,13 +8,15 @@ pub mod ffi;
 pub mod http;
 pub mod models;
 pub mod report;
+pub mod skos;
 pub mod store;
 
 pub use error::{ConexusError, Result};
 pub use extract::{Candidate, ProviderConfig, PROVIDERS};
 pub use models::{
-    KnowledgeBasedSystem, LifecycleStatus, Term, TestData, VersionRow, LIFECYCLE_DEPRECATION_ID,
-    LIFECYCLE_DRAFT_ID, LIFECYCLE_PUBLISHED_ID, TYPE_TERMS_LIST,
+    Concept, ConceptChange, ConceptNode, KnowledgeBasedSystem, LifecycleStatus, Term, TestData,
+    VersionRow, LIFECYCLE_DEPRECATION_ID, LIFECYCLE_DRAFT_ID, LIFECYCLE_PUBLISHED_ID,
+    TYPE_CONCEPT_SCHEME, TYPE_TERMS_LIST,
 };
 pub use report::{ReportFragment, ReportHeader, ReportInfo, ReportOutput, ReportScope, REPORTS};
 pub use store::{default_db_path, Conexus};
@@ -34,7 +37,7 @@ mod tests {
     #[test]
     fn creates_database_and_schema() {
         let (conexus, _dir) = open_temp();
-        assert_eq!(conexus.schema_version().unwrap(), 5);
+        assert_eq!(conexus.schema_version().unwrap(), 6);
         let statuses = conexus.list_lifecycle_statuses().unwrap();
         let names: Vec<_> = statuses
             .iter()
@@ -188,7 +191,7 @@ mod tests {
         let conexus = Conexus::open_path(&path).unwrap();
         conexus.seed_lookups().unwrap();
         assert!(path.exists());
-        assert_eq!(conexus.schema_version().unwrap(), 5);
+        assert_eq!(conexus.schema_version().unwrap(), 6);
     }
 
     #[test]

@@ -1,9 +1,13 @@
 use serde::{Deserialize, Serialize};
 
 pub const TYPE_TERMS_LIST: &str = "terms-list";
+/// A tree of ideas, after W3C SKOS. Each concept has one preferred label and at
+/// most one broader concept above it.
+pub const TYPE_CONCEPT_SCHEME: &str = "concept-scheme";
 
 pub const OBJECT_KNOWLEDGE_BASED_SYSTEM: &str = "knowledge-based-system";
 pub const OBJECT_TERM: &str = "term";
+pub const OBJECT_CONCEPT: &str = "concept";
 
 pub const LIFECYCLE_DRAFT_ID: &str = "00000000-0000-4000-8000-000000000001";
 pub const LIFECYCLE_PUBLISHED_ID: &str = "00000000-0000-4000-8000-000000000002";
@@ -27,6 +31,15 @@ pub const LIMIT_LANGUAGE: usize = 32;
 pub const LIMIT_WORD: usize = 120;
 pub const LIMIT_DEFINITION: usize = 4000;
 pub const LIMIT_USER: usize = 120;
+/// One label on a concept, preferred or alternative. The same size as a word on
+/// a terms list, because it does the same job.
+pub const LIMIT_LABEL: usize = 120;
+/// How many alternative labels one concept may carry. A concept with more than
+/// this many other names is usually two concepts.
+pub const LIMIT_ALT_LABELS: usize = 20;
+/// How many named levels one concept scheme may have, and so how deep its tree
+/// may go once levels are set.
+pub const LIMIT_LEVELS: usize = 6;
 /// How much of a document the extract tool will read at once. About 100 pages.
 /// A bigger file is refused before any of it is sent to a model, so nobody pays
 /// for a mistake and no giant paste sits in memory.
@@ -63,6 +76,12 @@ pub struct KnowledgeBasedSystem {
     pub system_type: String,
     pub supported_language: String,
     pub lifecycle_status_id: String,
+    /// The names of the levels of a concept scheme, top first, such as
+    /// Component, Feature, Subfeature. Empty for a terms list, and for a scheme
+    /// with no depth limit. Versions written before this field existed read
+    /// back as empty.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub levels: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -72,6 +91,48 @@ pub struct Term {
     pub word: String,
     pub definition: String,
     pub lifecycle_status_id: String,
+}
+
+/// One idea in a concept scheme. The idea is not the same as the word: the
+/// preferred label is the official word for it, and the alternative labels are
+/// the other words people use for the same idea.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Concept {
+    pub id: String,
+    pub system_id: String,
+    pub pref_label: String,
+    #[serde(default)]
+    pub alt_labels: Vec<String>,
+    /// What this project means by the concept. May be empty.
+    #[serde(default)]
+    pub definition: String,
+    /// The concept this one sits under. `None` for a top concept.
+    pub broader_id: Option<String>,
+    pub lifecycle_status_id: String,
+}
+
+/// What to change on a concept. Every field left as `None` stays as it is.
+/// `broader_id` has two layers: `None` leaves the parent alone, `Some(None)`
+/// makes the concept a top concept, and `Some(Some(id))` moves it under `id`.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ConceptChange {
+    pub pref_label: Option<String>,
+    pub alt_labels: Option<Vec<String>>,
+    pub definition: Option<String>,
+    pub broader_id: Option<Option<String>>,
+    pub lifecycle_status_id: Option<String>,
+}
+
+/// One concept with everything under it, for drawing a tree.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct ConceptNode {
+    #[serde(flatten)]
+    pub concept: Concept,
+    /// 1 for a top concept, 2 for a concept under it, and so on.
+    pub depth: usize,
+    /// The name of the level at this depth, when the scheme names its levels.
+    pub level: Option<String>,
+    pub narrower: Vec<ConceptNode>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

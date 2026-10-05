@@ -11,9 +11,9 @@ use serde::{Deserialize, Serialize};
 use crate::error::ConexusError;
 use crate::extract;
 use crate::models::{
-    LIFECYCLE_DRAFT_ID, LIMIT_API_KEY, LIMIT_BASE_URL, LIMIT_DEFINITION, LIMIT_DESCRIPTION,
-    LIMIT_DOCUMENT, LIMIT_LANGUAGE, LIMIT_LONG_DESCRIPTION, LIMIT_MODEL, LIMIT_NAME, LIMIT_USER,
-    LIMIT_WORD,
+    ConceptChange, LIFECYCLE_DRAFT_ID, LIMIT_ALT_LABELS, LIMIT_API_KEY, LIMIT_BASE_URL,
+    LIMIT_DEFINITION, LIMIT_DESCRIPTION, LIMIT_DOCUMENT, LIMIT_LABEL, LIMIT_LANGUAGE, LIMIT_LEVELS,
+    LIMIT_LONG_DESCRIPTION, LIMIT_MODEL, LIMIT_NAME, LIMIT_USER, LIMIT_WORD,
 };
 use crate::report::{ReportFragment, ReportHeader, REPORTS};
 use crate::store::Conexus;
@@ -57,6 +57,15 @@ impl IntoResponse for ConexusError {
         let status = match self {
             ConexusError::NotFound => StatusCode::NOT_FOUND,
             ConexusError::NotTermsList | ConexusError::DuplicateWord => StatusCode::CONFLICT,
+            // The request made sense, but the scheme will not take it as it
+            // stands: a label in use, a loop, too deep, or a branch in the way.
+            ConexusError::NotConceptScheme
+            | ConexusError::DuplicateLabel
+            | ConexusError::LabelClash
+            | ConexusError::Loop
+            | ConexusError::TooDeep
+            | ConexusError::HasNarrower => StatusCode::CONFLICT,
+            ConexusError::TooMany(_, _) | ConexusError::Invalid(_, _) => StatusCode::BAD_REQUEST,
             // The caller sent something the server will not hold: blank where a
             // word is needed, or more text than the field takes.
             ConexusError::Blank(_) | ConexusError::TooLong(_, _) => StatusCode::BAD_REQUEST,
@@ -109,6 +118,73 @@ pub struct ItemPatch {
 #[derive(Deserialize)]
 pub struct ItemQuery {
     pub word: Option<String>,
+}
+
+/* ---------- concept schemes ---------- */
+
+#[derive(Deserialize)]
+pub struct ConceptCreate {
+    pub pref_label: String,
+    #[serde(default)]
+    pub alt_labels: Vec<String>,
+    #[serde(default)]
+    pub definition: String,
+    /// The concept to sit under. Left out or null, the new concept is a top
+    /// concept.
+    pub broader_id: Option<String>,
+    pub lifecycle_status_id: Option<String>,
+}
+
+/// A field that may be left out, set to null, or set to a value, which are
+/// three different things for the parent of a concept.
+fn present<'de, D>(deserializer: D) -> Result<Option<Option<String>>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    Option::<String>::deserialize(deserializer).map(Some)
+}
+
+#[derive(Deserialize)]
+pub struct ConceptPatch {
+    pub pref_label: Option<String>,
+    pub alt_labels: Option<Vec<String>>,
+    pub definition: Option<String>,
+    /// Left out, the concept stays where it is. Null makes it a top concept.
+    /// An id moves it under that concept.
+    #[serde(default, deserialize_with = "present")]
+    pub broader_id: Option<Option<String>>,
+    pub lifecycle_status_id: Option<String>,
+}
+
+impl ConceptPatch {
+    fn change(self) -> ConceptChange {
+        ConceptChange {
+            pref_label: self.pref_label,
+            alt_labels: self.alt_labels,
+            definition: self.definition,
+            broader_id: self.broader_id,
+            lifecycle_status_id: self.lifecycle_status_id,
+        }
+    }
+}
+
+#[derive(Deserialize)]
+pub struct ConceptQuery {
+    /// Look concepts up by a preferred or alternative label.
+    pub label: Option<String>,
+    /// List only the concepts directly under this one.
+    pub broader: Option<String>,
+}
+
+#[derive(Deserialize, Serialize)]
+pub struct LevelsBody {
+    pub levels: Vec<String>,
+}
+
+#[derive(Deserialize)]
+pub struct ExportQuery {
+    pub base: Option<String>,
+    pub published: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -301,6 +377,69 @@ pub const ENDPOINTS: &[Endpoint] = &[
     },
     Endpoint {
         method: "GET",
+        path: "/v1/knowledge-based-systems/{id}/levels",
+        group: "Concepts",
+        summary: "The level names of a concept scheme, top first.",
+        body: "",
+    },
+    Endpoint {
+        method: "PUT",
+        path: "/v1/knowledge-based-systems/{id}/levels",
+        group: "Concepts",
+        summary: "Name the levels, top first. Nothing may sit below the last one. An empty list takes the levels away. Body: levels.",
+        body: "{\n  \"levels\": [\"Component\", \"Feature\", \"Subfeature\"]\n}",
+    },
+    Endpoint {
+        method: "GET",
+        path: "/v1/knowledge-based-systems/{id}/concepts",
+        group: "Concepts",
+        summary: "Every concept. Add ?label=Blog to look one up by any of its labels, or ?broader=<id> for the ones under a concept.",
+        body: "",
+    },
+    Endpoint {
+        method: "POST",
+        path: "/v1/knowledge-based-systems/{id}/concepts",
+        group: "Concepts",
+        summary: "Add a concept. Body: pref_label, and optional alt_labels, definition, broader_id, lifecycle_status_id.",
+        body: "{\n  \"pref_label\": \"Blog\",\n  \"definition\": \"The articles we publish, and everything a reader can do with them.\"\n}",
+    },
+    Endpoint {
+        method: "GET",
+        path: "/v1/knowledge-based-systems/{id}/concepts/{conceptId}",
+        group: "Concepts",
+        summary: "One concept.",
+        body: "",
+    },
+    Endpoint {
+        method: "PATCH",
+        path: "/v1/knowledge-based-systems/{id}/concepts/{conceptId}",
+        group: "Concepts",
+        summary: "Change the labels, the definition, or the status, or move it. broader_id null makes it a top concept.",
+        body: "{\n  \"alt_labels\": [\"Audio\"]\n}",
+    },
+    Endpoint {
+        method: "DELETE",
+        path: "/v1/knowledge-based-systems/{id}/concepts/{conceptId}",
+        group: "Concepts",
+        summary: "Delete one concept. Refused while concepts sit under it.",
+        body: "",
+    },
+    Endpoint {
+        method: "GET",
+        path: "/v1/knowledge-based-systems/{id}/tree",
+        group: "Concepts",
+        summary: "The whole scheme as nested JSON, with each concept's depth and level.",
+        body: "",
+    },
+    Endpoint {
+        method: "GET",
+        path: "/v1/knowledge-based-systems/{id}/export.ttl",
+        group: "Concepts",
+        summary: "The scheme as SKOS in Turtle. Add ?base=https://example.com/product/ for web addresses, and ?published=1 to leave drafts out.",
+        body: "",
+    },
+    Endpoint {
+        method: "GET",
         path: "/v1/tools",
         group: "Tools",
         summary: "Every tool this server has.",
@@ -426,6 +565,27 @@ pub fn router(state: AppState) -> Router {
             "/v1/knowledge-based-systems/{system_id}/import",
             post(import_terms),
         )
+        // Concept schemes, the second knowledge type.
+        .route(
+            "/v1/knowledge-based-systems/{system_id}/levels",
+            get(get_levels).put(put_levels),
+        )
+        .route(
+            "/v1/knowledge-based-systems/{system_id}/concepts",
+            get(list_concepts).post(create_concept),
+        )
+        .route(
+            "/v1/knowledge-based-systems/{system_id}/concepts/{concept_id}",
+            get(get_concept).patch(patch_concept).delete(delete_concept),
+        )
+        .route(
+            "/v1/knowledge-based-systems/{system_id}/tree",
+            get(concept_tree),
+        )
+        .route(
+            "/v1/knowledge-based-systems/{system_id}/export.ttl",
+            get(export_turtle),
+        )
         // Tools. The extract tool reads a document and says what it defines.
         // Its setup lives on this machine and never leaves it.
         .route("/v1/tools", get(list_tools))
@@ -465,6 +625,7 @@ pub fn router(state: AppState) -> Router {
         .route("/r/{report_id}", get(editor))
         .route("/k/{system_id}", get(editor))
         .route("/k/{system_id}/t/{term_id}", get(editor))
+        .route("/k/{system_id}/c/{concept_id}", get(editor))
         .route("/k/{system_id}/about", get(editor))
         .route("/k/{system_id}/r/{report_id}", get(editor))
         .with_state(state)
@@ -516,6 +677,9 @@ async fn limits() -> impl IntoResponse {
         "language": LIMIT_LANGUAGE,
         "word": LIMIT_WORD,
         "definition": LIMIT_DEFINITION,
+        "label": LIMIT_LABEL,
+        "alt_labels": LIMIT_ALT_LABELS,
+        "levels": LIMIT_LEVELS,
         "user": LIMIT_USER,
         "document": LIMIT_DOCUMENT,
         "base_url": LIMIT_BASE_URL,
@@ -665,6 +829,118 @@ async fn delete_item(
     let db = state.db.lock().expect("db lock");
     db.delete_term(&system_id, &item_id, author.as_deref())?;
     Ok(StatusCode::NO_CONTENT)
+}
+
+/* ---------- concept schemes ---------- */
+
+async fn get_levels(
+    State(state): State<AppState>,
+    Path(system_id): Path<String>,
+) -> Result<impl IntoResponse, ConexusError> {
+    let db = state.db.lock().expect("db lock");
+    let system = db.require_concept_scheme(&system_id)?;
+    Ok(Json(LevelsBody {
+        levels: system.levels,
+    }))
+}
+
+async fn put_levels(
+    State(state): State<AppState>,
+    Path(system_id): Path<String>,
+    author: Author,
+    Json(body): Json<LevelsBody>,
+) -> Result<impl IntoResponse, ConexusError> {
+    let db = state.db.lock().expect("db lock");
+    Ok(Json(db.set_levels(&system_id, &body.levels, author.as_deref())?))
+}
+
+async fn list_concepts(
+    State(state): State<AppState>,
+    Path(system_id): Path<String>,
+    Query(query): Query<ConceptQuery>,
+) -> Result<impl IntoResponse, ConexusError> {
+    let db = state.db.lock().expect("db lock");
+    if let Some(label) = query.label {
+        return Ok(Json(db.find_concepts_by_label(&system_id, &label)?));
+    }
+    if let Some(broader) = query.broader {
+        return Ok(Json(db.narrower_concepts(&system_id, Some(&broader))?));
+    }
+    Ok(Json(db.list_concepts(&system_id)?))
+}
+
+async fn create_concept(
+    State(state): State<AppState>,
+    Path(system_id): Path<String>,
+    author: Author,
+    Json(body): Json<ConceptCreate>,
+) -> Result<impl IntoResponse, ConexusError> {
+    let db = state.db.lock().expect("db lock");
+    let concept = db.create_concept(
+        &system_id,
+        &body.pref_label,
+        &body.alt_labels,
+        &body.definition,
+        body.broader_id.as_deref(),
+        body.lifecycle_status_id
+            .as_deref()
+            .unwrap_or(LIFECYCLE_DRAFT_ID),
+        author.as_deref(),
+    )?;
+    Ok((StatusCode::CREATED, Json(concept)))
+}
+
+async fn get_concept(
+    State(state): State<AppState>,
+    Path((system_id, concept_id)): Path<(String, String)>,
+) -> Result<impl IntoResponse, ConexusError> {
+    let db = state.db.lock().expect("db lock");
+    db.require_concept_scheme(&system_id)?;
+    Ok(Json(db.get_concept(&system_id, &concept_id)?))
+}
+
+async fn patch_concept(
+    State(state): State<AppState>,
+    Path((system_id, concept_id)): Path<(String, String)>,
+    author: Author,
+    Json(body): Json<ConceptPatch>,
+) -> Result<impl IntoResponse, ConexusError> {
+    let db = state.db.lock().expect("db lock");
+    Ok(Json(db.update_concept(
+        &system_id,
+        &concept_id,
+        &body.change(),
+        author.as_deref(),
+    )?))
+}
+
+async fn delete_concept(
+    State(state): State<AppState>,
+    Path((system_id, concept_id)): Path<(String, String)>,
+    author: Author,
+) -> Result<impl IntoResponse, ConexusError> {
+    let db = state.db.lock().expect("db lock");
+    db.delete_concept(&system_id, &concept_id, author.as_deref())?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+async fn concept_tree(
+    State(state): State<AppState>,
+    Path(system_id): Path<String>,
+) -> Result<impl IntoResponse, ConexusError> {
+    let db = state.db.lock().expect("db lock");
+    Ok(Json(db.concept_tree(&system_id)?))
+}
+
+async fn export_turtle(
+    State(state): State<AppState>,
+    Path(system_id): Path<String>,
+    Query(query): Query<ExportQuery>,
+) -> Result<impl IntoResponse, ConexusError> {
+    let db = state.db.lock().expect("db lock");
+    let published = matches!(query.published.as_deref(), Some("1") | Some("true"));
+    let turtle = db.export_turtle(&system_id, query.base.as_deref(), published)?;
+    Ok(([(header::CONTENT_TYPE, "text/turtle; charset=utf-8")], turtle))
 }
 
 async fn list_reports() -> impl IntoResponse {

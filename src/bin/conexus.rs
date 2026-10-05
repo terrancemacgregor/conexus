@@ -16,11 +16,12 @@ use std::sync::{Arc, Mutex};
 
 use conexus::extract::{self, KeySource, ProviderConfig};
 use conexus::http::{router, AppState};
-use conexus::models::{LIFECYCLE_DRAFT_ID, TYPE_TERMS_LIST};
+use conexus::models::{ConceptNode, LIFECYCLE_DRAFT_ID, TYPE_CONCEPT_SCHEME, TYPE_TERMS_LIST};
 use conexus::{default_db_path, Conexus, ConexusError};
 
 const USAGE: &str = "\
-conexus: a local knowledge-based system. The first knowledge type is a terms list.
+conexus: a local knowledge-based system. It holds two knowledge types: a terms
+list, and a concept scheme (a tree of concepts, after W3C SKOS).
 
   conexus serve [--bind HOST:PORT] [--name PROJECT]
       Run the editor and the REST API. No authentication: anything on this
@@ -31,6 +32,15 @@ conexus: a local knowledge-based system. The first knowledge type is a terms lis
 
   conexus terms <list>
       Every term on one list. <list> is a name or the start of an id.
+
+  conexus tree <scheme>
+      Every concept in a concept scheme, as an indented tree, with the name
+      of each level.
+
+  conexus export <scheme> [--base ADDRESS] [--published] [--out FILE]
+      Write a concept scheme as SKOS in Turtle. --base starts every address,
+      such as https://example.com/product/. --published leaves drafts out.
+      With no --out, it goes to standard output.
 
   conexus read <file> [--into <list>] [--no-model] [--yes] [--replace] [--json]
       Find the terms a document defines. Prints what it found and writes
@@ -137,6 +147,8 @@ fn run() -> Done {
         Some("serve") => serve(&common),
         Some("lists") => lists(&common),
         Some("terms") => terms(&common, rest.next()),
+        Some("tree") => tree(&common, rest.next()),
+        Some("export") => export(&common, rest.next()),
         Some("read") => read(&common),
         Some("model") => model(&common, rest.next()),
         Some(other) => Err(Trouble::Usage(format!("There is no `{other}` command."))),
@@ -191,9 +203,10 @@ fn lists(common: &Common) -> Done {
         return Ok(());
     }
     for system in systems {
-        let count = db.list_terms(&system.id).map(|t| t.len()).unwrap_or(0);
+        let count = db.item_count(&system);
+        let what = if system.system_type == TYPE_CONCEPT_SCHEME { "concepts" } else { "terms" };
         println!(
-            "{}  {:<32} {:<12} {} terms",
+            "{}  {:<32} {:<14} {} {what}",
             &system.id[..8],
             cut(&system.knowledge_based_system_name, 32),
             system.system_type,
@@ -219,6 +232,73 @@ fn terms(common: &Common, which: Option<&str>) -> Done {
         println!("{:<24} {:<12} {}", cut(&term.word, 24), status, term.definition);
     }
     Ok(())
+}
+
+fn tree(common: &Common, which: Option<&str>) -> Done {
+    let which =
+        which.ok_or_else(|| Trouble::Usage("Say which scheme: `conexus tree <scheme>`.".into()))?;
+    let db = open(common)?;
+    let system = find_scheme(&db, which)?;
+    let tree = db.concept_tree(&system.id)?;
+    if tree.is_empty() {
+        println!("{} has no concepts yet.", system.knowledge_based_system_name);
+        return Ok(());
+    }
+    if !system.levels.is_empty() {
+        println!("Levels: {}\n", system.levels.join(" > "));
+    }
+    fn draw(db: &Conexus, nodes: &[ConceptNode]) {
+        for node in nodes {
+            let status = db
+                .lifecycle_name(&node.concept.lifecycle_status_id)
+                .unwrap_or_else(|_| "unknown".into());
+            let level = node
+                .level
+                .as_deref()
+                .map(|name| format!(" ({name})"))
+                .unwrap_or_default();
+            println!(
+                "{}{}{}  [{status}]",
+                "  ".repeat(node.depth - 1),
+                node.concept.pref_label,
+                level
+            );
+            draw(db, &node.narrower);
+        }
+    }
+    draw(&db, &tree);
+    Ok(())
+}
+
+fn export(common: &Common, which: Option<&str>) -> Done {
+    let which = which
+        .filter(|arg| !arg.starts_with("--"))
+        .ok_or_else(|| Trouble::Usage("Say which scheme: `conexus export <scheme>`.".into()))?;
+    let args = &common.rest;
+    let db = open(common)?;
+    let system = find_scheme(&db, which)?;
+    let turtle = db.export_turtle(&system.id, flag(args, "--base"), has(args, "--published"))?;
+    match flag(args, "--out") {
+        Some(path) => {
+            std::fs::write(path, turtle)
+                .map_err(|error| Trouble::Failed(format!("cannot write {path}: {error}")))?;
+            eprintln!("Wrote {} to {path}.", system.knowledge_based_system_name);
+        }
+        None => print!("{turtle}"),
+    }
+    Ok(())
+}
+
+/// The same as `find_list`, but only a concept scheme will do.
+fn find_scheme(db: &Conexus, which: &str) -> Result<conexus::KnowledgeBasedSystem, Trouble> {
+    let system = find_list(db, which)?;
+    if system.system_type != TYPE_CONCEPT_SCHEME {
+        return Err(Trouble::Failed(format!(
+            "{} is a {}, not a concept scheme.",
+            system.knowledge_based_system_name, system.system_type
+        )));
+    }
+    Ok(system)
 }
 
 /// Match a list by the start of its id, or by name, however it is capitalized.

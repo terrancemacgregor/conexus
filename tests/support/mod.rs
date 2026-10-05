@@ -15,7 +15,7 @@ use axum::body::Body;
 use axum::http::{Request, StatusCode};
 use axum::Router;
 use conexus::http::{router, AppState};
-use conexus::{Conexus, ConexusError};
+use conexus::{ConceptChange, Conexus, ConexusError};
 use http_body_util::BodyExt;
 use serde_json::{json, Value};
 use tower::ServiceExt;
@@ -38,8 +38,18 @@ pub type Answer = Result<Value, Fault>;
 fn from_error(error: ConexusError) -> Fault {
     match error {
         ConexusError::NotFound => Fault::NotFound,
-        ConexusError::NotTermsList | ConexusError::DuplicateWord => Fault::Conflict,
-        ConexusError::Blank(_) | ConexusError::TooLong(_, _) => Fault::Refused,
+        ConexusError::NotTermsList
+        | ConexusError::DuplicateWord
+        | ConexusError::NotConceptScheme
+        | ConexusError::DuplicateLabel
+        | ConexusError::LabelClash
+        | ConexusError::Loop
+        | ConexusError::TooDeep
+        | ConexusError::HasNarrower => Fault::Conflict,
+        ConexusError::Blank(_)
+        | ConexusError::TooLong(_, _)
+        | ConexusError::TooMany(_, _)
+        | ConexusError::Invalid(_, _) => Fault::Refused,
         other => Fault::Other(other.to_string()),
     }
 }
@@ -347,6 +357,238 @@ impl Api {
         }
     }
 
+    /* ---------- concept schemes ---------- */
+
+    pub async fn set_levels(&self, system: &str, levels: &[&str]) -> Answer {
+        let levels: Vec<String> = levels.iter().map(|l| l.to_string()).collect();
+        match self {
+            Api::Library { db, .. } => db
+                .set_levels(system, &levels, Some(self.user()))
+                .map(|row| serde_json::to_value(row).unwrap())
+                .map_err(from_error),
+            Api::Rest { .. } => {
+                self.json(
+                    "PUT",
+                    &format!("/v1/knowledge-based-systems/{system}/levels"),
+                    Some(json!({ "levels": levels })),
+                )
+                .await
+            }
+        }
+    }
+
+    /// Add a concept. `body` takes the same keys as the REST body:
+    /// pref_label, alt_labels, definition, broader_id, lifecycle_status_id.
+    pub async fn add_concept(&self, system: &str, body: Value) -> Answer {
+        match self {
+            Api::Library { db, .. } => {
+                let alt: Vec<String> = body
+                    .get("alt_labels")
+                    .and_then(|v| serde_json::from_value(v.clone()).ok())
+                    .unwrap_or_default();
+                db.create_concept(
+                    system,
+                    pick(&body, "pref_label").unwrap_or_default(),
+                    &alt,
+                    pick(&body, "definition").unwrap_or_default(),
+                    pick(&body, "broader_id"),
+                    pick(&body, "lifecycle_status_id").unwrap_or(conexus::LIFECYCLE_DRAFT_ID),
+                    Some(self.user()),
+                )
+                .map(|row| serde_json::to_value(row).unwrap())
+                .map_err(from_error)
+            }
+            Api::Rest { .. } => {
+                self.json(
+                    "POST",
+                    &format!("/v1/knowledge-based-systems/{system}/concepts"),
+                    Some(body),
+                )
+                .await
+            }
+        }
+    }
+
+    pub async fn concept(&self, system: &str, concept: &str) -> Answer {
+        match self {
+            Api::Library { db, .. } => db
+                .get_concept(system, concept)
+                .map(|row| serde_json::to_value(row).unwrap())
+                .map_err(from_error),
+            Api::Rest { .. } => {
+                self.json(
+                    "GET",
+                    &format!("/v1/knowledge-based-systems/{system}/concepts/{concept}"),
+                    None,
+                )
+                .await
+            }
+        }
+    }
+
+    pub async fn concepts(&self, system: &str) -> Answer {
+        match self {
+            Api::Library { db, .. } => db
+                .list_concepts(system)
+                .map(|rows| serde_json::to_value(rows).unwrap())
+                .map_err(from_error),
+            Api::Rest { .. } => {
+                self.json(
+                    "GET",
+                    &format!("/v1/knowledge-based-systems/{system}/concepts"),
+                    None,
+                )
+                .await
+            }
+        }
+    }
+
+    pub async fn narrower(&self, system: &str, concept: &str) -> Answer {
+        match self {
+            Api::Library { db, .. } => db
+                .narrower_concepts(system, Some(concept))
+                .map(|rows| serde_json::to_value(rows).unwrap())
+                .map_err(from_error),
+            Api::Rest { .. } => {
+                self.json(
+                    "GET",
+                    &format!("/v1/knowledge-based-systems/{system}/concepts?broader={concept}"),
+                    None,
+                )
+                .await
+            }
+        }
+    }
+
+    pub async fn concepts_by_label(&self, system: &str, label: &str) -> Answer {
+        match self {
+            Api::Library { db, .. } => db
+                .find_concepts_by_label(system, label)
+                .map(|rows| serde_json::to_value(rows).unwrap())
+                .map_err(from_error),
+            Api::Rest { .. } => {
+                self.json(
+                    "GET",
+                    &format!(
+                        "/v1/knowledge-based-systems/{system}/concepts?label={}",
+                        label.replace(' ', "%20")
+                    ),
+                    None,
+                )
+                .await
+            }
+        }
+    }
+
+    pub async fn change_concept(&self, system: &str, concept: &str, patch: Value) -> Answer {
+        match self {
+            Api::Library { db, .. } => {
+                let change = ConceptChange {
+                    pref_label: pick(&patch, "pref_label").map(String::from),
+                    alt_labels: patch
+                        .get("alt_labels")
+                        .and_then(|v| serde_json::from_value(v.clone()).ok()),
+                    definition: pick(&patch, "definition").map(String::from),
+                    // Present and null is "make it a top concept"; left out is
+                    // "leave it where it is".
+                    broader_id: patch
+                        .get("broader_id")
+                        .map(|v| v.as_str().map(String::from)),
+                    lifecycle_status_id: pick(&patch, "lifecycle_status_id").map(String::from),
+                };
+                db.update_concept(system, concept, &change, Some(self.user()))
+                    .map(|row| serde_json::to_value(row).unwrap())
+                    .map_err(from_error)
+            }
+            Api::Rest { .. } => {
+                self.json(
+                    "PATCH",
+                    &format!("/v1/knowledge-based-systems/{system}/concepts/{concept}"),
+                    Some(patch),
+                )
+                .await
+            }
+        }
+    }
+
+    pub async fn drop_concept(&self, system: &str, concept: &str) -> Answer {
+        match self {
+            Api::Library { db, .. } => db
+                .delete_concept(system, concept, Some(self.user()))
+                .map(|_| Value::Null)
+                .map_err(from_error),
+            Api::Rest { .. } => {
+                self.json(
+                    "DELETE",
+                    &format!("/v1/knowledge-based-systems/{system}/concepts/{concept}"),
+                    None,
+                )
+                .await
+            }
+        }
+    }
+
+    pub async fn tree(&self, system: &str) -> Answer {
+        match self {
+            Api::Library { db, .. } => db
+                .concept_tree(system)
+                .map(|rows| serde_json::to_value(rows).unwrap())
+                .map_err(from_error),
+            Api::Rest { .. } => {
+                self.json(
+                    "GET",
+                    &format!("/v1/knowledge-based-systems/{system}/tree"),
+                    None,
+                )
+                .await
+            }
+        }
+    }
+
+    pub async fn turtle(&self, system: &str, base: Option<&str>, published: bool) -> Result<String, Fault> {
+        match self {
+            Api::Library { db, .. } => db
+                .export_turtle(system, base, published)
+                .map_err(from_error),
+            Api::Rest { .. } => {
+                let mut query = Vec::new();
+                if let Some(base) = base {
+                    query.push(format!("base={}", base.replace(' ', "%20")));
+                }
+                if published {
+                    query.push("published=1".to_string());
+                }
+                let query = if query.is_empty() {
+                    String::new()
+                } else {
+                    format!("?{}", query.join("&"))
+                };
+                self.call(
+                    "GET",
+                    &format!("/v1/knowledge-based-systems/{system}/export.ttl{query}"),
+                    None,
+                )
+                .await
+            }
+        }
+    }
+
+    pub async fn concepts_report(&self, system: &str) -> Result<String, Fault> {
+        match self {
+            Api::Library { db, .. } => db
+                .report_html("concepts", Some(system), &report_header())
+                .map_err(from_error),
+            Api::Rest { .. } => {
+                self.call(
+                    "GET",
+                    &format!("/v1/knowledge-based-systems/{system}/reports/concepts"),
+                    None,
+                )
+                .await
+            }
+        }
+    }
+
     /* ---------- history ---------- */
 
     pub async fn versions(&self, object: &str) -> Answer {
@@ -426,6 +668,16 @@ pub fn text(value: &Value, key: &str) -> String {
 
 pub fn count(value: &Value) -> usize {
     value.as_array().map(|rows| rows.len()).unwrap_or(0)
+}
+
+/// The preferred labels in a list of concepts, in the order given back.
+pub fn labels(value: &Value) -> Vec<String> {
+    value
+        .as_array()
+        .unwrap_or(&vec![])
+        .iter()
+        .map(|row| text(row, "pref_label"))
+        .collect()
 }
 
 /// The words in a list of terms, in the order the store gave them back.

@@ -224,6 +224,7 @@ async fn http_serves_versions_and_editor_deep_links() {
         "/help",
         &format!("/k/{system_id}"),
         &format!("/k/{system_id}/t/{term_id}"),
+        &format!("/k/{system_id}/c/{term_id}"),
     ] {
         let page = app
             .clone()
@@ -405,6 +406,10 @@ async fn http_states_and_holds_field_limits() {
     let name_limit = limits["name"].as_u64().unwrap() as usize;
     assert!(name_limit > 0);
     assert!(limits["definition"].as_u64().unwrap() > limits["word"].as_u64().unwrap());
+    // The concept scheme publishes its limits the same way.
+    for key in ["label", "alt_labels", "levels"] {
+        assert!(limits[key].as_u64().unwrap() > 0, "limit {key} is published");
+    }
 
     // A name longer than the limit is turned down, and says why.
     let long = "x".repeat(name_limit + 1);
@@ -909,4 +914,87 @@ fn forgetting_a_key_takes_it_out_of_the_file() {
 
 fn find(haystack: &[u8], needle: &[u8]) -> bool {
     haystack.windows(needle.len()).any(|slice| slice == needle)
+}
+
+#[tokio::test]
+async fn http_exports_a_concept_scheme_as_turtle() {
+    let dir = tempfile::tempdir().unwrap();
+    let db = Conexus::open_path(dir.path().join("t.sqlite")).unwrap();
+    db.seed_lookups().unwrap();
+    let app = router(AppState {
+        db: Arc::new(Mutex::new(db)),
+        project_name: "Test".into(),
+    });
+
+    let created = app
+        .clone()
+        .oneshot(
+            Request::post("/v1/knowledge-based-systems")
+                .header("content-type", "application/json")
+                .body(Body::from(
+                    json!({"name":"Product","type":"concept-scheme"}).to_string(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    let system_id = body_json(created).await["id"].as_str().unwrap().to_string();
+
+    let concept = app
+        .clone()
+        .oneshot(
+            Request::post(format!("/v1/knowledge-based-systems/{system_id}/concepts"))
+                .header("content-type", "application/json")
+                .header("x-conexus-user", "Terry MacGregor")
+                .body(Body::from(
+                    json!({"pref_label":"Say \"hi\"","definition":"Two\nlines."}).to_string(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(concept.status(), StatusCode::CREATED);
+
+    let turtle = app
+        .clone()
+        .oneshot(
+            Request::get(format!("/v1/knowledge-based-systems/{system_id}/export.ttl"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(turtle.status(), StatusCode::OK);
+    assert!(turtle.headers()["content-type"]
+        .to_str()
+        .unwrap()
+        .starts_with("text/turtle"));
+    let text = body_text(turtle).await;
+    // Quotes and line breaks are escaped, so the file stays valid Turtle.
+    assert!(text.contains(r#"skos:prefLabel "Say \"hi\""@en"#), "{text}");
+    assert!(text.contains(r#"skos:definition "Two\nlines."@en"#), "{text}");
+
+    // A concept route on a terms list is a conflict, not a half answer.
+    let glossary = app
+        .clone()
+        .oneshot(
+            Request::post("/v1/knowledge-based-systems")
+                .header("content-type", "application/json")
+                .body(Body::from(
+                    json!({"name":"Glossary","type":"terms-list"}).to_string(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    let glossary_id = body_json(glossary).await["id"].as_str().unwrap().to_string();
+    let wrong = app
+        .oneshot(
+            Request::get(format!("/v1/knowledge-based-systems/{glossary_id}/tree"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(wrong.status(), StatusCode::CONFLICT);
 }
