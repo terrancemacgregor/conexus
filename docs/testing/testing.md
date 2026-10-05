@@ -37,8 +37,8 @@ the answer came back as a Rust enum or a status code:
 | Fault | Library | REST |
 |---|---|---|
 | `NotFound` | `ConexusError::NotFound` | 404 |
-| `Conflict` | not a terms list, duplicate word | 409 |
-| `Refused` | blank field, field too long | 400 |
+| `Conflict` | wrong type for the route, duplicate word or label, a loop, too deep, a concept with others under it | 409 |
+| `Refused` | blank field, field too long, too many labels or levels, an unusable base address | 400 |
 | `Other` | anything else | any other failure |
 
 ## The framework
@@ -64,6 +64,7 @@ is a local file, and a real one is faster than a fake.
 | `tests/scenario.rs` | Scenarios. Each one runs on both drivers. |
 | `tests/http_api.rs` | Things only HTTP has: routes, headers, query strings, the editor deep links, `/v1/limits`, `/v1/endpoints`. |
 | `src/lib.rs` tests | A thin layer for things below the interface, such as the schema version and migrations. Keep this small. |
+| `tests/migration.rs` | Opens a database written by v0.1.0 (`tests/fixtures/v0.1.0.sql`, a dump of a real file) and checks nothing was lost. The only test that writes SQL, and only to lay down the old file. |
 
 ## Adding a test
 

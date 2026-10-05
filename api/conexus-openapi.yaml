@@ -6,7 +6,9 @@ info:
     Public contract for in-process calls and HTTP.
     The HTTP binary has no authentication. Any local process can call it.
     The first knowledge type is terms-list. Items on a terms-list are terms
-    (official word plus definition).
+    (official word plus definition). The second is concept-scheme, after W3C
+    SKOS: a tree of concepts, each with one preferred label, other labels, a
+    definition, and at most one broader concept.
 
 servers:
   - url: http://127.0.0.1:8787
@@ -33,7 +35,10 @@ paths:
                   type: string
                   maxLength: 240
                   description: What this set of words is for, in one line.
-                type: { type: string, example: terms-list }
+                type:
+                  type: string
+                  example: terms-list
+                  description: terms-list or concept-scheme.
                 supported_language: { type: string, maxLength: 32, example: en }
                 lifecycle_status_id: { type: string }
       responses:
@@ -143,6 +148,203 @@ paths:
         "204": { description: Deleted }
         "404": { description: Not found }
 
+  /v1/knowledge-based-systems/{systemId}/levels:
+    parameters:
+      - $ref: "#/components/parameters/SystemId"
+    get:
+      summary: The level names of a concept scheme, top first
+      responses:
+        "200":
+          description: Levels
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Levels" }
+        "404": { description: Not found }
+        "409": { description: Not a concept scheme }
+    put:
+      summary: Name the levels of a concept scheme
+      description: >
+        Top first, such as Component, Feature, Subfeature. A concept's level
+        comes from how deep it sits, and nothing may sit below the last level.
+        An empty list takes the levels and the depth limit away. Saved as a new
+        version of the system, with the X-Conexus-User name.
+      parameters:
+        - $ref: "#/components/parameters/ConexusUser"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Levels" }
+      responses:
+        "200": { description: The system, with its new levels }
+        "400": { description: A name is blank or too long, or too many levels }
+        "409": { description: Not a concept scheme, or the tree is deeper than the levels }
+
+  /v1/knowledge-based-systems/{systemId}/concepts:
+    parameters:
+      - $ref: "#/components/parameters/SystemId"
+    get:
+      summary: List concepts, look one up by label, or list the ones under a concept
+      parameters:
+        - in: query
+          name: label
+          schema: { type: string }
+          description: >
+            Every concept with this preferred or alternative label. The one
+            whose preferred label it is comes first.
+        - in: query
+          name: broader
+          schema: { type: string }
+          description: Only the concepts directly under this concept.
+      responses:
+        "200":
+          description: Concepts, by preferred label
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Concept" }
+        "404": { description: Not found }
+        "409": { description: Not a concept scheme }
+    post:
+      summary: Add a concept
+      parameters:
+        - $ref: "#/components/parameters/ConexusUser"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [pref_label]
+              properties:
+                pref_label: { type: string, maxLength: 120 }
+                alt_labels:
+                  type: array
+                  maxItems: 20
+                  items: { type: string, maxLength: 120 }
+                definition: { type: string, maxLength: 4000 }
+                broader_id:
+                  type: string
+                  nullable: true
+                  description: The concept to sit under. Left out or null makes a top concept.
+                lifecycle_status_id: { type: string, description: Draft when left out. }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Concept" }
+        "400": { description: A field is blank or too long, or too many labels }
+        "404": { description: No such system, broader concept, or status }
+        "409":
+          description: >
+            Not a concept scheme, the preferred label is in use, an alternative
+            label repeats the preferred label, or it would sit below the last level
+
+  /v1/knowledge-based-systems/{systemId}/concepts/{conceptId}:
+    parameters:
+      - $ref: "#/components/parameters/SystemId"
+      - in: path
+        name: conceptId
+        required: true
+        schema: { type: string }
+    get:
+      summary: One concept
+      responses:
+        "200":
+          description: The concept
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Concept" }
+        "404": { description: Not found }
+    patch:
+      summary: Change a concept, or move it
+      description: >
+        Send only what changes. alt_labels replaces the whole list. broader_id
+        left out keeps the concept where it is, null makes it a top concept,
+        and an id moves it under that concept with its whole branch.
+      parameters:
+        - $ref: "#/components/parameters/ConexusUser"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                pref_label: { type: string, maxLength: 120 }
+                alt_labels:
+                  type: array
+                  maxItems: 20
+                  items: { type: string, maxLength: 120 }
+                definition: { type: string, maxLength: 4000 }
+                broader_id: { type: string, nullable: true }
+                lifecycle_status_id: { type: string }
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Concept" }
+        "400": { description: A field is blank or too long, or too many labels }
+        "404": { description: Not found }
+        "409":
+          description: >
+            Label in use, label clash, a loop (under itself or its own branch),
+            or the branch would go below the last level
+    delete:
+      summary: Delete one concept
+      parameters:
+        - $ref: "#/components/parameters/ConexusUser"
+      responses:
+        "204": { description: Deleted }
+        "404": { description: Not found }
+        "409": { description: Concepts sit under it. Move or delete them first. }
+
+  /v1/knowledge-based-systems/{systemId}/tree:
+    parameters:
+      - $ref: "#/components/parameters/SystemId"
+    get:
+      summary: The whole concept scheme as nested JSON
+      responses:
+        "200":
+          description: Top concepts, each with everything under it
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/ConceptNode" }
+        "409": { description: Not a concept scheme }
+
+  /v1/knowledge-based-systems/{systemId}/export.ttl:
+    parameters:
+      - $ref: "#/components/parameters/SystemId"
+    get:
+      summary: The concept scheme as SKOS, in Turtle
+      description: >
+        The scheme, its top concepts, every concept with its labels and
+        definition in the scheme's language, broader and narrower both ways,
+        one skos:Collection per level, and owl:deprecated for concepts in
+        deprecation.
+      parameters:
+        - in: query
+          name: base
+          schema: { type: string, maxLength: 400 }
+          description: >
+            The start of every address, such as https://example.com/product/.
+            Left out, addresses are urn:conexus:<scheme id>:...
+        - in: query
+          name: published
+          schema: { type: string }
+          description: 1 leaves out drafts and anything under a draft.
+      responses:
+        "200":
+          description: Turtle
+          content:
+            text/turtle: {}
+        "400": { description: The base is not a usable address }
+        "409": { description: Not a concept scheme }
+
   /v1/limits:
     get:
       summary: How long each field may be, in characters
@@ -169,6 +371,15 @@ paths:
                   base_url: { type: integer }
                   model: { type: integer }
                   api_key: { type: integer }
+                  label:
+                    type: integer
+                    description: One preferred or alternative label on a concept.
+                  alt_labels:
+                    type: integer
+                    description: How many alternative labels one concept may carry.
+                  levels:
+                    type: integer
+                    description: How many named levels one concept scheme may have.
 
   /v1/knowledge-based-systems/{systemId}/import:
     parameters:
@@ -406,6 +617,10 @@ paths:
                     blurb: { type: string }
                     scope: { type: string, enum: [project, system] }
                     icon: { type: string }
+                    system_type:
+                      type: string
+                      nullable: true
+                      description: For a system report, the one type it is drawn for.
 
   /v1/reports/{reportId}:
     get:
@@ -509,7 +724,42 @@ paths:
         "404": { description: Not found }
 
 components:
+  schemas:
+    Levels:
+      type: object
+      required: [levels]
+      properties:
+        levels:
+          type: array
+          maxItems: 6
+          items: { type: string, maxLength: 120 }
+          example: [Component, Feature, Subfeature]
+    Concept:
+      type: object
+      properties:
+        id: { type: string }
+        system_id: { type: string }
+        pref_label: { type: string }
+        alt_labels: { type: array, items: { type: string } }
+        definition: { type: string }
+        broader_id: { type: string, nullable: true }
+        lifecycle_status_id: { type: string }
+    ConceptNode:
+      allOf:
+        - $ref: "#/components/schemas/Concept"
+        - type: object
+          properties:
+            depth: { type: integer, description: 1 for a top concept }
+            level: { type: string, nullable: true, description: The level name at this depth }
+            narrower:
+              type: array
+              items: { $ref: "#/components/schemas/ConceptNode" }
   parameters:
+    SystemId:
+      in: path
+      name: systemId
+      required: true
+      schema: { type: string }
     ConexusUser:
       in: header
       name: X-Conexus-User

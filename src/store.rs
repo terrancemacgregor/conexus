@@ -5,7 +5,8 @@ use uuid::Uuid;
 
 use crate::error::{ConexusError, Result};
 use crate::models::{
-    KnowledgeBasedSystem, LifecycleStatus, Term, TestData, LIFECYCLE_DEPRECATION,
+    Concept, KnowledgeBasedSystem, LifecycleStatus, Term, TestData, OBJECT_CONCEPT,
+    TYPE_CONCEPT_SCHEME, LIFECYCLE_DEPRECATION,
     LIFECYCLE_DEPRECATION_ID, LIFECYCLE_DRAFT, LIFECYCLE_DRAFT_ID, LIFECYCLE_PUBLISHED,
     LIFECYCLE_PUBLISHED_ID, LIMIT_DEFINITION, LIMIT_DESCRIPTION, LIMIT_LANGUAGE,
     LIMIT_LONG_DESCRIPTION, LIMIT_NAME, LIMIT_WORD, OBJECT_KNOWLEDGE_BASED_SYSTEM, OBJECT_TERM,
@@ -47,8 +48,31 @@ CREATE TABLE version (
 );
 "#;
 
+const MIGRATION_006: &str = r#"
+ALTER TABLE knowledge_based_system ADD COLUMN levels TEXT NOT NULL DEFAULT '[]';
+
+CREATE TABLE concept (
+    id TEXT PRIMARY KEY,
+    system_id TEXT NOT NULL REFERENCES knowledge_based_system(id) ON DELETE CASCADE,
+    pref_label TEXT NOT NULL,
+    definition TEXT NOT NULL DEFAULT '',
+    broader_id TEXT REFERENCES concept(id),
+    lifecycle_status_id TEXT NOT NULL REFERENCES lifecycle_status(id),
+    UNIQUE (system_id, pref_label)
+);
+
+CREATE INDEX concept_broader ON concept(broader_id);
+
+CREATE TABLE concept_alt_label (
+    concept_id TEXT NOT NULL REFERENCES concept(id) ON DELETE CASCADE,
+    label TEXT NOT NULL,
+    position INTEGER NOT NULL,
+    PRIMARY KEY (concept_id, label)
+);
+"#;
+
 /// A field somebody must fill in: not blank, and no longer than the limit.
-fn needed(field: &'static str, value: &str, limit: usize) -> Result<()> {
+pub(crate) fn needed(field: &'static str, value: &str, limit: usize) -> Result<()> {
     if value.trim().is_empty() {
         return Err(ConexusError::Blank(field));
     }
@@ -57,11 +81,17 @@ fn needed(field: &'static str, value: &str, limit: usize) -> Result<()> {
 
 /// A field somebody may leave out, but not overrun. Length is counted in
 /// characters, so a reader and the server agree on what "too long" means.
-fn optional(field: &'static str, value: &str, limit: usize) -> Result<()> {
+pub(crate) fn optional(field: &'static str, value: &str, limit: usize) -> Result<()> {
     if value.chars().count() > limit {
         return Err(ConexusError::TooLong(field, limit));
     }
     Ok(())
+}
+
+/// The level names are kept as a JSON list in one column. A value that cannot be
+/// read is treated as no levels rather than failing every read of the system.
+fn levels_from(raw: String) -> Vec<String> {
+    serde_json::from_str(&raw).unwrap_or_default()
 }
 
 pub fn default_db_path() -> PathBuf {
@@ -71,7 +101,7 @@ pub fn default_db_path() -> PathBuf {
 }
 
 pub struct Conexus {
-    conn: Connection,
+    pub(crate) conn: Connection,
 }
 
 impl Conexus {
@@ -153,6 +183,14 @@ impl Conexus {
             )?;
             self.conn
                 .execute("INSERT INTO schema_migrations (version) VALUES (5)", [])?;
+            current = 5;
+        }
+        if current < 6 {
+            // The second knowledge type: a concept scheme, after SKOS. Only new
+            // tables and one new column, so nothing already stored changes.
+            self.conn.execute_batch(MIGRATION_006)?;
+            self.conn
+                .execute("INSERT INTO schema_migrations (version) VALUES (6)", [])?;
         }
         Ok(())
     }
@@ -275,6 +313,7 @@ FROM knowledge_based_system_version
     pub fn clear_lookups(&self) -> Result<()> {
         self.conn.execute("DELETE FROM version", [])?;
         self.conn.execute("DELETE FROM term", [])?;
+        self.conn.execute("DELETE FROM concept", [])?;
         self.conn.execute("DELETE FROM knowledge_based_system", [])?;
         self.conn.execute("DELETE FROM lifecycle_status", [])?;
         Ok(())
@@ -322,6 +361,7 @@ FROM knowledge_based_system_version
     pub fn clear_test_data(&self) -> Result<()> {
         self.conn.execute("DELETE FROM version", [])?;
         self.conn.execute("DELETE FROM term", [])?;
+        self.conn.execute("DELETE FROM concept", [])?;
         self.conn.execute("DELETE FROM knowledge_based_system", [])?;
         Ok(())
     }
@@ -377,7 +417,7 @@ FROM knowledge_based_system_version
             .conn
             .query_row(
                 "SELECT id, knowledge_based_system_name, description, long_description,
-                        type, supported_language, lifecycle_status_id
+                        type, supported_language, lifecycle_status_id, levels
                  FROM knowledge_based_system WHERE id = ?1",
                 params![id],
                 |row| {
@@ -389,6 +429,7 @@ FROM knowledge_based_system_version
                         system_type: row.get(4)?,
                         supported_language: row.get(5)?,
                         lifecycle_status_id: row.get(6)?,
+                        levels: levels_from(row.get(7)?),
                     })
                 },
             )
@@ -399,7 +440,7 @@ FROM knowledge_based_system_version
     pub fn list_systems(&self) -> Result<Vec<KnowledgeBasedSystem>> {
         let mut stmt = self.conn.prepare(
             "SELECT id, knowledge_based_system_name, description, long_description,
-                    type, supported_language, lifecycle_status_id
+                    type, supported_language, lifecycle_status_id, levels
              FROM knowledge_based_system
              ORDER BY knowledge_based_system_name",
         )?;
@@ -412,6 +453,7 @@ FROM knowledge_based_system_version
                 system_type: row.get(4)?,
                 supported_language: row.get(5)?,
                 lifecycle_status_id: row.get(6)?,
+                levels: levels_from(row.get(7)?),
             })
         })?;
         let mut out = Vec::new();
@@ -480,7 +522,10 @@ FROM knowledge_based_system_version
     pub fn delete_system(&self, id: &str) -> Result<()> {
         self.get_system(id)?;
         self.conn.execute(
-            "DELETE FROM version WHERE object_id = ?1 OR object_id IN (SELECT id FROM term WHERE system_id = ?1)",
+            "DELETE FROM version
+             WHERE object_id = ?1
+                OR object_id IN (SELECT id FROM term WHERE system_id = ?1)
+                OR object_id IN (SELECT id FROM concept WHERE system_id = ?1)",
             params![id],
         )?;
         let changed = self
@@ -657,7 +702,7 @@ FROM knowledge_based_system_version
         Ok(())
     }
 
-    fn record_version(
+    pub(crate) fn record_version(
         &self,
         object_id: &str,
         object_type: &str,
@@ -781,8 +826,17 @@ FROM knowledge_based_system_version
                     Err(err) => return Err(err),
                 }
             }
+            OBJECT_CONCEPT => {
+                let concept: Concept = serde_json::from_str(&state_json)?;
+                self.restore_concept(concept, user_id)?;
+            }
             OBJECT_KNOWLEDGE_BASED_SYSTEM => {
                 let system: KnowledgeBasedSystem = serde_json::from_str(&state_json)?;
+                // Levels first, without a version of their own, so the one
+                // version update_system writes holds the whole restored state.
+                if self.get_system(&system.id)?.system_type == TYPE_CONCEPT_SCHEME {
+                    self.write_levels(&system.id, &system.levels)?;
+                }
                 self.update_system(
                     &system.id,
                     Some(&system.knowledge_based_system_name),

@@ -20,6 +20,11 @@ is a **terms list**: a flat set of agreed terms, with no relationships between
 them. A term inside it is an official word plus a definition, similar to a
 glossary, and the word is unique inside one list.
 
+The second knowledge type is a **concept scheme**, after W3C SKOS: a tree of
+concepts. A concept has one preferred label (unique inside one scheme), other
+labels, a definition, and at most one broader concept. A scheme may name its
+levels, and a concept's level comes from how deep it sits.
+
 The plan defines a term. It does not define the container, so the wording above
 is the one this project uses for the list itself. Keep it consistent everywhere:
 a terms list is the set, a term is one word plus its meaning.
@@ -50,15 +55,16 @@ products to sell, and better agentic development.
 
 - Not a cloud service and not an account. It runs on one machine, on one project.
 - Not a dictionary of general English. It holds what **this** project means.
-- Not a schema for the whole semantic web yet. Only the terms list type exists.
+- Not a schema for the whole semantic web yet. Two types exist: the terms list
+  and the concept scheme.
 
 ## Shape of the code
 
 - Rust, one crate, SQLite in one file, scope of one project on the local machine.
 - `api/conexus-openapi.yaml` is the public contract for HTTP calls and for
   in-process calls. Write the contract from working behaviour, not the reverse.
-- Everything is versioned in one `version` table: systems, terms, and later
-  types. Each change stores a full JSON snapshot with a timestamp and the person
+- Everything is versioned in one `version` table: systems, terms, concepts,
+  and later types. Each change stores a full JSON snapshot with a timestamp and the person
   who made it, so anything can be read back or restored.
 - The HTTP binary has no authentication. Any local process can call it.
 - The editor is one HTML file served from the binary. No build step.

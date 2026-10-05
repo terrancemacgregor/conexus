@@ -8,6 +8,22 @@ pub enum ConexusError {
     NotTermsList,
     #[error("word already exists in this system")]
     DuplicateWord,
+    #[error("this system is not a concept scheme")]
+    NotConceptScheme,
+    #[error("another concept in this scheme already has that preferred label")]
+    DuplicateLabel,
+    #[error("an alternative label cannot be the same as the preferred label")]
+    LabelClash,
+    #[error("a concept cannot sit under itself or under a concept below it")]
+    Loop,
+    #[error("that would put a concept below the last level of this scheme")]
+    TooDeep,
+    #[error("this concept has concepts under it. Move or delete those first")]
+    HasNarrower,
+    #[error("{0} can hold at most {1}")]
+    TooMany(&'static str, usize),
+    #[error("{0} is not usable: {1}")]
+    Invalid(&'static str, &'static str),
     #[error("{0} cannot be empty")]
     Blank(&'static str),
     #[error("{0} is longer than {1} characters")]

@@ -1,4 +1,5 @@
 use crate::error::{ConexusError, Result};
+use crate::models::{ConceptNode, TYPE_CONCEPT_SCHEME, TYPE_TERMS_LIST};
 use crate::store::Conexus;
 use serde::Serialize;
 
@@ -94,6 +95,9 @@ pub struct ReportInfo {
     pub scope: ReportScope,
     /// Lucide icon name the editor draws beside the report.
     pub icon: &'static str,
+    /// For a system report, the one type of knowledge system it is drawn for.
+    /// The editor only offers it on systems of that type.
+    pub system_type: Option<&'static str>,
 }
 
 pub const REPORTS: &[ReportInfo] = &[
@@ -103,6 +107,7 @@ pub const REPORTS: &[ReportInfo] = &[
         blurb: "Every knowledge system in this project, with its type, its status, and how many items it holds.",
         scope: ReportScope::Project,
         icon: "layers",
+        system_type: None,
     },
     ReportInfo {
         id: "terms",
@@ -110,6 +115,15 @@ pub const REPORTS: &[ReportInfo] = &[
         blurb: "Every word in one knowledge system and the meaning the team agreed on.",
         scope: ReportScope::System,
         icon: "bookOpen",
+        system_type: Some(TYPE_TERMS_LIST),
+    },
+    ReportInfo {
+        id: "concepts",
+        title: "Concept tree",
+        blurb: "Every concept in one concept scheme, as an outline, with its level, its other names, and its definition.",
+        scope: ReportScope::System,
+        icon: "listTree",
+        system_type: Some(TYPE_CONCEPT_SCHEME),
     },
 ];
 
@@ -138,7 +152,10 @@ impl Conexus {
             ReportScope::Project => self.overview_report_html(output),
             ReportScope::System => {
                 let system_id = system_id.ok_or(ConexusError::NotFound)?;
-                self.terms_report_html(system_id, output)
+                match report.id {
+                    "concepts" => self.concepts_report_html(system_id, output),
+                    _ => self.terms_report_html(system_id, output),
+                }
             }
         }
     }
@@ -171,6 +188,88 @@ impl Conexus {
         Ok(output.wrap("Terms list", &inner))
     }
 
+    /// How many items a system holds: terms on a terms list, concepts in a
+    /// concept scheme.
+    pub fn item_count(&self, system: &crate::models::KnowledgeBasedSystem) -> usize {
+        if system.system_type == TYPE_CONCEPT_SCHEME {
+            self.list_concepts(&system.id).map(|c| c.len()).unwrap_or(0)
+        } else {
+            self.list_terms(&system.id).map(|t| t.len()).unwrap_or(0)
+        }
+    }
+
+    /// The concept tree as an outline. Each row is indented by how deep it
+    /// sits, and a concept with no definition says so, because a gap a reader
+    /// can see is a gap somebody will fill.
+    pub fn concepts_report_html(&self, system_id: &str, output: &impl ReportOutput) -> Result<String> {
+        let system = self.get_system(system_id)?;
+        let tree = self.concept_tree(system_id)?;
+        let mut rows = String::new();
+        let mut missing = 0usize;
+        let mut total = 0usize;
+        fn draw(nodes: &[ConceptNode], rows: &mut String, missing: &mut usize, total: &mut usize) {
+            for node in nodes {
+                *total += 1;
+                let concept = &node.concept;
+                let level = node.level.clone().unwrap_or_else(|| format!("Level {}", node.depth));
+                let also = if concept.alt_labels.is_empty() {
+                    String::new()
+                } else {
+                    format!(
+                        "<div class=\"muted\">Also: {}</div>",
+                        escape(&concept.alt_labels.join(", "))
+                    )
+                };
+                let definition = if concept.definition.trim().is_empty() {
+                    *missing += 1;
+                    "<span class=\"muted\">No definition yet.</span>".to_string()
+                } else {
+                    escape(&concept.definition)
+                };
+                rows.push_str(&format!(
+                    "<tr><td style=\"padding-left:{}px\"><b>{}</b>{}</td><td>{}</td><td>{}</td></tr>",
+                    10 + (node.depth - 1) * 22,
+                    escape(&concept.pref_label),
+                    also,
+                    escape(&level),
+                    definition
+                ));
+                draw(&node.narrower, rows, missing, total);
+            }
+        }
+        draw(&tree, &mut rows, &mut missing, &mut total);
+        let about = if system.description.trim().is_empty() {
+            String::new()
+        } else {
+            format!("<p>{}</p>", escape(&system.description))
+        };
+        let levels = if system.levels.is_empty() {
+            String::new()
+        } else {
+            format!(
+                "<p class=\"muted\">Levels, top first: {}.</p>",
+                escape(&system.levels.join(", "))
+            )
+        };
+        let gaps = if missing == 0 {
+            String::new()
+        } else {
+            format!(
+                "<p class=\"muted\">{missing} of {total} concepts have no definition yet.</p>"
+            )
+        };
+        let inner = format!(
+            "<p class=\"muted\">{} ({})</p>{}{}{}<table><thead><tr><th>Concept</th><th>Level</th><th>Definition</th></tr></thead><tbody>{}</tbody></table>",
+            escape(&system.knowledge_based_system_name),
+            escape(&system.system_type),
+            about,
+            levels,
+            gaps,
+            rows
+        );
+        Ok(output.wrap("Concept tree", &inner))
+    }
+
     pub fn overview_report_html(&self, output: &impl ReportOutput) -> Result<String> {
         let systems = self.list_systems()?;
         let mut rows = String::new();
@@ -178,7 +277,7 @@ impl Conexus {
             let status = self
                 .lifecycle_name(&system.lifecycle_status_id)
                 .unwrap_or_else(|_| "unknown".to_string());
-            let count = self.list_terms(&system.id).map(|t| t.len()).unwrap_or(0);
+            let count = self.item_count(&system);
             rows.push_str(&format!(
                 "<tr><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td></tr>",
                 escape(&system.id),
