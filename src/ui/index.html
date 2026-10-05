@@ -749,6 +749,44 @@
   }
   .type .e b { font-weight: 600; color: #48566a; }
 
+  /* ---- concept tree ---- */
+  .ctree .levels { padding: 9px 12px; font-size: 12px; color: var(--muted); background: var(--panel); border-bottom: 1px solid var(--edge-soft); }
+  .ctree .levels b { color: var(--text); font-weight: 600; }
+  td.c { font-weight: 600; overflow-wrap: break-word; width: 34%; }
+  td.c .in { display: flex; align-items: flex-start; gap: 2px; }
+  td.c a { color: var(--text); text-decoration: none; }
+  td.c a:hover { color: var(--brand); text-decoration: underline; }
+  td.c .also { display: block; font-weight: 400; font-size: 12px; color: var(--muted); }
+  td.c .twist {
+    flex: none; width: 18px; height: 20px; padding: 0; border: 0; background: transparent;
+    color: var(--muted); display: inline-flex; align-items: center; justify-content: center;
+  }
+  td.c .twist .ic { transition: transform 0.12s ease; }
+  td.c .twist.shut .ic { transform: rotate(-90deg); }
+  td.c .gap { flex: none; width: 18px; }
+  td.l { width: 120px; }
+  td .none { color: var(--muted); font-style: italic; font-weight: 400; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 8px; }
+  .chip {
+    display: inline-flex; align-items: center; gap: 2px; font-size: 13px;
+    padding: 1px 3px 1px 10px; border: 1px solid var(--edge); border-radius: 999px; background: var(--panel);
+  }
+  .chip .icon { padding: 2px; }
+  .term .addname { max-width: 420px; }
+  .term .addname input, .page .lrow input {
+    width: 100%; padding: 6px 9px; border: 1px solid var(--edge); border-radius: 6px; background: #fff;
+  }
+  .term .addname .meta { margin: 3px 0 14px; }
+  .term .kids { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 6px 0 20px; font-size: 13px; }
+  .term .kids a { color: var(--brand); text-decoration: none; }
+  .term .kids a:hover { text-decoration: underline; }
+  .term .kids .none { color: var(--muted); font-style: italic; }
+  .page .lrow { display: flex; align-items: flex-start; gap: 8px; max-width: 520px; }
+  .page .lrow .n { width: 18px; padding-top: 7px; color: var(--muted); font-size: 13px; text-align: right; }
+  .page .lrow .box { flex: 1; }
+  .page .lrow .meta { margin: 3px 0 10px; }
+  .page .note { font-size: 13px; color: var(--muted); margin: 0 0 12px; max-width: 720px; }
+
   .toast {
     position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%);
     background: var(--text); color: #fff; padding: 8px 16px; border-radius: 7px;
@@ -879,6 +917,11 @@
         <h3>Nothing matches</h3>
         <p>No term matches that search.</p>
       </div>
+      <div class="ctree" id="tree" hidden></div>
+      <div class="blank" id="no-concepts" hidden>
+        <h3>No concepts yet</h3>
+        <p>Add the first concept at the top of the tree, then add the ones that sit under it.</p>
+      </div>
       <div class="blank" id="no-items" hidden>
         <h3>This type does not hold terms</h3>
         <p>Only a terms list holds words and definitions.</p>
@@ -895,6 +938,8 @@
       <div class="report" id="report-page" hidden></div>
 
       <div class="term" id="term-page" hidden></div>
+
+      <div class="term" id="concept-page" hidden></div>
     </div>
   </main>
 </div>
@@ -916,12 +961,24 @@ const SYSTEM_TYPES = [
     icon: "bookOpen",
     items: true,
   },
+  {
+    id: "concept-scheme",
+    label: "Concept scheme",
+    blurb: "A tree of agreed concepts, after W3C SKOS. Each concept has one official label, other names people use for it, a definition, and at most one concept above it. Name the levels, such as Component, Feature, and Subfeature, and nothing can go below the last one.",
+    plural: "Concept schemes",
+    example: { word: "Blog > Listen > Playback speed control", definition: "A component, a feature inside it, and a part of that feature." },
+    icon: "listTree",
+    items: false,
+    concepts: true,
+  },
 ];
 
 
 /* Icons from Lucide (lucide.dev, ISC licence), inlined so the editor needs no
    asset folder and no build step. Every one is drawn on a 24 unit grid. */
 const ICONS = {
+  listTree: '<path d="M21 12h-8"/><path d="M21 6H8"/><path d="M21 18h-8"/><path d="M3 6v4c0 1.1.9 2 2 2h3"/><path d="M3 10v6c0 1.1.9 2 2 2h3"/>',
+  cornerDownRight: '<path d="m15 10 5 5-5 5"/><path d="M4 4v7a4 4 0 0 0 4 4h12"/>',
   bookOpen: '<path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/>',
   chevronDown: '<path d="m6 9 6 6 6-6"/>',
   chevronRight: '<path d="m9 18 6-6-6-6"/>',
@@ -998,6 +1055,10 @@ const state = {
   toolConfig: null,   // how this machine is set up to call a model
   providers: [],      // the services the server knows how to call
   read: null,         // the last document that was read, and what it found
+  tree: [],           // the concept scheme open now, as a tree
+  concepts: [],       // the same concepts, top to bottom, each with its depth
+  conceptId: null,    // the concept open on its own page
+  shutConcepts: new Set(), // concepts whose branch is folded away
 };
 
 /* ---------- who is making the change ----------
@@ -1099,6 +1160,11 @@ function addressOf(systemId, termId) {
   return path + "/t/" + shortId(termId, state.terms.map((t) => t.id));
 }
 
+/* /k/<system>/c/<concept> is one concept in a concept scheme. */
+function conceptAddress(systemId, conceptId) {
+  return addressOf(systemId, null) + "/c/" + shortId(conceptId, state.concepts.map((c) => c.id));
+}
+
 /* /r is the list of reports, /r/<report> is a report about the whole project,
    and /k/<system>/r/<report> is a report about one knowledge system. */
 function reportAddress(reportId, systemId) {
@@ -1112,6 +1178,7 @@ function syncAddress(replace) {
   let path;
   if (state.view === "report") path = reportAddress(state.reportId, state.reportSystemId);
   else if (state.view === "about") path = addressOf(state.systemId, null) + "/about";
+  else if (state.view === "concept") path = conceptAddress(state.systemId, state.conceptId);
   else path = addressOf(state.systemId, state.view === "term" ? state.termId : null);
   if (path === location.pathname) return;
   history[replace ? "replaceState" : "pushState"]({}, "", path);
@@ -1138,6 +1205,10 @@ async function applyAddress() {
   if (parts[2] === "about") { await showAbout(true); return; }
   // /k/<system>/import opens the reading tool with this list already picked.
   if (parts[2] === "import") { await readInto(systemId, true); return; }
+  if (parts[2] === "c") {
+    const conceptId = matchId(parts[3], state.concepts.map((c) => c.id));
+    if (conceptId) { await openConcept(conceptId, true); return; }
+  }
   const termId = matchId(termPart, state.terms.map((t) => t.id));
   if (termId) await openTerm(termId, true);
   else showList(true);
@@ -1275,6 +1346,8 @@ function docConexus() {
     "<p>A <b>knowledge type</b> is a way of organizing and structuring information for the " +
     "semantic web. There are many knowledge types. The first one Conexus implements is a " +
     "<b>terms list</b>. A term is an official word plus a definition, similar to a glossary.</p>" +
+    "<p>The second is a <b>concept scheme</b>, after W3C SKOS: a tree of concepts, where each " +
+    "concept has one official label, other names, a definition, and the concept it sits under.</p>" +
     "<p>Conexus also has a reporting engine that turns what you have written into branded " +
     "output, such as training material and glossaries.</p></section>" +
 
@@ -1340,8 +1413,9 @@ function docKnowledgeSystems() {
 }
 
 function docSystemType(type) {
-  /* The terms list is the one type Conexus implements, so it carries the full
-     reference. Any type added later falls back to its own one line. */
+  /* Each type Conexus implements carries a full reference. A type the editor
+     does not know falls back to its own one line. */
+  if (type.id === "concept-scheme") return docConceptScheme();
   if (type.id !== "terms-list") {
     return (
       "<h2>" + escapeText(type.label) + "</h2>" +
@@ -1374,8 +1448,8 @@ function docSystemType(type) {
     "<section><h3>What it does not do</h3>" +
     "<p>A terms list holds no relationships. It cannot say that one word is broader than another, " +
     "that two words mean the same thing, or that a word belongs under a category. The types that " +
-    "carry those links, such as taxonomies and thesauri, are separate knowledge types, and " +
-    "Conexus does not hold them yet.</p></section>" +
+    "carry those links are separate knowledge types. When you need a tree, use a " +
+    '<a href="/docs/concept-scheme" data-doc="concept-scheme">concept scheme</a>.</p></section>' +
 
     "<section><h3>Where the definition comes from</h3>" +
     '<ul class="sources">' +
@@ -1388,6 +1462,58 @@ function docSystemType(type) {
   );
 }
 
+function docConceptScheme() {
+  return (
+    "<h2>Concept scheme</h2>" +
+    '<p class="lede">A tree of agreed concepts. Each concept is one idea, with one official ' +
+    "label, the other names people use for it, a definition, and at most one concept above it. " +
+    "It follows W3C SKOS, so it can be written out in a form other tools read.</p>" +
+
+    "<section><h3>A concept</h3>" +
+    "<p>A concept is the idea, not the word. Its <b>preferred label</b> is the official word for " +
+    "it, and it is unique inside one scheme. Its <b>other names</b> (SKOS calls them alternative " +
+    "labels) are the words people also use, so a search for any of them finds it. Its " +
+    "<b>definition</b> says what this project means by it, and may wait until you know.</p>" +
+    "<p>A concept also carries a lifecycle status, the same as a term: draft, published, or " +
+    "deprecation.</p></section>" +
+
+    "<section><h3>Above and below</h3>" +
+    "<p>A concept may sit under one other concept. SKOS calls the one above <b>broader</b> and " +
+    "the ones below <b>narrower</b>. A concept with nothing above it is a <b>top concept</b>.</p>" +
+    "<p>SKOS lets a concept sit under more than one concept. Conexus allows one, so the tree " +
+    "stays a tree and every concept has one place. A concept cannot sit under itself or under " +
+    "anything below it, and a concept with concepts under it cannot be deleted until they are " +
+    "moved or deleted first.</p></section>" +
+
+    "<section><h3>Levels</h3>" +
+    "<p>A scheme can name its levels, top first. A product structure might use three:</p>" +
+    '<div class="card"><h4>Component</h4><p>A major area of the product that a customer can ' +
+    "name and one person can own. Example: Blog.</p></div>" +
+    '<div class="card"><h4>Feature</h4><p>One job a user can complete inside a component. Say ' +
+    'it as "I can ...". Example: Listen.</p></div>' +
+    '<div class="card"><h4>Subfeature</h4><p>One part of a feature that has no use on its own. ' +
+    "Example: playback speed control.</p></div>" +
+    "<p>A concept's level comes from how deep it sits, so it can never disagree with the tree. " +
+    "Nothing can be added below the last level. Name the levels on the scheme's About page. " +
+    "In SKOS, each level is written out as a collection.</p></section>" +
+
+    "<section><h3>Taking it somewhere else</h3>" +
+    "<p>Use <b>Export as SKOS</b> in the menu, or <code>conexus export &lt;scheme&gt;</code> on " +
+    "the command line, to write the whole scheme as Turtle. Give it a base address, such as " +
+    "<code>https://example.com/product/</code>, so every concept gets a web address. Leave " +
+    "drafts out with <code>--published</code>.</p></section>" +
+
+    "<section><h3>Where the definition comes from</h3>" +
+    '<ul class="sources">' +
+    '<li><a href="https://www.w3.org/TR/skos-reference/" target="_blank" rel="noreferrer">SKOS Reference</a>, ' +
+    "for concept, preferred and alternative labels, definition, broader, narrower, and collection</li>" +
+    '<li><a href="https://www.w3.org/TR/skos-primer/" target="_blank" rel="noreferrer">SKOS Primer</a>, ' +
+    "the readable guide</li>" +
+    "<li>The family of knowledge types: <code>docs/standards/knowledge-based-systems.md</code></li>" +
+    "</ul></section>"
+  );
+}
+
 function docAddresses() {
   return (
     "<h2>Addresses</h2>" +
@@ -1396,6 +1522,7 @@ function docAddresses() {
     "<tr><td><code>/k/&lt;id&gt;</code></td><td>One knowledge system. <b>k</b> is for knowledge system.</td></tr>" +
     "<tr><td><code>/k/&lt;id&gt;/about</code></td><td>What that knowledge system is for, in full, with its history.</td></tr>" +
     "<tr><td><code>/k/&lt;id&gt;/t/&lt;id&gt;</code></td><td>One term inside it. <b>t</b> is for term.</td></tr>" +
+    "<tr><td><code>/k/&lt;id&gt;/c/&lt;id&gt;</code></td><td>One concept inside a concept scheme. <b>c</b> is for concept.</td></tr>" +
     "<tr><td><code>/r</code></td><td>Every report. <b>r</b> is for report.</td></tr>" +
     "<tr><td><code>/r/&lt;name&gt;</code></td><td>One report about the whole project.</td></tr>" +
     "<tr><td><code>/k/&lt;id&gt;/r/&lt;name&gt;</code></td><td>One report about one knowledge system.</td></tr>" +
@@ -1476,8 +1603,8 @@ function docReading() {
 const PANELS = [
   "bar", "term-bar", "report-bar", "docs-bar", "api-bar", "tools-bar", "tools",
   "docs-rail", "api-rail", "tools-rail",
-  "table", "blank", "no-terms", "no-match", "no-items",
-  "docs-page", "term-page", "report-page", "system-page", "api-page", "tools-page",
+  "table", "blank", "no-terms", "no-match", "no-items", "tree", "no-concepts",
+  "docs-page", "term-page", "concept-page", "report-page", "system-page", "api-page", "tools-page",
 ];
 
 function hidePanels() {
@@ -1498,7 +1625,7 @@ function showDocs(topicId, keepAddress) {
   page.innerHTML = topic.draw();
   // Anything on the page that points at another page opens it here.
   page.querySelectorAll("[data-doc]").forEach((el) => {
-    el.onclick = () => showDocs(el.dataset.doc);
+    el.onclick = (event) => { event.preventDefault(); showDocs(el.dataset.doc); };
   });
   drawDocsRail();
   drawDocsBar(topic);
@@ -2074,7 +2201,14 @@ function systemReportCard(report) {
     empty.textContent = "No knowledge system yet.";
     picks.appendChild(empty);
   }
-  for (const system of state.systems) {
+  const fits = state.systems.filter((s) => !report.system_type || s.type === report.system_type);
+  if (state.systems.length && !fits.length) {
+    const empty = document.createElement("span");
+    empty.className = "empty";
+    empty.textContent = "No " + typeOf(report.system_type).label.toLowerCase() + " yet.";
+    picks.appendChild(empty);
+  }
+  for (const system of fits) {
     const button = document.createElement("button");
     button.type = "button";
     button.textContent = system.knowledge_based_system_name;
@@ -2311,6 +2445,7 @@ function showBlank() {
 
 async function pickSystem(id, keepAddress) {
   state.systemId = id;
+  state.conceptId = null;
   state.filter = "";
   state.editingId = null;
   state.addingNew = false;
@@ -2336,8 +2471,25 @@ function showList(keepAddress) {
   $("bar").hidden = false;
   $("tools").hidden = false;
   drawTabs();
-  drawTerms();
+  dressTools(currentSystem());
+  drawItems();
   if (!keepAddress) syncAddress();
+}
+
+/* The bar over the list says what this kind of system holds. */
+function dressTools(system) {
+  const scheme = isScheme(system);
+  $("add-term").textContent = scheme ? "Add concept" : "Add term";
+  $("add-term").hidden = !scheme && !(system && typeOf(system.type).items);
+  $("read-doc").hidden = scheme || !(system && typeOf(system.type).items);
+  $("search").placeholder = scheme ? "Search concepts" : "Search terms";
+  $("search").title = (scheme ? "Search concepts" : "Search terms") + ". Press / to jump here.";
+}
+
+/* Draw whatever the open system holds: a table of terms or a tree of concepts. */
+function drawItems() {
+  if (isScheme(currentSystem())) drawConcepts();
+  else drawTerms();
 }
 
 /* ---------- what a knowledge system is for ---------- */
@@ -2464,7 +2616,9 @@ function drawTabs() {
 
   const onAbout = state.view === "about";
   const button = document.createElement("button");
-  button.textContent = onAbout ? (typeOf(system.type).items ? "Terms" : "Items") : "About";
+  button.textContent = onAbout
+    ? (typeOf(system.type).items ? "Terms" : typeOf(system.type).concepts ? "Concepts" : "Items")
+    : "About";
   button.title = onAbout
     ? "Back to the words in this list"
     : "What this knowledge system is for, and its history";
@@ -2578,6 +2732,8 @@ function drawSystemPage() {
       css: "long",
     })
   );
+
+  if (isScheme(system)) page.appendChild(levelsBlock(system));
 
   const history = document.createElement("section");
   history.innerHTML = "<h3>History</h3>";
@@ -2741,7 +2897,11 @@ function drawSystemHistory() {
             then: statusName(snapshot.lifecycle_status_id),
             now: statusName(now.lifecycle_status_id),
           },
-        ],
+        ].concat(
+          isScheme(now)
+            ? [{ label: "Levels", then: (snapshot.levels || []).join(" > "), now: (now.levels || []).join(" > ") }]
+            : []
+        ),
         onRestore:
           version.version_number === newest
             ? null
@@ -2840,9 +3000,10 @@ function changedFields(before, after) {
     ["long_description", "detailed description"],
     ["supported_language", "language"],
     ["lifecycle_status_id", "status"],
+    ["levels", "levels"],
   ];
   const moved = fields
-    .filter(([key]) => (before[key] || "") !== (after[key] || ""))
+    .filter(([key]) => JSON.stringify(before[key] || "") !== JSON.stringify(after[key] || ""))
     .map(([, label]) => label);
   if (!moved.length) return "No change";
   const words = moved.join(", ");
@@ -2878,8 +3039,17 @@ const listOnScreen = () => state.view === "list";
 
 async function loadTerms() {
   const system = currentSystem();
+  if (isScheme(system)) {
+    state.terms = [];
+    if (listOnScreen()) dressTools(system);
+    await loadConcepts();
+    return;
+  }
+  state.concepts = [];
+  state.tree = [];
   const holdsItems = typeOf(system.type).items;
   if (listOnScreen()) {
+    dressTools(system);
     $("no-items").hidden = holdsItems;
     $("add-term").hidden = !holdsItems;
     $("read-doc").hidden = !holdsItems;
@@ -3083,6 +3253,9 @@ async function deleteTerm(term) {
 
 async function openTerm(termId, keepAddress) {
   state.termId = termId;
+  $("term-back").innerHTML = icon("chevronLeft", 14) + "All terms";
+  $("term-delete").title = "Delete this term";
+  $("term-delete").setAttribute("aria-label", "Delete this term");
   state.view = "term";
   state.reportId = null;
   state.reportSystemId = null;
@@ -3431,6 +3604,29 @@ async function saveTermField(patch, frame) {
 }
 
 function drawHistory() {
+  const now = currentTerm() || {};
+  drawObjectHistory({
+    now,
+    fields: (snapshot) => [
+      { label: "Word", then: snapshot.word || "", now: now.word || "" },
+      { label: "Definition", then: snapshot.definition || "", now: now.definition || "" },
+      {
+        label: "Status",
+        then: statusName(snapshot.lifecycle_status_id),
+        now: statusName(now.lifecycle_status_id),
+      },
+    ],
+    changed: changedTermFields,
+    restore: restoreVersion,
+    redraw: drawHistory,
+    hint: "Read this version beside what the term says now",
+  });
+}
+
+/* The history table for one term or one concept: one row per version, newest
+   first. Open a row to read it beside what the thing says now, and put it back
+   from there. `spec` says which fields to compare and how to restore. */
+function drawObjectHistory(spec) {
   const box = state.termNodes && state.termNodes.history;
   if (!box) return;
   box.innerHTML = "";
@@ -3447,7 +3643,6 @@ function drawHistory() {
     "<thead><tr><th>V</th><th>When</th><th>Who</th><th>What changed</th><th></th></tr></thead>";
   const body = document.createElement("tbody");
   const newest = state.versions[state.versions.length - 1].version_number;
-  const now = currentTerm() || {};
 
   for (const version of state.versions.slice().reverse()) {
     let snapshot = {};
@@ -3459,7 +3654,7 @@ function drawHistory() {
     const open = state.openVersion === version.version_number;
     const tr = document.createElement("tr");
     tr.className = "pick" + (version.version_number === newest ? " now" : "") + (open ? " open" : "");
-    tr.title = "Read this version beside what the term says now";
+    tr.title = spec.hint;
 
     const number = document.createElement("td");
     number.className = "v";
@@ -3481,7 +3676,7 @@ function drawHistory() {
     }
 
     const what = document.createElement("td");
-    what.textContent = changedTermFields(before, snapshot);
+    what.textContent = spec.changed(before, snapshot);
 
     const action = document.createElement("td");
     action.className = "act";
@@ -3500,7 +3695,7 @@ function drawHistory() {
     tr.append(number, when, who, what, action);
     tr.onclick = () => {
       state.openVersion = open ? null : version.version_number;
-      drawHistory();
+      spec.redraw();
     };
     body.appendChild(tr);
 
@@ -3514,17 +3709,9 @@ function drawHistory() {
         version: version.version_number,
         when: whenText(version.changed_at),
         who: version.user_id,
-        fields: [
-          { label: "Word", then: snapshot.word || "", now: now.word || "" },
-          { label: "Definition", then: snapshot.definition || "", now: now.definition || "" },
-          {
-            label: "Status",
-            then: statusName(snapshot.lifecycle_status_id),
-            now: statusName(now.lifecycle_status_id),
-          },
-        ],
+        fields: spec.fields(snapshot),
         onRestore:
-          version.version_number === newest ? null : () => restoreVersion(version.version_number),
+          version.version_number === newest ? null : () => spec.restore(version.version_number),
       })
     );
     panel.appendChild(cell);
@@ -3559,6 +3746,743 @@ async function restoreVersion(versionNumber) {
     await openTerm(state.termId, true);
     toast("Restored version " + versionNumber);
   } catch (error) { toast(error.message, true); }
+}
+
+/* ---------- concept schemes ----------
+   A concept scheme is a tree. The list view draws it as an outline: one concept
+   on each row, set in by how deep it sits, with its level, its status, and the
+   start of its definition. A concept opens on a page of its own, with the same
+   rules as a term: boxes that save as you type, and a history you can restore
+   from. The server decides what may sit where; the editor only offers places
+   the server would take. */
+
+const isScheme = (system) => !!system && !!typeOf(system.type).concepts;
+const conceptById = (id) => state.concepts.find((c) => c.id === id);
+const currentConcept = () => conceptById(state.conceptId);
+const levelsOf = (system) => (system && system.levels) || [];
+
+/* The name of the level a concept sits at, or a plain depth when the scheme has
+   not named its levels. */
+function levelName(concept, system) {
+  return levelsOf(system)[concept.depth - 1] || "Level " + concept.depth;
+}
+
+/* How many levels a concept and everything under it fill. */
+function heightOf(concept) {
+  return 1 + Math.max(0, ...(concept.narrower || []).map(heightOf));
+}
+
+function branchIds(concept, out) {
+  out.add(concept.id);
+  for (const kid of concept.narrower || []) branchIds(kid, out);
+  return out;
+}
+
+/* True when something can be added under this concept. */
+function holdsMore(concept, system) {
+  const levels = levelsOf(system);
+  return !levels.length || concept.depth < levels.length;
+}
+
+/* Every place a concept could move to: the top, or any concept that is not in
+   its own branch and is high enough up that the whole branch still fits. */
+function placesFor(concept, system) {
+  const levels = levelsOf(system);
+  const own = concept ? branchIds(concept, new Set()) : new Set();
+  const height = concept ? heightOf(concept) : 1;
+  return state.concepts.filter(
+    (c) => !own.has(c.id) && (!levels.length || c.depth + height <= levels.length)
+  );
+}
+
+function flattenTree(nodes, out) {
+  for (const node of nodes) {
+    out.push(node);
+    flattenTree(node.narrower || [], out);
+  }
+  return out;
+}
+
+async function loadConcepts() {
+  const system = currentSystem();
+  state.tree = await api("GET", "/v1/knowledge-based-systems/" + system.id + "/tree");
+  state.concepts = flattenTree(state.tree, []);
+  if (listOnScreen()) drawConcepts();
+}
+
+function drawConcepts() {
+  const holder = $("tree");
+  holder.innerHTML = "";
+  const system = currentSystem();
+  if (!system) return;
+  const total = state.concepts.length;
+
+  /* A search keeps every concept that matches, and the concepts above it, so a
+     match is never cut off from its place in the tree. */
+  const needle = state.filter.trim().toLowerCase();
+  const matches = (c) =>
+    c.pref_label.toLowerCase().includes(needle) ||
+    (c.alt_labels || []).some((l) => l.toLowerCase().includes(needle)) ||
+    (c.definition || "").toLowerCase().includes(needle);
+  const keep = new Set();
+  let hits = total;
+  if (needle) {
+    hits = 0;
+    for (const concept of state.concepts) {
+      if (!matches(concept)) continue;
+      hits += 1;
+      for (let at = concept; at; at = at.broader_id ? conceptById(at.broader_id) : null) keep.add(at.id);
+    }
+  }
+
+  $("count").textContent =
+    needle && hits !== total ? hits + " of " + total : total + (total === 1 ? " concept" : " concepts");
+  if (listOnScreen()) {
+    holder.hidden = total === 0;
+    $("no-concepts").hidden = total !== 0;
+    $("no-match").hidden = !(total > 0 && needle && hits === 0);
+    $("table").hidden = true;
+    $("no-terms").hidden = true;
+    $("no-items").hidden = true;
+  }
+  if (!total) return;
+
+  const levels = levelsOf(system);
+  if (levels.length) {
+    const line = document.createElement("div");
+    line.className = "levels";
+    line.innerHTML = "<b>Levels:</b> ";
+    line.appendChild(document.createTextNode(levels.join(" > ")));
+    holder.appendChild(line);
+  }
+
+  const table = document.createElement("table");
+  table.innerHTML =
+    "<thead><tr><th>Concept</th><th>Level</th><th>Definition</th><th>Status</th>" +
+    '<th><span class="sr">Actions</span></th></tr></thead>';
+  const body = document.createElement("tbody");
+
+  const walk = (nodes) => {
+    for (const concept of nodes) {
+      if (needle && !keep.has(concept.id)) continue;
+      body.appendChild(conceptRow(concept, system, !!needle));
+      const shut = !needle && state.shutConcepts.has(concept.id);
+      if (!shut) walk(concept.narrower || []);
+    }
+  };
+  walk(state.tree);
+  table.appendChild(body);
+  holder.appendChild(table);
+}
+
+function conceptRow(concept, system, searching) {
+  const tr = document.createElement("tr");
+  tr.className = "pick";
+
+  const name = document.createElement("td");
+  name.className = "c";
+  const inner = document.createElement("div");
+  inner.className = "in";
+  inner.style.paddingLeft = (concept.depth - 1) * 20 + "px";
+  if ((concept.narrower || []).length && !searching) {
+    const shut = state.shutConcepts.has(concept.id);
+    const twist = document.createElement("button");
+    twist.className = "twist" + (shut ? " shut" : "");
+    twist.title = shut ? "Show what is under " + concept.pref_label : "Fold away what is under " + concept.pref_label;
+    twist.innerHTML = icon("chevronDown", 14);
+    twist.onclick = (event) => {
+      event.stopPropagation();
+      if (shut) state.shutConcepts.delete(concept.id);
+      else state.shutConcepts.add(concept.id);
+      drawConcepts();
+    };
+    inner.appendChild(twist);
+  } else {
+    const gap = document.createElement("span");
+    gap.className = "gap";
+    inner.appendChild(gap);
+  }
+  const words = document.createElement("span");
+  const link = document.createElement("a");
+  link.href = conceptAddress(system.id, concept.id);
+  link.textContent = concept.pref_label;
+  link.onclick = (event) => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    openConcept(concept.id);
+  };
+  words.appendChild(link);
+  if ((concept.alt_labels || []).length) {
+    const also = document.createElement("span");
+    also.className = "also";
+    also.textContent = "Also: " + concept.alt_labels.join(", ");
+    words.appendChild(also);
+  }
+  inner.appendChild(words);
+  name.appendChild(inner);
+
+  const level = document.createElement("td");
+  level.className = "l";
+  const pill = document.createElement("span");
+  pill.className = "pill";
+  pill.textContent = levelName(concept, system);
+  level.appendChild(pill);
+
+  const definition = document.createElement("td");
+  definition.className = "d";
+  const clamped = document.createElement("div");
+  clamped.className = "clamp";
+  if (concept.definition) clamped.textContent = concept.definition;
+  else clamped.innerHTML = '<span class="none">No definition yet</span>';
+  definition.appendChild(clamped);
+
+  const status = document.createElement("td");
+  status.className = "s";
+  status.appendChild(statusPill(concept.lifecycle_status_id));
+
+  const actions = document.createElement("td");
+  actions.className = "a";
+  if (holdsMore(concept, system)) {
+    const add = document.createElement("button");
+    add.className = "icon";
+    add.title = "Add a concept under " + concept.pref_label;
+    add.innerHTML = icon("cornerDownRight", 15);
+    add.onclick = (event) => { event.stopPropagation(); newConceptDialog(concept.id); };
+    actions.appendChild(add);
+  }
+  const remove = document.createElement("button");
+  remove.className = "icon danger";
+  remove.title = "Delete";
+  remove.innerHTML = icon("trash", 15);
+  remove.onclick = (event) => { event.stopPropagation(); deleteConcept(concept); };
+  actions.appendChild(remove);
+
+  tr.append(name, level, definition, status, actions);
+  tr.onclick = (event) => {
+    if (event.target.closest("a, button")) return;
+    openConcept(concept.id);
+  };
+  return tr;
+}
+
+/* A picker of places a concept can sit: the top, or under another concept. */
+function placePicker(concept, system, selected) {
+  const select = document.createElement("select");
+  const top = document.createElement("option");
+  top.value = "";
+  top.textContent = "Top of the tree" + (levelsOf(system).length ? " (" + levelsOf(system)[0] + ")" : "");
+  select.appendChild(top);
+  for (const place of placesFor(concept, system)) {
+    const option = document.createElement("option");
+    option.value = place.id;
+    option.textContent = "  ".repeat(place.depth - 1) + place.pref_label;
+    if (place.id === selected) option.selected = true;
+    select.appendChild(option);
+  }
+  if (!selected) top.selected = true;
+  return select;
+}
+
+function newConceptDialog(parentId, after) {
+  const system = currentSystem();
+  const wrap = document.createElement("div");
+
+  const field = (labelText, input, kind) => {
+    const box = document.createElement("div");
+    box.className = "field";
+    const label = document.createElement("label");
+    label.textContent = labelText;
+    if (kind) label.appendChild(counterFor(input, kind));
+    box.append(label, input);
+    return box;
+  };
+
+  const labelInput = document.createElement("input");
+  labelInput.placeholder = "Listen";
+  cap(labelInput, "label");
+
+  const defInput = document.createElement("textarea");
+  defInput.placeholder = "I can listen to an article.";
+  defInput.rows = 3;
+  defInput.style.cssText =
+    "width:100%;padding:8px 10px;border:1px solid var(--edge);border-radius:7px;resize:vertical";
+  cap(defInput, "definition");
+
+  const under = placePicker(null, system, parentId);
+  const status = fillStatuses(document.createElement("select"), statusId("draft"));
+
+  const two = document.createElement("div");
+  two.className = "two";
+  two.append(field("Under", under), field("Status", status));
+
+  wrap.append(
+    field("Preferred label", labelInput, "label"),
+    field("Definition", defInput, "definition"),
+    two
+  );
+  const note = document.createElement("p");
+  note.className = "note";
+  note.textContent = levelsOf(system).length
+    ? "Its level comes from where it sits: " + levelsOf(system).join(", then ") + "."
+    : "A short noun works best. You can add other names on its own page.";
+  wrap.appendChild(note);
+
+  openModal("New concept", wrap, "Add", async () => {
+    const label = labelInput.value.trim();
+    if (!label) { toast("Give it a preferred label.", true); labelInput.focus(); return; }
+    try {
+      const made = await api("POST", "/v1/knowledge-based-systems/" + system.id + "/concepts", {
+        pref_label: label,
+        definition: defInput.value.trim(),
+        broader_id: under.value || null,
+        lifecycle_status_id: status.value,
+      });
+      closeModal();
+      if (made.broader_id) state.shutConcepts.delete(made.broader_id);
+      await loadConcepts();
+      if (after) await after(made);
+      toast("Added " + label);
+    } catch (error) { toast(error.message, true); }
+  });
+}
+
+async function deleteConcept(concept) {
+  if (!concept) return false;
+  if (!confirm('Delete the concept "' + concept.pref_label + '"?')) return false;
+  try {
+    await api("DELETE", "/v1/knowledge-based-systems/" + state.systemId + "/concepts/" + concept.id);
+    const wasOpen = state.view === "concept" && state.conceptId === concept.id;
+    await loadConcepts();
+    if (wasOpen) showList();
+    toast("Deleted " + concept.pref_label);
+    return true;
+  } catch (error) {
+    toast(error.message, true);
+    return false;
+  }
+}
+
+/* ---------- one concept ---------- */
+
+async function openConcept(conceptId, keepAddress) {
+  state.conceptId = conceptId;
+  state.termId = null;
+  state.view = "concept";
+  state.reportId = null;
+  state.reportSystemId = null;
+  hidePanels();
+  $("bar").hidden = false;
+  $("term-bar").hidden = false;
+  $("concept-page").hidden = false;
+  $("term-back").innerHTML = icon("chevronLeft", 14) + "All concepts";
+  $("term-back").title = "Back to the whole tree";
+  $("term-delete").title = "Delete this concept";
+  $("term-delete").setAttribute("aria-label", "Delete this concept");
+  drawTabs();
+  state.versions = [];
+  state.openVersion = null;
+  drawConcept();
+  if (!keepAddress) syncAddress();
+  await loadConceptVersions();
+}
+
+async function loadConceptVersions() {
+  const conceptId = state.conceptId;
+  try {
+    state.versions = await api("GET", "/v1/objects/" + conceptId + "/versions");
+  } catch (error) {
+    state.versions = [];
+  }
+  if (state.view === "concept" && state.conceptId === conceptId) drawConceptHistory();
+}
+
+function drawConcept() {
+  const concept = currentConcept();
+  const system = currentSystem();
+  if (!concept || !system) { showList(); return; }
+  $("term-where").textContent = concept.pref_label;
+  const page = $("concept-page");
+  page.innerHTML = "";
+  page.appendChild(conceptDetail(concept, system));
+}
+
+/* Save one change to the open concept, then read the tree again so the level,
+   the rail, and the history all follow. */
+async function saveConceptField(patch) {
+  await api(
+    "PATCH",
+    "/v1/knowledge-based-systems/" + state.systemId + "/concepts/" + state.conceptId,
+    patch
+  );
+  await loadConcepts();
+  const concept = currentConcept();
+  if (concept) $("term-where").textContent = concept.pref_label;
+  await loadConceptVersions();
+}
+
+function conceptDetail(concept, system) {
+  const box = document.createElement("div");
+  state.termNodes = {};
+
+  const labelInput = document.createElement("input");
+  labelInput.className = "wordbox";
+  labelInput.value = concept.pref_label;
+  labelInput.setAttribute("aria-label", "The preferred label");
+  cap(labelInput, "label");
+  const labelSaved = document.createElement("span");
+  labelSaved.className = "saved";
+  const heading = document.createElement("h2");
+  heading.className = "word";
+  heading.appendChild(labelInput);
+  box.append(labelled("Preferred label", labelInput, "label", labelSaved), heading);
+  typeToSave(labelInput, "label", labelSaved, (value) => saveConceptField({ pref_label: value }));
+
+  box.appendChild(altLabelsBlock(concept));
+
+  const defInput = document.createElement("textarea");
+  defInput.value = concept.definition || "";
+  defInput.placeholder = "What this project means by this concept.";
+  defInput.setAttribute("aria-label", "The definition");
+  cap(defInput, "definition");
+  growToFit(defInput);
+  const defSaved = document.createElement("span");
+  defSaved.className = "saved";
+  const definition = document.createElement("div");
+  definition.className = "def";
+  definition.appendChild(defInput);
+  box.append(labelled("Definition", defInput, "definition", defSaved), definition);
+  typeToSave(defInput, "definition", defSaved, (value) => saveConceptField({ definition: value }));
+
+  const facts = document.createElement("div");
+  facts.className = "facts";
+
+  const levelCell = document.createElement("div");
+  const levelLabel = document.createElement("b");
+  levelLabel.textContent = "Level: ";
+  levelCell.append(levelLabel, document.createTextNode(levelName(concept, system)));
+  levelCell.title = "A level comes from where the concept sits. Move it to change it.";
+  facts.appendChild(levelCell);
+
+  const parent = concept.broader_id ? conceptById(concept.broader_id) : null;
+  const parentPill = document.createElement("span");
+  parentPill.className = "pill";
+  parentPill.textContent = parent ? parent.pref_label : "Top of the tree";
+  facts.appendChild(
+    factField({
+      label: "Under",
+      pill: parentPill,
+      title: "Move this concept",
+      editor: () => placePicker(concept, system, concept.broader_id),
+      save: (value) => saveConceptField({ broader_id: value || null }),
+      after: () => drawConcept(),
+    })
+  );
+
+  facts.appendChild(
+    factField({
+      label: "Status",
+      pill: statusPill(concept.lifecycle_status_id),
+      title: "Change the status of this concept",
+      editor: () => fillStatuses(document.createElement("select"), concept.lifecycle_status_id),
+      save: (value) => saveConceptField({ lifecycle_status_id: value }),
+      after: () => drawConcept(),
+    })
+  );
+
+  const inScheme = document.createElement("div");
+  const inLabel = document.createElement("b");
+  inLabel.textContent = "In: ";
+  const inLink = document.createElement("a");
+  inLink.href = addressOf(system.id, null);
+  inLink.textContent = system.knowledge_based_system_name;
+  inLink.onclick = (event) => { event.preventDefault(); showList(); };
+  inScheme.append(inLabel, inLink);
+  facts.appendChild(inScheme);
+
+  const idCell = document.createElement("div");
+  const idLabel = document.createElement("b");
+  idLabel.textContent = "Id: ";
+  const idCode = document.createElement("code");
+  idCode.textContent = concept.id;
+  idCell.append(idLabel, idCode);
+  facts.appendChild(idCell);
+  box.appendChild(facts);
+
+  // What sits directly under this concept, and a way to add one more.
+  const kidsHead = document.createElement("h3");
+  const kidsLabel = document.createElement("span");
+  kidsLabel.textContent = "Under this concept";
+  const spacer = document.createElement("span");
+  spacer.className = "spacer";
+  kidsHead.append(kidsLabel, spacer);
+  if (holdsMore(concept, system)) {
+    const add = document.createElement("button");
+    add.className = "btn ghost sm";
+    add.innerHTML = icon("plus", 13) + "Add under this";
+    add.onclick = () => newConceptDialog(concept.id, () => drawConcept());
+    kidsHead.appendChild(add);
+  }
+  const kids = document.createElement("div");
+  kids.className = "kids";
+  if (!(concept.narrower || []).length) {
+    const none = document.createElement("span");
+    none.className = "none";
+    none.textContent = holdsMore(concept, system)
+      ? "Nothing yet."
+      : "Nothing, and nothing can be: " + levelName(concept, system) + " is the last level.";
+    kids.appendChild(none);
+  }
+  for (const kid of concept.narrower || []) {
+    const link = document.createElement("a");
+    link.href = conceptAddress(system.id, kid.id);
+    link.textContent = kid.pref_label;
+    link.onclick = (event) => {
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      openConcept(kid.id);
+    };
+    kids.appendChild(link);
+  }
+  box.append(kidsHead, kids);
+
+  const historyHead = document.createElement("h3");
+  historyHead.textContent = "History";
+  const history = document.createElement("div");
+  history.className = "hist";
+  state.termNodes.history = history;
+  box.append(historyHead, history);
+  drawConceptHistory();
+  return box;
+}
+
+/* Other names for the same concept. Each is a tag with a cross to take it off,
+   and the box under them adds one more when you press Enter. Every change is
+   saved at once and written to the history. */
+function altLabelsBlock(concept) {
+  const wrap = document.createElement("div");
+  const labels = (concept.alt_labels || []).slice();
+  const most = state.limits.alt_labels || 0;
+
+  const head = document.createElement("h3");
+  const title = document.createElement("span");
+  title.textContent = "Other names";
+  const spacer = document.createElement("span");
+  spacer.className = "spacer";
+  const tally = document.createElement("span");
+  tally.className = "tally";
+  tally.textContent = labels.length + (most ? " of " + most : "");
+  const saved = document.createElement("span");
+  saved.className = "saved";
+  head.append(title, spacer, tally, saved);
+
+  const send = async (next, words) => {
+    saved.textContent = "Saving";
+    saved.className = "saved working";
+    try {
+      await saveConceptField({ alt_labels: next });
+      drawConcept();
+      toast(words);
+    } catch (error) {
+      saved.textContent = error.message;
+      saved.className = "saved bad";
+    }
+  };
+
+  const chips = document.createElement("div");
+  chips.className = "chips";
+  for (const label of labels) {
+    const chip = document.createElement("span");
+    chip.className = "chip";
+    chip.appendChild(document.createTextNode(label));
+    const remove = document.createElement("button");
+    remove.className = "icon tiny";
+    remove.title = "Take " + label + " off";
+    remove.setAttribute("aria-label", "Take " + label + " off");
+    remove.innerHTML = icon("x", 12);
+    remove.onclick = () => send(labels.filter((l) => l !== label), "Took " + label + " off");
+    chip.appendChild(remove);
+    chips.appendChild(chip);
+  }
+
+  const add = document.createElement("div");
+  add.className = "addname";
+  const input = document.createElement("input");
+  input.placeholder = labels.length ? "Add another name, then press Enter" : "Another name people use for it, then press Enter";
+  cap(input, "label");
+  input.disabled = !!most && labels.length >= most;
+  input.onkeydown = (event) => {
+    if (event.key !== "Enter") return;
+    event.preventDefault();
+    const value = input.value.trim();
+    if (!value) return;
+    if (labels.includes(value)) { toast(value + " is already here.", true); return; }
+    send(labels.concat([value]), "Added " + value);
+  };
+  add.append(input, metaFor(input, "label"));
+
+  wrap.append(head, chips, add);
+  return wrap;
+}
+
+function drawConceptHistory() {
+  const now = currentConcept() || {};
+  const parentName = (id) => {
+    if (!id) return "Top of the tree";
+    const parent = conceptById(id);
+    return parent ? parent.pref_label : "A concept that is gone";
+  };
+  drawObjectHistory({
+    now,
+    fields: (snapshot) => [
+      { label: "Preferred label", then: snapshot.pref_label || "", now: now.pref_label || "" },
+      {
+        label: "Other names",
+        then: (snapshot.alt_labels || []).join(", "),
+        now: (now.alt_labels || []).join(", "),
+      },
+      { label: "Definition", then: snapshot.definition || "", now: now.definition || "" },
+      { label: "Under", then: parentName(snapshot.broader_id), now: parentName(now.broader_id) },
+      {
+        label: "Status",
+        then: statusName(snapshot.lifecycle_status_id),
+        now: statusName(now.lifecycle_status_id),
+      },
+    ],
+    changed: (before, after) => {
+      if (!before) return "Made";
+      const fields = [
+        ["pref_label", "label"],
+        ["alt_labels", "other names"],
+        ["definition", "definition"],
+        ["broader_id", "place"],
+        ["lifecycle_status_id", "status"],
+      ];
+      const moved = fields
+        .filter(([key]) => JSON.stringify(before[key] || "") !== JSON.stringify(after[key] || ""))
+        .map(([, label]) => label);
+      if (!moved.length) return "No change";
+      const words = moved.join(", ");
+      return words.charAt(0).toUpperCase() + words.slice(1);
+    },
+    restore: restoreConceptVersion,
+    redraw: drawConceptHistory,
+    hint: "Read this version beside what the concept says now",
+  });
+}
+
+async function restoreConceptVersion(versionNumber) {
+  if (!confirm("Put this concept back to version " + versionNumber + "?")) return;
+  try {
+    await api("POST", "/v1/objects/" + state.conceptId + "/restore", { version_number: versionNumber });
+    state.openVersion = null;
+    await loadConcepts();
+    await openConcept(state.conceptId, true);
+    toast("Restored version " + versionNumber);
+  } catch (error) { toast(error.message, true); }
+}
+
+/* ---------- the levels of a concept scheme ----------
+   One box per level, top first. Each saves as you type, the same as every other
+   box. The server refuses a list that would leave a concept below the last
+   level, and the box says so. */
+
+function levelsBlock(system) {
+  const section = document.createElement("section");
+  const heading = document.createElement("h3");
+  const label = document.createElement("span");
+  label.textContent = "Levels";
+  const spacer = document.createElement("span");
+  spacer.className = "spacer";
+  const most = state.limits.levels || 0;
+  const names = levelsOf(system).slice();
+  const tally = document.createElement("span");
+  tally.className = "tally";
+  tally.textContent = names.length + (most ? " of " + most : "");
+  heading.append(label, spacer, tally);
+
+  const note = document.createElement("p");
+  note.className = "note";
+  note.textContent =
+    "Name the levels of the tree, top first, such as Component, Feature, and Subfeature. " +
+    "A concept's level comes from how deep it sits, and nothing can be added below the last " +
+    "level. With no levels, the tree can go as deep as you like.";
+  section.append(heading, note);
+
+  const put = async (list) => {
+    await api("PUT", "/v1/knowledge-based-systems/" + system.id + "/levels", { levels: list });
+    await loadSystems();
+    if (isScheme(currentSystem())) await loadConcepts();
+    // Levels are part of the scheme, so the change shows in its history.
+    try {
+      state.systemVersions = await api("GET", "/v1/objects/" + system.id + "/versions");
+      if (state.view === "about") drawSystemHistory();
+    } catch (error) {
+      // Saved. A history a moment out of date can wait.
+    }
+  };
+  const redraw = () => {
+    const fresh = currentSystem();
+    if (state.view === "about" && fresh) section.replaceWith(levelsBlock(fresh));
+  };
+
+  names.forEach((name, index) => {
+    const row = document.createElement("div");
+    row.className = "lrow";
+    const number = document.createElement("span");
+    number.className = "n";
+    number.textContent = index + 1;
+    const box = document.createElement("div");
+    box.className = "box";
+    const input = document.createElement("input");
+    input.value = name;
+    input.placeholder = ["Component", "Feature", "Subfeature"][index] || "Level " + (index + 1);
+    input.setAttribute("aria-label", "Name of level " + (index + 1));
+    cap(input, "name");
+    const saved = document.createElement("span");
+    saved.className = "saved";
+    box.append(input, metaFor(input, "name", saved));
+    typeToSave(input, "name", saved, async (value) => {
+      if (!value.trim()) throw new Error("Type a name, or take the level off.");
+      const next = names.slice();
+      next[index] = value.trim();
+      await put(next.filter((n) => n.trim()));
+      names[index] = value.trim();
+    });
+    const remove = document.createElement("button");
+    remove.className = "icon danger";
+    remove.title = "Take this level off";
+    remove.innerHTML = icon("x", 15);
+    remove.onclick = async () => {
+      const next = names.filter((_, at) => at !== index).filter((n) => n.trim());
+      try {
+        await put(next);
+        redraw();
+        toast("Levels saved");
+      } catch (error) { toast(error.message, true); }
+    };
+    row.append(number, box, remove);
+    section.appendChild(row);
+  });
+
+  const add = document.createElement("button");
+  add.className = "btn ghost sm";
+  add.innerHTML = icon("plus", 13) + "Add a level";
+  add.disabled = !!most && names.length >= most;
+  add.onclick = () => {
+    names.push("");
+    const holder = levelsBlockFrom(system, names);
+    section.replaceWith(holder);
+    const boxes = holder.querySelectorAll(".lrow input");
+    if (boxes.length) boxes[boxes.length - 1].focus();
+  };
+  section.appendChild(add);
+  return section;
+}
+
+/* The levels block with a list that is not saved yet, such as one with a new
+   empty box at the end. */
+function levelsBlockFrom(system, names) {
+  return levelsBlock(Object.assign({}, system, { levels: names }));
 }
 
 /* ---------- tools ----------
@@ -4238,18 +5162,20 @@ $("blank-new").onclick = newSystemDialog;
 $("who-button").onclick = () => askWho(false);
 $("title").onclick = () => showList();
 $("title").title = "Back to all the terms in this list";
-$("term-delete").onclick = () => deleteTerm(currentTerm());
+$("term-delete").onclick = () =>
+  state.view === "concept" ? deleteConcept(currentConcept()) : deleteTerm(currentTerm());
 $("term-back").innerHTML = icon("chevronLeft", 14) + "All terms";
 $("term-back").title = "Back to every word in this list";
 $("term-back").onclick = () => showList();
 
 $("add-term").onclick = () => {
+  if (isScheme(currentSystem())) { newConceptDialog(null); return; }
   state.addingNew = true;
   state.editingId = null;
   drawTerms();
 };
 
-$("search").oninput = (event) => { state.filter = event.target.value; drawTerms(); };
+$("search").oninput = (event) => { state.filter = event.target.value; drawItems(); };
 
 document.querySelectorAll("thead th.sortable").forEach((th) => {
   th.onclick = () => {
@@ -4263,9 +5189,22 @@ document.querySelectorAll("thead th.sortable").forEach((th) => {
 $("system-menu").onclick = (event) => {
   event.stopPropagation();
   const system = currentSystem();
+  const scheme = isScheme(system);
+  const entries = scheme
+    ? [
+        { text: "Open report", run: () => showReport("concepts", system.id) },
+        {
+          text: "Export as SKOS (Turtle)",
+          run: () => window.open("/v1/knowledge-based-systems/" + system.id + "/export.ttl", "_blank"),
+        },
+        { text: "Name the levels", run: () => showAbout() },
+      ]
+    : [
+        { text: "Read a document into this list", run: () => readInto(system.id) },
+        { text: "Open report", run: () => showReport("terms", system.id) },
+      ];
   openMenu(event.currentTarget, [
-    { text: "Read a document into this list", run: () => readInto(system.id) },
-    { text: "Open report", run: () => showReport("terms", system.id) },
+    ...entries,
     { text: "Rename", run: () => showAbout().then(focusName) },
     { sep: true },
     {
@@ -4291,10 +5230,15 @@ document.addEventListener("keydown", (event) => {
   const typing = event.target.tagName === "INPUT" || event.target.tagName === "TEXTAREA";
   if (event.key === "/" && !typing) {
     event.preventDefault();
-    if (state.view === "term") showList();
+    if (state.view === "term" || state.view === "concept") showList();
     $("search").focus();
   }
-  if (event.key === "Escape" && state.view === "term" && !typing && !document.querySelector(".veil")) {
+  if (
+    event.key === "Escape" &&
+    (state.view === "term" || state.view === "concept") &&
+    !typing &&
+    !document.querySelector(".veil")
+  ) {
     showList();
   }
   // Escape walks back out of a report: one report, every report, then the words.
