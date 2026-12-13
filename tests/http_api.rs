@@ -561,7 +561,7 @@ async fn http_states_and_holds_field_limits() {
         .all(|e| !e["summary"].as_str().unwrap().is_empty()));
 
     // Every documentation address serves the editor, old names included.
-    for path in ["/docs", "/docs/api", "/docs/glossary", "/docs/brand-kit", "/docs/brand-characters", "/docs/character-term", "/help", "/api"] {
+    for path in ["/docs", "/docs/api", "/docs/glossary", "/terms", "/terms/tire", "/docs/brand-kit", "/docs/brand-characters", "/docs/character-term", "/help", "/api"] {
         let page = app
             .clone()
             .oneshot(Request::get(path).body(Body::empty()).unwrap())

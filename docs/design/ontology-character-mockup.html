@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Conexus - ontology character mockup</title>
+<style>
+  body { font-family: -apple-system, "Segoe UI", sans-serif; background: #f4f6f9; color: #16202b; margin: 0; padding: 32px 40px; }
+  h1 { font-size: 22px; margin: 0 0 4px; } p { color: #6b7785; margin: 0 0 22px; max-width: 720px; line-height: 1.5; }
+  .row { display: flex; gap: 18px; flex-wrap: wrap; }
+  .tile { background: #fff; border: 1px solid #dde3ea; border-radius: 12px; padding: 16px; width: 320px; }
+  .tile svg { width: 100%; height: 350px; }
+  .tile b { display: block; font-size: 16px; margin-top: 6px; } .tile span { font-size: 13px; color: #6b7785; line-height: 1.45; }
+  .new { border: 2px solid #ff751f; }
+</style></head><body>
+<h1>The ontology character</h1>
+<p>The ontology is the king, the top of the family. It is the same book with the same face. It has the large crown, a royal cape, a sceptre in one hand and an orb in the other. Its page shows a web of terms: each term can link to each other term.</p>
+<div class="row" id="row"></div>
+<script>
+const PIC_BOOK =
+  '<path d="M62 168 v20 M98 168 v20 M52 190 h14 M94 190 h14" stroke="#0a4c86" stroke-width="5" stroke-linecap="round" fill="none"/>' +
+  '<rect x="30" y="40" width="100" height="130" rx="12" fill="#ffffff" stroke="#0a4c86" stroke-width="5"/>' +
+  '<path d="M30 52 a12 12 0 0 1 12 -12 h8 v130 h-8 a12 12 0 0 1 -12 -12 z" fill="#0a4c86"/>' +
+  '<circle cx="76" cy="84" r="5.5" fill="#16202b"/><circle cx="106" cy="84" r="5.5" fill="#16202b"/>' +
+  '<circle cx="78" cy="82" r="1.8" fill="#fff"/><circle cx="108" cy="82" r="1.8" fill="#fff"/>' +
+  '<circle cx="66" cy="98" r="6" fill="#ff751f" opacity="0.28"/><circle cx="116" cy="98" r="6" fill="#ff751f" opacity="0.28"/>' +
+  '<path d="M78 98 q13 13 26 0" fill="none" stroke="#16202b" stroke-width="4" stroke-linecap="round"/>';
+
+const PIC_SPARK = (x, y, k) =>
+  '<path transform="translate(' + x + " " + y + ") scale(" + k + ')" ' +
+  'd="M0 -9 L2.4 -2.4 L9 0 L2.4 2.4 L0 9 L-2.4 2.4 L-9 0 L-2.4 -2.4 Z" fill="#ff751f"/>';
+
+/* The crown of a prince: small and plain, with one jewel. SKOS is a step up
+   from a glossary, but it is not the top of the ladder. The large crown of a
+   king is kept for the ontology, when Conexus has that type. */
+const PIC_PRINCE =
+  '<g transform="rotate(-6 80 40)">' +
+  '<path d="M57 39 l-4 -17 l12 9 l15 -15 l15 15 l12 -9 l-4 17 z" fill="#f5b301" stroke="#b97f00" stroke-width="3" stroke-linejoin="round"/>' +
+  '<circle cx="80" cy="14" r="3.5" fill="#ff751f"/></g>';
+
+// The glossary: a word in dark, what it means in grey, and the arms down.
+const PIC_BEFORE =
+  PIC_BOOK +
+  '<path d="M62 124 h22 M62 138 h16 M62 152 h26" stroke="#16202b" stroke-width="4" stroke-linecap="round"/>' +
+  '<path d="M90 124 h28 M84 138 h34 M94 152 h24" stroke="#c9d1da" stroke-width="4" stroke-linecap="round"/>' +
+  '<path d="M30 110 q-16 8 -18 24 M130 110 q16 8 18 24" fill="none" stroke="#0a4c86" stroke-width="5" stroke-linecap="round"/>';
+
+// The sceptre that SKOS holds in its hand. It is the one thing that SKOS has
+// and the taxonomy does not.
+const PIC_SCEPTRE =
+  '<path d="M16 122 L3 58" stroke="#b97f00" stroke-width="7" stroke-linecap="round"/>' +
+  '<path d="M16 122 L3 58" stroke="#f5b301" stroke-width="3.5" stroke-linecap="round"/>' +
+  '<circle cx="2" cy="50" r="8.5" fill="#f5b301" stroke="#b97f00" stroke-width="3"/>' +
+  '<circle cx="2" cy="50" r="3" fill="#ff751f"/>';
+
+// A term: one small card. The blue band at the top holds the word.
+const PIC_TERM =
+  '<path d="M66 168 v18 M94 168 v18 M57 188 h13 M90 188 h13" stroke="#0a4c86" stroke-width="5" stroke-linecap="round" fill="none"/>' +
+  '<path d="M34 136 q-14 4 -16 18 M126 136 q14 4 16 18" stroke="#0a4c86" stroke-width="5" stroke-linecap="round" fill="none"/>' +
+  '<rect x="34" y="84" width="92" height="86" rx="12" fill="#ffffff" stroke="#0a4c86" stroke-width="5"/>' +
+  '<path d="M34 96 a12 12 0 0 1 12 -12 h68 a12 12 0 0 1 12 12 v12 h-92 z" fill="#0a4c86"/>' +
+  '<rect x="48" y="92" width="46" height="7" rx="3.5" fill="#ffffff"/>' +
+  '<circle cx="65" cy="130" r="5" fill="#16202b"/><circle cx="95" cy="130" r="5" fill="#16202b"/>' +
+  '<circle cx="66.8" cy="128.2" r="1.6" fill="#fff"/><circle cx="96.8" cy="128.2" r="1.6" fill="#fff"/>' +
+  '<circle cx="55" cy="143" r="5.5" fill="#ff751f" opacity="0.28"/><circle cx="105" cy="143" r="5.5" fill="#ff751f" opacity="0.28"/>' +
+  '<path d="M68 142 q12 11 24 0" fill="none" stroke="#16202b" stroke-width="4" stroke-linecap="round"/>';
+
+// A taxonomy: the same book with a small crown. The page shows a tree: one
+// parent term at the top and its children below.
+const PIC_NODE = (x, y, w, root) =>
+  '<rect x="' + (x - w / 2) + '" y="' + y + '" width="' + w + '" height="13" rx="6.5" fill="' +
+  (root ? "#0a4c86" : "#e8f0f8") + '" stroke="#0a4c86" stroke-width="2.5"/>';
+const PIC_TAXONOMY =
+  PIC_BOOK +
+  '<g transform="translate(80 40) scale(0.72) translate(-80 -40)">' + PIC_PRINCE + "</g>" +
+  '<path d="M30 108 q-20 -2 -26 -18 M130 108 q20 -2 26 -18" fill="none" stroke="#0a4c86" stroke-width="5" stroke-linecap="round"/>' +
+  '<path d="M90 126 v10 M64 148 v-12 h52 v12 M90 136 v12" fill="none" stroke="#0a4c86" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>' +
+  PIC_NODE(90, 113, 38, true) + PIC_NODE(64, 148, 22, false) + PIC_NODE(90, 148, 22, false) + PIC_NODE(116, 148, 22, false) +
+  PIC_SPARK(176, 44, 0.7);
+
+// A thesaurus: a second artifact, built on the taxonomy. The same book, crown
+// and tree, with a link between two terms that are related. It is the nerd of
+// the family: round glasses, a bow tie and a pencil.
+const PIC_THESAURUS =
+  PIC_BOOK +
+  '<g transform="translate(80 40) scale(0.72) translate(-80 -40)">' + PIC_PRINCE + "</g>" +
+  // round glasses
+  '<circle cx="76" cy="84" r="10.5" fill="none" stroke="#16202b" stroke-width="3.5"/>' +
+  '<circle cx="106" cy="84" r="10.5" fill="none" stroke="#16202b" stroke-width="3.5"/>' +
+  '<path d="M86.5 82 q4.5 -3 9 0 M65.5 82 L55 79 M116.5 82 L127 79" fill="none" stroke="#16202b" stroke-width="3.5" stroke-linecap="round"/>' +
+  // bow tie
+  '<path d="M91 116 l-10 -6 v12 z M91 116 l10 -6 v12 z" fill="#ff751f" stroke="#ff751f" stroke-width="2" stroke-linejoin="round"/>' +
+  '<circle cx="91" cy="116" r="3" fill="#b34a0c"/>' +
+  // arms: one on the hip, one up with a pencil
+  '<path d="M30 110 q-16 8 -18 24 M130 104 q18 -8 22 -26" fill="none" stroke="#0a4c86" stroke-width="5" stroke-linecap="round"/>' +
+  '<g transform="rotate(14 152 62)"><rect x="148" y="34" width="8" height="34" rx="2" fill="#f5b301" stroke="#b97f00" stroke-width="2.5"/>' +
+  '<path d="M148 34 l4 -9 l4 9 z" fill="#fff" stroke="#b97f00" stroke-width="2.5" stroke-linejoin="round"/>' +
+  '<rect x="148" y="64" width="8" height="6" rx="2" fill="#ff751f"/></g>' +
+  // the tree of the taxonomy, with a link between two terms that are related
+  '<path d="M91 141 v5 M68 152 v-6 h46 v6" fill="none" stroke="#0a4c86" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>' +
+  PIC_NODE(91, 128, 34, true) + PIC_NODE(68, 152, 24, false) + PIC_NODE(114, 152, 24, false) +
+  '<path d="M83 158.5 h16" stroke="#ff751f" stroke-width="3.5" stroke-linecap="round"/>' +
+  '<path d="M86 155 l-4 3.5 l4 3.5 M96 155 l4 3.5 l-4 3.5" fill="none" stroke="#ff751f" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>' +
+  PIC_SPARK(-14, 36, 0.8);
+
+// Promoted: the crown of a prince, a sceptre, the arms up, and a fixed name on each term.
+const PIC_AFTER =
+  PIC_BOOK +
+  PIC_PRINCE +
+  PIC_SCEPTRE +
+  '<path d="M30 104 q-18 -10 -22 -30 M130 104 q18 -10 22 -30" fill="none" stroke="#0a4c86" stroke-width="5" stroke-linecap="round"/>' +
+  '<rect x="58" y="114" width="64" height="15" rx="7.5" fill="#e8f0f8"/>' +
+  '<text x="90" y="125" text-anchor="middle" font-size="9.5" font-family="ui-monospace, Menlo, Consolas, monospace" fill="#0a4c86">car.engine</text>' +
+  '<rect x="58" y="133" width="54" height="15" rx="7.5" fill="#e8f0f8"/>' +
+  '<text x="85" y="144" text-anchor="middle" font-size="9.5" font-family="ui-monospace, Menlo, Consolas, monospace" fill="#0a4c86">car.tire</text>' +
+  '<rect x="58" y="152" width="48" height="13" rx="6.5" fill="#e8f0f8"/>' +
+  '<text x="82" y="162" text-anchor="middle" font-size="9" font-family="ui-monospace, Menlo, Consolas, monospace" fill="#0a4c86">car.car</text>' +
+  PIC_SPARK(-14, 30, 1) + PIC_SPARK(176, 44, 0.7) + PIC_SPARK(168, -6, 0.55);
+
+/* "before" is the glossary alone.
+   "both" is the two side by side with the Promote arrow, for a card.
+   "wide" is the same with a caption under each, for the help page.
+   "after" is the promoted one alone. */
+const PIC_NAME = (x, y, name) =>
+  '<text x="' + x + '" y="' + y + '" text-anchor="middle" font-size="26" font-weight="700" fill="#16202b">' + name + "</text>";
+
+
+const GOLD = "#f5b301", GOLD2 = "#b97f00", BLUE = "#0a4c86", ORANGE = "#ff751f", INK = "#16202b";
+const DOT = (x) => '<path d="M' + x + ' 180 v6" stroke="' + INK + '" stroke-width="3" stroke-linecap="round"/>';
+const PIC_ONTOLOGY =
+  // the cape, behind the book, with a white fur edge
+  '<path d="M26 62 Q-10 120 -4 176 H164 Q170 120 134 62 Z" fill="' + ORANGE + '" stroke="#c9521a" stroke-width="3" stroke-linejoin="round"/>' +
+  '<rect x="-8" y="173" width="176" height="19" rx="9.5" fill="#fff" stroke="#c9d1da" stroke-width="3"/>' +
+  DOT(8) + DOT(30) + DOT(130) + DOT(152) +
+  PIC_BOOK +
+  // the large crown of the king
+  '<path d="M46 38 L40 4 L60 20 L80 -10 L100 20 L120 4 L114 38 Z" fill="' + GOLD + '" stroke="' + GOLD2 + '" stroke-width="3" stroke-linejoin="round"/>' +
+  '<rect x="44" y="28" width="72" height="14" rx="4" fill="' + GOLD + '" stroke="' + GOLD2 + '" stroke-width="3"/>' +
+  '<circle cx="60" cy="35" r="3.5" fill="' + ORANGE + '"/><circle cx="80" cy="35" r="4" fill="' + BLUE + '"/><circle cx="100" cy="35" r="3.5" fill="' + ORANGE + '"/>' +
+  '<circle cx="40" cy="3" r="4.5" fill="' + GOLD + '" stroke="' + GOLD2 + '" stroke-width="2.5"/><circle cx="120" cy="3" r="4.5" fill="' + GOLD + '" stroke="' + GOLD2 + '" stroke-width="2.5"/>' +
+  '<circle cx="80" cy="-12" r="5.5" fill="' + ORANGE + '" stroke="' + GOLD2 + '" stroke-width="2.5"/>' +
+  // arms: the sceptre on one side, the orb on the other
+  '<path d="M30 104 q-18 -10 -22 -30 M130 108 q16 0 24 10" fill="none" stroke="' + BLUE + '" stroke-width="5" stroke-linecap="round"/>' +
+  PIC_SCEPTRE +
+  '<path d="M158 104 v-12 M153 97 h10" stroke="' + GOLD2 + '" stroke-width="3.5" stroke-linecap="round"/>' +
+  '<circle cx="158" cy="118" r="13" fill="' + GOLD + '" stroke="' + GOLD2 + '" stroke-width="3"/>' +
+  '<path d="M145.5 118 h25 M158 105.5 v12.5" stroke="' + GOLD2 + '" stroke-width="2.5"/>' +
+  // the page: a web of terms. Each term can link to each other term.
+  '<path d="M90 124 L66 154 M90 124 L116 154 M90 124 V140" fill="none" stroke="' + BLUE + '" stroke-width="3" stroke-linecap="round"/>' +
+  '<path d="M66 154 H116 M66 154 L91 141 L116 154" fill="none" stroke="' + ORANGE + '" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>' +
+  '<circle cx="90" cy="122" r="7.5" fill="' + BLUE + '"/>' +
+  '<circle cx="66" cy="154" r="7" fill="#e8f0f8" stroke="' + BLUE + '" stroke-width="2.5"/><circle cx="116" cy="154" r="7" fill="#e8f0f8" stroke="' + BLUE + '" stroke-width="2.5"/>' +
+  '<circle cx="91" cy="141" r="5.5" fill="#fff" stroke="' + ORANGE + '" stroke-width="2.5"/>' +
+  PIC_SPARK(-26, 14, 1) + PIC_SPARK(188, 60, 0.8) + PIC_SPARK(170, -8, 0.6) + PIC_SPARK(-30, 150, 0.55);
+const tile = (svg, name, about, isNew) =>
+  '<div class="tile' + (isNew ? " new" : "") + '"><svg viewBox="-55 -40 270 290">' + svg + PIC_NAME(80, 236, name) + "</svg><b>" + name + "</b><span>" + about + "</span></div>";
+document.getElementById("row").innerHTML =
+  tile(PIC_AFTER, "SKOS", "For comparison: the prince, with the smaller crown and a sceptre.") +
+  tile(PIC_ONTOLOGY, "Ontology", "The king: the large crown with three jewels, an orange cape with a white fur edge, a sceptre and an orb. The page shows a web of terms.", true);
+</script></body></html>

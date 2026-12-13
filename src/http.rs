@@ -15,7 +15,7 @@ use crate::models::{
     LIMIT_API_KEY, LIMIT_BASE_URL, LIMIT_CONCEPT_ID, LIMIT_DEFINITION, LIMIT_DESCRIPTION,
     LIMIT_DOCUMENT, LIMIT_LANGUAGE, LIMIT_LONG_DESCRIPTION, LIMIT_MODEL, LIMIT_NAME,
     LIMIT_NAMESPACE, LIMIT_NOTATION, LIMIT_PREFIX, LIMIT_USER, LIMIT_WORD,
-    TYPE_CONTROLLED_VOCABULARY,
+    TYPE_SKOS,
 };
 use crate::report::{ReportFragment, ReportHeader, REPORTS};
 use crate::store::Conexus;
@@ -71,7 +71,7 @@ impl IntoResponse for ConexusError {
             // The request made sense, and the list as it stands will not take
             // it: it is already promoted, or not promoted yet, or the name is
             // in use.
-            ConexusError::NotControlledVocabulary
+            ConexusError::NotSkos
             | ConexusError::AlreadyPromoted
             | ConexusError::ConceptIdTaken(_)
             | ConexusError::ConceptIdFixed
@@ -121,7 +121,7 @@ pub type ItemCreate = NewTerm;
 pub type ItemPatch = TermPatch;
 
 /// Promote a list to the next knowledge type. `to` says which type. Today
-/// there is one answer: `controlled-vocabulary`.
+/// there is one answer: `skos`.
 #[derive(Deserialize)]
 pub struct PromoteBody {
     pub to: String,
@@ -308,7 +308,7 @@ pub const ENDPOINTS: &[Endpoint] = &[
         method: "POST",
         path: "/v1/knowledge-based-systems/{id}/items",
         group: "Terms",
-        summary: "Add a term. Body: word, definition, and optional lifecycle_status_id. On a controlled vocabulary also optional concept_id, notation and alt_labels. With no concept_id, one is made from the word.",
+        summary: "Add a term. Body: word, definition, and optional lifecycle_status_id. On a SKOS list also optional concept_id, notation and alt_labels. With no concept_id, one is made from the word.",
         body: "{\n  \"word\": \"Tire\",\n  \"definition\": \"The rubber covering on a wheel that meets the road.\"\n}",
     },
     Endpoint {
@@ -322,7 +322,7 @@ pub const ENDPOINTS: &[Endpoint] = &[
         method: "PATCH",
         path: "/v1/knowledge-based-systems/{id}/items/{itemId}",
         group: "Terms",
-        summary: "Change the word, the definition, or the status. On a controlled vocabulary also the notation and alt_labels. The concept id cannot change.",
+        summary: "Change the word, the definition, or the status. On a SKOS list also the notation and alt_labels. The concept id cannot change.",
         body: "{\n  \"definition\": \"A rubber cover on a wheel.\"\n}",
     },
     Endpoint {
@@ -336,14 +336,14 @@ pub const ENDPOINTS: &[Endpoint] = &[
         method: "POST",
         path: "/v1/knowledge-based-systems/{id}/promote",
         group: "Knowledge systems",
-        summary: "Promote a glossary to a controlled vocabulary. Send dry_run true first: it changes nothing and answers with the concept id of every term and every problem that blocks the promotion. Body: to, namespace, prefix, and optional concept_ids and dry_run.",
-        body: "{\n  \"to\": \"controlled-vocabulary\",\n  \"namespace\": \"https://example.com/vocab/workshop/\",\n  \"prefix\": \"workshop\",\n  \"dry_run\": true\n}",
+        summary: "Promote a glossary to a SKOS list. Send dry_run true first: it changes nothing and answers with the concept id of every term and every problem that blocks the promotion. Body: to, namespace, prefix, and optional concept_ids and dry_run.",
+        body: "{\n  \"to\": \"skos\",\n  \"namespace\": \"https://example.com/vocab/workshop/\",\n  \"prefix\": \"workshop\",\n  \"dry_run\": true\n}",
     },
     Endpoint {
         method: "GET",
         path: "/v1/knowledge-based-systems/{id}/export?format=turtle",
         group: "Knowledge systems",
-        summary: "A controlled vocabulary as a SKOS file in Turtle.",
+        summary: "A SKOS list as a SKOS file in Turtle.",
         body: "",
     },
     Endpoint {
@@ -481,8 +481,8 @@ pub fn router(state: AppState) -> Router {
             "/v1/knowledge-based-systems/{system_id}/import",
             post(import_terms),
         )
-        // The step up from a glossary to a controlled vocabulary, and the
-        // SKOS file a controlled vocabulary can be read as.
+        // The step up from a glossary to a SKOS list, and the
+        // SKOS file a SKOS list can be read as.
         .route(
             "/v1/knowledge-based-systems/{system_id}/promote",
             post(promote_system),
@@ -520,6 +520,8 @@ pub fn router(state: AppState) -> Router {
         .route("/docs", get(editor))
         .route("/docs/{topic}", get(editor))
         .route("/api/{group}", get(editor))
+        .route("/terms", get(editor))
+        .route("/terms/{word}", get(editor))
         .route("/tools", get(editor))
         .route("/tools/{tool}", get(editor))
         .route("/k/{system_id}/import", get(editor))
@@ -743,7 +745,7 @@ async fn delete_item(
 
 /* ---------- promotion and export ---------- */
 
-/// Promote a glossary to a controlled vocabulary, or say what that would do.
+/// Promote a glossary to a SKOS list, or say what that would do.
 ///
 /// A dry run answers 200 with the preview, problems and all, and changes
 /// nothing. A real promotion answers 200 with the promoted list. It answers
@@ -758,10 +760,11 @@ async fn promote_system(
     let db = state.db.lock().expect("db lock");
     // An unknown list is not found, whatever else the body says.
     db.get_system(&system_id)?;
-    if body.to != TYPE_CONTROLLED_VOCABULARY {
+    // The old id of the type, controlled-vocabulary, is still accepted.
+    if crate::models::current_type_id(&body.to) != TYPE_SKOS {
         return Err(ConexusError::Invalid(
             "to",
-            format!("a list can be promoted to {TYPE_CONTROLLED_VOCABULARY} and to nothing else yet"),
+            format!("a list can be promoted to {TYPE_SKOS} and to nothing else yet"),
         ));
     }
     let request = PromotionRequest {
@@ -772,11 +775,11 @@ async fn promote_system(
     if body.dry_run {
         return Ok(Json(db.preview_promotion(&system_id, &request)?).into_response());
     }
-    let system = db.promote_to_controlled_vocabulary(&system_id, &request, author.as_deref())?;
+    let system = db.promote_to_skos(&system_id, &request, author.as_deref())?;
     Ok(Json(system).into_response())
 }
 
-/// A controlled vocabulary as a file. Turtle is the one format, and it is
+/// A SKOS list as a file. Turtle is the one format, and it is
 /// what you get when no format is named.
 async fn export_system(
     State(state): State<AppState>,

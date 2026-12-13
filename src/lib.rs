@@ -1,6 +1,6 @@
 //! Conexus: a local knowledge-based system library.
-//! The first knowledge type is a glossary. The second is a controlled
-//! vocabulary, which a glossary is promoted to.
+//! The first knowledge type is a glossary. A glossary with a tree is a
+//! taxonomy. Each of them can be promoted to a SKOS list.
 
 pub mod error;
 pub mod extract;
@@ -17,7 +17,7 @@ pub use models::{
     KnowledgeBasedSystem, LifecycleStatus, NewTerm, PromotionPreview, PromotionProblem,
     PromotionRequest, ProposedConcept, Term, TermPatch, TestData, VersionRow,
     LIFECYCLE_DEPRECATION_ID, LIFECYCLE_DRAFT_ID, LIFECYCLE_PUBLISHED_ID,
-    TYPE_CONTROLLED_VOCABULARY, TYPE_GLOSSARY,
+    TYPE_SKOS, TYPE_GLOSSARY,
 };
 pub use report::{ReportFragment, ReportHeader, ReportInfo, ReportOutput, ReportScope, REPORTS};
 pub use store::{default_db_path, Conexus};
@@ -38,7 +38,7 @@ mod tests {
     #[test]
     fn creates_database_and_schema() {
         let (conexus, _dir) = open_temp();
-        assert_eq!(conexus.schema_version().unwrap(), 8);
+        assert_eq!(conexus.schema_version().unwrap(), 9);
         let statuses = conexus.list_lifecycle_statuses().unwrap();
         let names: Vec<_> = statuses
             .iter()
@@ -192,7 +192,7 @@ mod tests {
         let conexus = Conexus::open_path(&path).unwrap();
         conexus.seed_lookups().unwrap();
         assert!(path.exists());
-        assert_eq!(conexus.schema_version().unwrap(), 8);
+        assert_eq!(conexus.schema_version().unwrap(), 9);
     }
 
     /// A database from before the glossary got its name holds the old type
@@ -223,11 +223,55 @@ DELETE FROM schema_migrations WHERE version >= 7;
             system.id
         };
         let conexus = Conexus::open_path(&path).unwrap();
-        assert_eq!(conexus.schema_version().unwrap(), 8);
+        assert_eq!(conexus.schema_version().unwrap(), 9);
         assert_eq!(conexus.get_system(&id).unwrap().system_type, TYPE_GLOSSARY);
         let versions = conexus.list_versions(&id).unwrap();
         assert!(!versions.is_empty());
         assert!(versions.iter().all(|v| v.state_json.contains(r#""type":"glossary""#)));
+    }
+
+    /// A database from before the promoted type was called SKOS holds the old
+    /// type id. Opening it moves the list and its saved versions to the new id.
+    #[test]
+    fn old_skos_type_id_is_moved_when_a_database_opens() {
+        use crate::models::{PromotionRequest, TYPE_SKOS};
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("old.sqlite");
+        let id = {
+            let conexus = Conexus::open_path(&path).unwrap();
+            conexus.seed_lookups().unwrap();
+            let system = conexus
+                .create_system("Old", "", TYPE_GLOSSARY, "en", LIFECYCLE_DRAFT_ID, None)
+                .unwrap();
+            conexus
+                .promote_to_skos(
+                    &system.id,
+                    &PromotionRequest {
+                        namespace: "https://example.com/vocab/old/".into(),
+                        prefix: "old".into(),
+                        ..PromotionRequest::default()
+                    },
+                    None,
+                )
+                .unwrap();
+            // Put the database back to how it was before the rename.
+            conexus
+                .conn
+                .execute_batch(
+                    r#"
+UPDATE knowledge_based_system SET type = 'controlled-vocabulary';
+UPDATE version SET state_json = replace(state_json, '"type":"skos"', '"type":"controlled-vocabulary"');
+DELETE FROM schema_migrations WHERE version = 9;
+"#,
+                )
+                .unwrap();
+            system.id
+        };
+        let conexus = Conexus::open_path(&path).unwrap();
+        assert_eq!(conexus.schema_version().unwrap(), 9);
+        assert_eq!(conexus.get_system(&id).unwrap().system_type, TYPE_SKOS);
+        let versions = conexus.list_versions(&id).unwrap();
+        assert!(versions.iter().all(|v| !v.state_json.contains("controlled-vocabulary")));
     }
 
     /// A caller that still sends the old id gets a glossary.
@@ -238,6 +282,47 @@ DELETE FROM schema_migrations WHERE version >= 7;
             .create_system("Old caller", "", "terms-list", "en", LIFECYCLE_DRAFT_ID, None)
             .unwrap();
         assert_eq!(system.system_type, TYPE_GLOSSARY);
+    }
+
+    /// A thesaurus is made directly, holds terms, and keeps its type when a
+    /// term gets a parent.
+    #[test]
+    fn a_thesaurus_is_made_directly_and_keeps_its_type() {
+        use crate::models::{TermPatch, TYPE_THESAURUS};
+        let (conexus, _dir) = open_temp();
+        let system = conexus
+            .create_system("Car words", "", TYPE_THESAURUS, "en", LIFECYCLE_DRAFT_ID, None)
+            .unwrap();
+        assert_eq!(system.system_type, TYPE_THESAURUS);
+        let car = conexus
+            .create_term(&system.id, "Car", "A road vehicle.", LIFECYCLE_DRAFT_ID, None)
+            .unwrap();
+        let engine = conexus
+            .create_term(&system.id, "Engine", "Makes the power.", LIFECYCLE_DRAFT_ID, None)
+            .unwrap();
+        conexus
+            .update_term_with(
+                &system.id,
+                &engine.id,
+                &TermPatch { parent_id: Some(car.id.clone()), ..TermPatch::default() },
+                None,
+            )
+            .unwrap();
+        assert_eq!(conexus.get_system(&system.id).unwrap().system_type, TYPE_THESAURUS);
+
+        // A thesaurus holds the other words people use for a term.
+        let named = conexus
+            .update_term_with(
+                &system.id,
+                &car.id,
+                &TermPatch {
+                    alt_labels: Some(vec!["Automobile".to_string()]),
+                    ..TermPatch::default()
+                },
+                None,
+            )
+            .unwrap();
+        assert_eq!(named.alt_labels, vec!["Automobile".to_string()]);
     }
 
     /// A glossary becomes a taxonomy when the first term gets a parent, and
@@ -292,7 +377,7 @@ DELETE FROM schema_migrations WHERE version >= 7;
     /// the SKOS file names the parent as the broader concept.
     #[test]
     fn a_promoted_taxonomy_keeps_its_tree() {
-        use crate::models::{NewTerm, PromotionRequest, TYPE_CONTROLLED_VOCABULARY, TYPE_TAXONOMY};
+        use crate::models::{NewTerm, PromotionRequest, TYPE_SKOS, TYPE_TAXONOMY};
         let (conexus, _dir) = open_temp();
         let system = conexus
             .create_system("Car parts", "", TYPE_GLOSSARY, "en", LIFECYCLE_DRAFT_ID, None)
@@ -318,7 +403,7 @@ DELETE FROM schema_migrations WHERE version >= 7;
             .is_err());
 
         let promoted = conexus
-            .promote_to_controlled_vocabulary(
+            .promote_to_skos(
                 &system.id,
                 &PromotionRequest {
                     namespace: "https://example.com/vocab/car/".into(),
@@ -328,7 +413,7 @@ DELETE FROM schema_migrations WHERE version >= 7;
                 None,
             )
             .unwrap();
-        assert_eq!(promoted.system_type, TYPE_CONTROLLED_VOCABULARY);
+        assert_eq!(promoted.system_type, TYPE_SKOS);
         let turtle = conexus.export_turtle(&system.id).unwrap();
         assert!(turtle.contains("skos:broader car:car"), "{turtle}");
         assert!(turtle.contains("skos:hasTopConcept car:car .") || turtle.contains("skos:hasTopConcept car:car\n"), "{turtle}");

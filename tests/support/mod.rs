@@ -43,7 +43,7 @@ fn from_error(error: ConexusError) -> Fault {
         ConexusError::NotFound => Fault::NotFound,
         ConexusError::NotGlossary
         | ConexusError::DuplicateWord
-        | ConexusError::NotControlledVocabulary
+        | ConexusError::NotSkos
         | ConexusError::AlreadyPromoted
         | ConexusError::PromotionBlocked(_)
         | ConexusError::ConceptIdTaken(_)
@@ -390,7 +390,7 @@ impl Api {
             Api::Library { db, .. } => {
                 // The library names the target in the function, and REST names
                 // it in the body. Any other target is refused either way.
-                if pick(&body, "to") != Some(conexus::TYPE_CONTROLLED_VOCABULARY) {
+                if pick(&body, "to") != Some(conexus::TYPE_SKOS) {
                     db.get_system(system).map_err(from_error)?;
                     return Err(Fault::Refused);
                 }
@@ -406,7 +406,7 @@ impl Api {
                         .map(|preview| serde_json::to_value(preview).unwrap())
                         .map_err(from_error)
                 } else {
-                    db.promote_to_controlled_vocabulary(system, &request, Some(self.user()))
+                    db.promote_to_skos(system, &request, Some(self.user()))
                         .map(|row| serde_json::to_value(row).unwrap())
                         .map_err(from_error)
                 }
@@ -422,7 +422,7 @@ impl Api {
         }
     }
 
-    /// A controlled vocabulary as a SKOS file in Turtle.
+    /// A SKOS list as a SKOS file in Turtle.
     pub async fn export_turtle(&self, system: &str) -> Result<String, Fault> {
         match self {
             Api::Library { db, .. } => db.export_turtle(system).map_err(from_error),

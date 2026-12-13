@@ -18,12 +18,12 @@ pub enum ConexusError {
     NotFound,
     #[error("this system does not hold terms")]
     NotGlossary,
-    /// Something only a controlled vocabulary can do was asked of a list that
+    /// Something only a SKOS list can do was asked of a list that
     /// has not been promoted.
-    #[error("this list is not a controlled vocabulary. Promote it first")]
-    NotControlledVocabulary,
+    #[error("this list is not a SKOS list. Promote it first")]
+    NotSkos,
     /// Promotion only goes up, and only once.
-    #[error("this list is already a controlled vocabulary")]
+    #[error("this list is already a SKOS list")]
     AlreadyPromoted,
     /// A promotion that still has problems. The preview inside names each one.
     #[error("the promotion is blocked: {}", blocked_summary(.0))]

@@ -7,9 +7,10 @@ info:
     The HTTP binary has no authentication. Any local process can call it.
     The first knowledge type is the glossary. Its type id is glossary.
     Items on a glossary are terms (official word plus definition). A glossary is promoted to a
-    controlled-vocabulary, which adds a namespace and a prefix to the list and
+    SKOS list, which adds a namespace and a prefix to the list and
     a concept_id, a notation and alt_labels to each term. A
-    controlled-vocabulary is not created directly, and it is never demoted.
+    SKOS list is not created directly, and it is never demoted. Its type id is
+    skos. The old id, controlled-vocabulary, is still accepted.
     Every system carries namespace and prefix, and every item carries
     concept_id, notation and alt_labels. On a glossary they are null, null,
     null, null and an empty array.
@@ -43,15 +44,15 @@ paths:
                   type: string
                   example: glossary
                   description: >
-                    Only glossary. The old id, terms-list, is still accepted
-                    and makes a glossary. A controlled-vocabulary is made by
+                    glossary or thesaurus. The old id, terms-list, is still accepted
+                    and makes a glossary. A SKOS list is made by
                     promotion, so this type is refused with 400.
                 supported_language: { type: string, maxLength: 32, example: en }
                 lifecycle_status_id: { type: string }
       responses:
         "201":
           description: Created
-        "400": { description: "A field is blank or longer than its limit, or the type is controlled-vocabulary" }
+        "400": { description: "A field is blank or longer than its limit, or the type is skos" }
 
   /v1/knowledge-based-systems/{systemId}:
     parameters:
@@ -114,7 +115,7 @@ paths:
         "404": { description: Not found }
         "409": { description: System does not hold terms }
     post:
-      summary: Create an item (a term on a glossary or a controlled vocabulary)
+      summary: Create an item (a term on a glossary or a SKOS list)
       requestBody:
         required: true
         content:
@@ -131,7 +132,7 @@ paths:
                   maxLength: 120
                   pattern: "^[a-z][a-z0-9_]*$"
                   description: >
-                    Controlled vocabulary only. Left out, Conexus makes one
+                    SKOS only. Left out, Conexus makes one
                     from the word, so "Bank transaction" becomes
                     bank_transaction. Unique in the list, fixed after the term
                     is made, and never used again, even after the term is
@@ -140,14 +141,14 @@ paths:
                   type: string
                   maxLength: 160
                   description: >
-                    Controlled vocabulary only. Left out, it is the prefix, a
+                    SKOS only. Left out, it is the prefix, a
                     dot, and the concept_id.
                 alt_labels:
                   type: array
                   maxItems: 20
                   items: { type: string, maxLength: 120 }
                   description: >
-                    Controlled vocabulary only. Other names for the term. One
+                    SKOS only. Other names for the term. One
                     may not repeat the word of its own term or the word of
                     another term in the list.
       responses:
@@ -193,12 +194,12 @@ paths:
                 notation:
                   type: string
                   maxLength: 160
-                  description: Controlled vocabulary only. Blank takes the notation off.
+                  description: SKOS only. Blank takes the notation off.
                 alt_labels:
                   type: array
                   maxItems: 20
                   items: { type: string, maxLength: 120 }
-                  description: Controlled vocabulary only. The whole list. It replaces the one that was there.
+                  description: SKOS only. The whole list. It replaces the one that was there.
       responses:
         "200": { description: Updated, content: { application/json: { schema: { $ref: "#/components/schemas/Item" } } } }
         "400": { description: A field is blank or longer than its limit }
@@ -253,7 +254,7 @@ paths:
         required: true
         schema: { type: string }
     post:
-      summary: Put a batch of terms on a glossary or a controlled vocabulary
+      summary: Put a batch of terms on a glossary or a SKOS list
       description: >
         A term with no item id is created as a draft, because a word taken out
         of a document is a suggestion and only a person publishes. A term with
@@ -306,7 +307,7 @@ paths:
         required: true
         schema: { type: string }
     post:
-      summary: Promote a glossary to a controlled vocabulary
+      summary: Promote a glossary to a SKOS list
       description: >
         Promotion changes the list in place. The list keeps its id and every
         item keeps its id. No lifecycle status changes. It is a saved change:
@@ -323,7 +324,7 @@ paths:
               type: object
               required: [to, namespace, prefix]
               properties:
-                to: { type: string, enum: [controlled-vocabulary] }
+                to: { type: string, enum: [skos] }
                 namespace:
                   type: string
                   maxLength: 400
@@ -353,11 +354,11 @@ paths:
                 oneOf:
                   - $ref: "#/components/schemas/PromotionPreview"
                   - $ref: "#/components/schemas/System"
-        "400": { description: The value of "to" is not controlled-vocabulary }
+        "400": { description: The value of "to" is not skos }
         "404": { description: Not found }
         "409":
           description: >
-            The list is already a controlled vocabulary, or a problem blocks
+            The list is already a SKOS list, or a problem blocks
             the promotion. When blocked, the body is the preview plus an
             "error" field.
 
@@ -371,7 +372,7 @@ paths:
         name: format
         schema: { type: string, enum: [turtle, ttl], default: turtle }
     get:
-      summary: A controlled vocabulary as SKOS in Turtle
+      summary: A SKOS list as a Turtle file
       description: >
         The list is a skos:ConceptScheme and each term is a skos:Concept.
         Labels and definitions carry the language tag from supported_language.
@@ -383,7 +384,7 @@ paths:
               schema: { type: string }
         "400": { description: The format is not known }
         "404": { description: Not found }
-        "409": { description: The system is not a controlled vocabulary }
+        "409": { description: The system is not a SKOS list }
 
   /v1/tools:
     get:
@@ -679,7 +680,7 @@ components:
         knowledge_based_system_name: { type: string }
         description: { type: string }
         long_description: { type: string }
-        type: { type: string, enum: [glossary, controlled-vocabulary] }
+        type: { type: string, enum: [glossary, skos] }
         supported_language: { type: string }
         lifecycle_status_id: { type: string }
         namespace: { type: [string, "null"], description: Null on a glossary }

@@ -1,12 +1,12 @@
-//! The controlled vocabulary: the knowledge type after the glossary.
+//! The SKOS list: the knowledge type after the glossary.
 //!
 //! A glossary is a word and a definition. That is enough for people. When
 //! other software uses the words, it needs a fixed, unique name for each one.
-//! A controlled vocabulary adds that: the list gets a namespace, and every
+//! A SKOS list adds that: the list gets a namespace, and every
 //! term gets a concept id. It follows W3C SKOS. The list is a
 //! `skos:ConceptScheme` and each term is a `skos:Concept`.
 //!
-//! A glossary is promoted to a controlled vocabulary. Promotion changes the
+//! A glossary is promoted to a SKOS list. Promotion changes the
 //! list in place, it only goes up, and it happens once.
 
 use std::collections::BTreeMap;
@@ -18,7 +18,7 @@ use crate::models::{
     KnowledgeBasedSystem, PromotionPreview, PromotionProblem, PromotionRequest, ProposedConcept,
     Term, LIMIT_CONCEPT_ID, LIMIT_NAMESPACE, LIMIT_PREFIX, OBJECT_KNOWLEDGE_BASED_SYSTEM,
     OBJECT_TERM, PROBLEM_CONCEPT_ID, PROBLEM_NAMESPACE, PROBLEM_PREFIX, PROBLEM_SAME_CONCEPT_ID,
-    PROBLEM_SAME_WORD, PROBLEM_UNKNOWN_ITEM, TYPE_CONTROLLED_VOCABULARY, TYPE_GLOSSARY, TYPE_TAXONOMY,
+    PROBLEM_SAME_WORD, PROBLEM_UNKNOWN_ITEM, TYPE_SKOS, TYPE_GLOSSARY, TYPE_TAXONOMY,
 };
 use crate::store::Conexus;
 
@@ -39,7 +39,7 @@ fn is_plain_id(value: &str) -> bool {
     chars.all(|ch| ch.is_ascii_lowercase() || ch.is_ascii_digit() || ch == '_')
 }
 
-/// Is this a namespace a controlled vocabulary can have? It must be an
+/// Is this a namespace a SKOS list can have? It must be an
 /// absolute http or https address that ends in `/` or `#`, because the address
 /// of a term is the namespace with the concept id put straight on the end.
 pub fn check_namespace(namespace: &str) -> std::result::Result<(), String> {
@@ -87,7 +87,7 @@ pub fn check_namespace(namespace: &str) -> std::result::Result<(), String> {
     Ok(())
 }
 
-/// Is this a prefix a controlled vocabulary can have?
+/// Is this a prefix a SKOS list can have?
 pub fn check_prefix(prefix: &str) -> std::result::Result<(), String> {
     if prefix.is_empty() {
         return Err("The prefix is empty. Give a short name, such as parts".into());
@@ -182,7 +182,7 @@ impl Conexus {
         request: &PromotionRequest,
     ) -> Result<PromotionPreview> {
         let system = self.get_system(system_id)?;
-        if system.system_type == TYPE_CONTROLLED_VOCABULARY {
+        if system.system_type == TYPE_SKOS {
             return Err(ConexusError::AlreadyPromoted);
         }
         // A taxonomy is a glossary with a tree. It is promoted the same way,
@@ -308,7 +308,7 @@ impl Conexus {
 
         Ok(PromotionPreview {
             system_id: system.id,
-            to: TYPE_CONTROLLED_VOCABULARY.to_string(),
+            to: TYPE_SKOS.to_string(),
             namespace,
             prefix,
             concepts,
@@ -317,7 +317,7 @@ impl Conexus {
         })
     }
 
-    /// Promote a glossary to a controlled vocabulary.
+    /// Promote a glossary to a SKOS list.
     ///
     /// The list changes in place. It keeps its id and its terms keep their
     /// ids, so nothing that points at them breaks. No status changes: a draft
@@ -325,7 +325,7 @@ impl Conexus {
     /// term get a new version with the name of whoever did it. If anything
     /// blocks the promotion, nothing is written and the error holds the
     /// preview that names each problem.
-    pub fn promote_to_controlled_vocabulary(
+    pub fn promote_to_skos(
         &self,
         system_id: &str,
         request: &PromotionRequest,
@@ -342,7 +342,7 @@ impl Conexus {
             "UPDATE knowledge_based_system SET type = ?1, namespace = ?2, prefix = ?3
              WHERE id = ?4",
             params![
-                TYPE_CONTROLLED_VOCABULARY,
+                TYPE_SKOS,
                 preview.namespace,
                 preview.prefix,
                 system_id
@@ -371,17 +371,17 @@ impl Conexus {
 
     /* ---------- export ---------- */
 
-    /// A controlled vocabulary as a SKOS file in Turtle. The list is the
+    /// A SKOS list as a SKOS file in Turtle. The list is the
     /// concept scheme. A term with no parent is a concept at the top of it. A
     /// term with a parent names the parent as its broader concept. Labels and definitions carry the language of the
     /// list.
     pub fn export_turtle(&self, system_id: &str) -> Result<String> {
         let system = self.get_system(system_id)?;
         let (Some(namespace), Some(prefix)) = (&system.namespace, &system.prefix) else {
-            return Err(ConexusError::NotControlledVocabulary);
+            return Err(ConexusError::NotSkos);
         };
-        if system.system_type != TYPE_CONTROLLED_VOCABULARY {
-            return Err(ConexusError::NotControlledVocabulary);
+        if system.system_type != TYPE_SKOS {
+            return Err(ConexusError::NotSkos);
         }
         let mut concepts: Vec<(String, Term)> = self
             .list_terms(system_id)?

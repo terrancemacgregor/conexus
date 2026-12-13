@@ -6,7 +6,9 @@ Conexus is an embeddable open source library. It sits in front of a local knowle
 
 A knowledge type is a way of organizing and structuring information for the semantic web. There are many knowledge types. The first one Conexus implements is a **glossary**: a flat set of agreed terms, with no relationships between them. A term inside it is an official word plus a definition. In the API the type id is `glossary`. The old id, `terms-list`, still works when you make a list.
 
-The second one is a **controlled vocabulary**. A glossary is promoted to one. It is still a flat list, but the list has a namespace and each term has a fixed id, so software can name a term and not only read it. It follows W3C SKOS.
+A glossary where a term has a parent is a **taxonomy**. To give a term a parent, click the tree button on its row. The glossary becomes a taxonomy with the first parent, and it is a glossary again when no term has a parent.
+
+A glossary or a taxonomy is promoted to a **SKOS list**. The list gets a namespace and each term gets a fixed id, so software can name a term and not only read it. A tree stays a tree. It follows W3C SKOS. This type was called a controlled vocabulary before; the old type id, `controlled-vocabulary`, still works.
 
 Conexus also includes a reporting engine that turns what you have written into branded output, such as training material and glossaries.
 
@@ -90,7 +92,8 @@ conexus listening on http://127.0.0.1:8787 (no authentication). db=/path/to/cone
 | Say what a system is for | Open it and click the pencil on the strip under the toolbar. It saves as you type |
 | Write the detailed description | Open the **About** tab. It has no practical limit, and every save is versioned with your name |
 | Open one | Click its name in the left rail |
-| See the logo, the characters and the colours | Click **Brand kit** at the bottom of the left rail |
+| See every term in every list | Click **Terms** at the top of the left rail. Type in the search box to filter the list. Click a term to see each list that holds it |
+| See the logo, the characters and the colours | Click your name at the bottom of the left rail, then **Brand kit** |
 | Hide a whole group | Click the group name, such as **Glossaries** |
 | Make the left rail wider or narrower | Drag the right edge of the rail. Double-click the edge to go back to the usual width |
 | Hide the left rail | Click the arrow next to the logo. The group icons stay, so you can still get back |
@@ -148,15 +151,15 @@ Times are stored in UTC and shown in the time zone of the browser reading them. 
 
 The editor opens read-only, so you can look up a word without anything getting in the way. Editing appears only on the row you are changing. Inside a row, `Enter` saves and `Escape` cancels.
 
-The left rail groups systems by type, so a glossary sits under **Glossaries** and a controlled vocabulary sits under **Controlled vocabularies**. The editor is built the same way the API is: when the API gains a type, the type gets its own group in the rail, its own card in the **+** dialog, and its own page in the documentation.
+The left rail groups systems by type, so a glossary sits under **Glossaries** and a SKOS list sits under **SKOS lists**. The editor is built the same way the API is: when the API gains a type, the type gets its own group in the rail, its own card in the **+** dialog, and its own page in the documentation.
 
-### Promote a glossary to a controlled vocabulary
+### Promote a glossary to a SKOS list
 
 Open a glossary and click **Promote**. Type the namespace and the prefix. The dialog shows the concept id that each term will get, and every problem that blocks the promotion. You can change each concept id there. Nothing changes until you click **Promote** in the dialog.
 
-Promotion changes the list in place, so the list and its terms keep their ids. It only goes up: there is no way back to a glossary. After promotion, **Export SKOS** gives the list as a Turtle file. The documentation in the editor has a page on this, at `/docs/controlled-vocabulary`.
+Promotion changes the list in place, so the list and its terms keep their ids. It only goes up: there is no way back to a glossary. After promotion, **Export SKOS** gives the list as a Turtle file. The documentation in the editor has a page on this, at `/docs/skos`.
 
-The **Tutorial** button at the bottom of the left rail shows it step by step. Every word the tutorial shows is in one file, [src/ui/tutorial.md](src/ui/tutorial.md), so you can rewrite the words and change no code. When Conexus runs from source, save the file and load the page again to see the change. The tutorial makes a practice list and takes you through a promotion one click at a time: the namespace, the prefix, two problems to fix, the promotion, and the export. The practice list is a short list of car parts. The tutorial changes only that list. The list stays after the tutorial, so you can look at it later, and the next run of the tutorial replaces it.
+Click your name at the bottom of the left rail, then **Tutorial**. The tutorial shows it step by step. Every word the tutorial shows is in one file, [src/ui/tutorial.md](src/ui/tutorial.md), so you can rewrite the words and change no code. When Conexus runs from source, save the file and load the page again to see the change. The tutorial makes a practice list and takes you through a promotion one click at a time: the namespace, the prefix, two problems to fix, the promotion, and the export. The practice list is a short list of car parts. The tutorial changes only that list. The list stays after the tutorial, so you can look at it later, and the next run of the tutorial replaces it.
 
 ### Limits
 
@@ -317,8 +320,8 @@ curl http://127.0.0.1:8787/v1/knowledge-based-systems/$SYSTEM_ID/report
 | `GET /v1/knowledge-based-systems/{id}/report` | Branded HTML for one list |
 | `GET /v1/reports/overview` | Branded HTML for every list |
 | `POST /v1/knowledge-based-systems/{id}/import` | Put a batch of terms on a list. New ones land as drafts |
-| `POST /v1/knowledge-based-systems/{id}/promote` | Promote a glossary to a controlled vocabulary. Send `"dry_run": true` first to see what it will do |
-| `GET /v1/knowledge-based-systems/{id}/export?format=turtle` | A controlled vocabulary as SKOS in Turtle |
+| `POST /v1/knowledge-based-systems/{id}/promote` | Promote a glossary to a SKOS list. Send `"dry_run": true` first to see what it will do |
+| `GET /v1/knowledge-based-systems/{id}/export?format=turtle` | A SKOS list as a Turtle file |
 | `POST /v1/tools/extract` | Read a document and say what it defines. Writes nothing |
 | `GET /v1/tools/extract/config` | Which model this machine calls. Read only: change it with `conexus model set` |
 | `GET /v1/objects/{objectId}/versions` | List every saved version of one object, oldest first |

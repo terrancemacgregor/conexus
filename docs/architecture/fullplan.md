@@ -12,12 +12,12 @@ Conexus is an embeddable open-source library. It sits in front of a local knowle
 
 A knowledge type is a way of organizing and structuring information for the semantic web.  While there are many types of knowledge, the first knowledge type that we will implement is a glossary type. A term is an official word plus a definition. The type id in the API and in the database is `glossary`. This type was called a terms list before, with the id `terms-list`. A caller that still sends the old id gets a glossary, and a database that holds it is moved over when it is opened. 
 
-The knowledge types make a ladder. Each type adds one thing to the type before it. A list moves up one step at a time and never moves down.
+The knowledge types make a ladder. Each type adds one thing to the type before it.
 
 1. Glossary: a word plus a definition. Done.
-2. Controlled vocabulary: adds a namespace, and a fixed id for each term. Still a flat list. Follows W3C SKOS. Done.
-3. Taxonomy: adds parent and child links. Not built.
-4. Thesaurus: adds related terms and links to other vocabularies. Not built.
+2. Taxonomy: adds a tree. A term can have a parent in the same list. Nobody makes a taxonomy directly. A glossary becomes a taxonomy when the first term gets a parent, and it is a glossary again when the last parent is removed. The type id is `taxonomy`. Done.
+3. Thesaurus: adds links between related terms. Not built.
+4. SKOS: adds a namespace, and a fixed id for each term. A glossary or a taxonomy is promoted to it, and a tree stays a tree (`skos:broader` in the Turtle file). Follows W3C SKOS. A promotion never moves down. The type id is `skos`. This type was called a controlled vocabulary before, with the id `controlled-vocabulary`. That name is the general name for every list of agreed terms, so it was wrong for one step. A caller that still sends the old id gets SKOS, and a database that holds it is moved over when it is opened. Done.
 5. Ontology: adds formal classes and properties. Not built.
 
 The library includes a reporting engine for generating branded outputs like training materials and glossaries.
@@ -60,10 +60,10 @@ A container. Fields:
 
 - `id` (uuid_v4) 
 - `knowledge_based_system_name` (string) 
-- `type` (`glossary` or `controlled-vocabulary`)
+- `type` (`glossary` or `skos`)
 - `supported_language`  (example: en for english)
-- `namespace` (controlled vocabulary only. An absolute http or https address that ends in `/` or `#`. Set by promotion and never changed after that)
-- `prefix` (controlled vocabulary only. Lowercase letters, digits and underscores, and the first one is a letter)
+- `namespace` (SKOS list only. An absolute http or https address that ends in `/` or `#`. Set by promotion and never changed after that)
+- `prefix` (SKOS list only. Lowercase letters, digits and underscores, and the first one is a letter)
 
 ## LifeCycle Status
 Both knowledge base systems and their deliverables will use life cycle status ID.  It is a common status throughout many published objects.
@@ -73,14 +73,14 @@ Both knowledge base systems and their deliverables will use life cycle status ID
 ## Versioning
 We version every item, not only knowledge-based systems. Terms, systems, and later types all use one `version` table. Each change gets a row with the object id, object type, version number, timestamp, the full state stored as a JSON blob, and an optional user ID.
 
-### Term  KnowledgeBasedSystem (only when `type` is `glossary` or `controlled-vocabulary`)
+### Term  KnowledgeBasedSystem (only when `type` is `glossary` or `skos`)
 
 - `id` (uuid_v4)
 - `word` (official word, unique inside that system)
 - `definition` (what this project means by that word)
 - `lifecycle_status_id`
 
-A term on a controlled vocabulary also has:
+A term on a SKOS list also has:
 
 - `concept_id` (same character rule as the prefix, unique inside that system. It comes from the word: "Bank transaction" gives `bank_transaction`. It never changes, and it is never used again, even after its term is deleted)
 - `notation` (optional. Starts as the prefix, a dot, and the concept id)
@@ -88,7 +88,7 @@ A term on a controlled vocabulary also has:
 
 ### Promotion
 
-A controlled vocabulary is not created directly. A glossary is promoted to one.
+A SKOS list is not created directly. A glossary is promoted to one.
 
 - Promotion changes the list in place. The list keeps its id and every term keeps its id.
 - Promotion is a saved change. The list and every term get a new version with the name of the user.
@@ -117,8 +117,8 @@ Behavior:
 - Create, read, update, delete items inside a knowledge-based system
 - If the knowledge-based system type does not support items, item routes return 409. 
 - Missing knowledge-based system or item returns 404.
-- Promote a glossary to a controlled vocabulary, with a dry run. A second promotion, or a blocked one, returns 409.
-- Export a controlled vocabulary as SKOS in Turtle. Labels and definitions carry the language of the list.
+- Promote a glossary to a SKOS list, with a dry run. A second promotion, or a blocked one, returns 409.
+- Export a SKOS list as a Turtle file. Labels and definitions carry the language of the list.
 
 
 

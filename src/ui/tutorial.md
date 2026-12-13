@@ -32,7 +32,7 @@ A promotion makes a glossary ready for software. In the picture, the glossary ge
 
 You do each step yourself on a practice glossary of car parts. Your glossaries stay the same.
 
-You can stop at any time. To come back, click Tutorial at the bottom of the bar on the left.
+You can stop at any time. To come back, click your name at the bottom of the bar on the left, then click Tutorial.
 
 ## glossary
 title: This is a glossary
@@ -50,7 +50,7 @@ A glossary is good for people. Software needs more: a name for each term that do
 
 SKOS is a web standard for lists of terms. It gives each term a permanent name.
 
-To promote a glossary is to change it to SKOS. Conexus calls a SKOS list a controlled vocabulary.
+To promote a glossary is to change it to SKOS. The result is a SKOS list.
 
 ## practice
 title: Your practice glossary
@@ -118,7 +118,7 @@ You cannot undo a promotion. Before you promote one of your glossaries, read eac
 ## promoted
 title: The glossary has its crown
 
-The list is now a controlled vocabulary. Find it below Controlled vocabularies in the bar on the left.
+The list is now a SKOS list. Find it below SKOS lists in the bar on the left.
 
 Each term now shows its code below the word, such as car.engine. Software uses this code.
 

@@ -10,7 +10,7 @@ use crate::models::{
     LIFECYCLE_PUBLISHED, LIFECYCLE_PUBLISHED_ID, LIMIT_ALT_LABEL, LIMIT_ALT_LABELS,
     LIMIT_DEFINITION, LIMIT_DESCRIPTION, LIMIT_LANGUAGE, LIMIT_LONG_DESCRIPTION, LIMIT_NAME,
     LIMIT_NOTATION, LIMIT_WORD, OBJECT_KNOWLEDGE_BASED_SYSTEM, OBJECT_TERM,
-    TYPE_CONTROLLED_VOCABULARY, TYPE_GLOSSARY, TYPE_TAXONOMY,
+    TYPE_SKOS, TYPE_GLOSSARY, TYPE_TAXONOMY, TYPE_THESAURUS,
 };
 use crate::vocabulary::{check_concept_id, concept_id_from_word, same_label};
 
@@ -231,7 +231,7 @@ impl Conexus {
             current = 5;
         }
         if current < 6 {
-            // The controlled vocabulary. A promoted list gets a namespace and a
+            // The SKOS list. A promoted list gets a namespace and a
             // prefix, and each of its terms gets a fixed concept id, a notation
             // and other names. A glossary has none of these, so the new
             // columns start empty and nothing that exists changes.
@@ -287,6 +287,23 @@ CREATE INDEX term_parent_id ON term (system_id, parent_id);
             )?;
             self.conn
                 .execute("INSERT INTO schema_migrations (version) VALUES (8)", [])?;
+            current = 8;
+        }
+        if current < 9 {
+            // The promoted type is called SKOS now, and its type id is `skos`.
+            // Lists promoted before this carry the old id,
+            // `controlled-vocabulary`, in their row and in every saved
+            // version. Move both over.
+            self.conn.execute_batch(
+                r#"
+UPDATE knowledge_based_system SET type = 'skos' WHERE type = 'controlled-vocabulary';
+UPDATE version
+   SET state_json = replace(state_json, '"type":"controlled-vocabulary"', '"type":"skos"')
+ WHERE object_type = 'knowledge-based-system';
+"#,
+            )?;
+            self.conn
+                .execute("INSERT INTO schema_migrations (version) VALUES (9)", [])?;
         }
         Ok(())
     }
@@ -490,13 +507,13 @@ FROM knowledge_based_system_version
         optional("description", description, LIMIT_DESCRIPTION)?;
         needed("language", language, LIMIT_LANGUAGE)?;
         let system_type = crate::models::current_type_id(system_type);
-        // A controlled vocabulary needs a namespace and a concept id for every
+        // A SKOS list needs a namespace and a concept id for every
         // term, and promotion is the one place that sets them. So it is never
         // made directly.
-        if system_type == TYPE_CONTROLLED_VOCABULARY {
+        if system_type == TYPE_SKOS {
             return Err(ConexusError::Invalid(
                 "type",
-                "a controlled vocabulary is not made directly. Make a glossary, then promote it"
+                "a SKOS list is not made directly. Make a glossary, then promote it"
                     .into(),
             ));
         }
@@ -622,7 +639,7 @@ FROM knowledge_based_system_version
     }
 
     /// The system, if it is a type that holds terms. Both a glossary and a
-    /// controlled vocabulary do.
+    /// SKOS list do.
     pub(crate) fn require_holds_terms(&self, system_id: &str) -> Result<KnowledgeBasedSystem> {
         let system = self.get_system(system_id)?;
         if !holds_terms(&system.system_type) {
@@ -631,8 +648,8 @@ FROM knowledge_based_system_version
         Ok(system)
     }
 
-    /// Add a term with a word, a definition and a status. On a controlled
-    /// vocabulary the term gets a concept id made from its word.
+    /// Add a term with a word, a definition and a status. On a SKOS list the
+    /// term gets a concept id made from its word.
     pub fn create_term(
         &self,
         system_id: &str,
@@ -655,7 +672,7 @@ FROM knowledge_based_system_version
 
     /// Add a term, with everything a caller may say about it.
     ///
-    /// A term on a controlled vocabulary must have a concept id. A caller that
+    /// A term on a SKOS list must have a concept id. A caller that
     /// sends none gets one made from the word. A concept id that is in use, or
     /// that a deleted term had, is refused.
     pub fn create_term_with(
@@ -676,7 +693,7 @@ FROM knowledge_based_system_version
         let mut concept_id: Option<String> = None;
         let mut notation: Option<String> = None;
         let mut alt_labels: Vec<String> = Vec::new();
-        if system.system_type == TYPE_CONTROLLED_VOCABULARY {
+        if system.system_type == TYPE_SKOS {
             let chosen = match filled(new.concept_id.as_deref()) {
                 Some(sent) => {
                     check_concept_id(sent)
@@ -700,8 +717,14 @@ FROM knowledge_based_system_version
             alt_labels = clean_alt_labels(new.alt_labels.as_deref().unwrap_or(&[]))?;
             self.check_labels(system_id, None, &new.word, &alt_labels)?;
             concept_id = Some(chosen);
-        } else if new.concept_id.is_some() || new.notation.is_some() || new.alt_labels.is_some() {
-            return Err(ConexusError::NotControlledVocabulary);
+        } else if new.concept_id.is_some() || new.notation.is_some() {
+            return Err(ConexusError::NotSkos);
+        } else if system.system_type == TYPE_THESAURUS {
+            // A thesaurus holds the other words people use for a term.
+            alt_labels = clean_alt_labels(new.alt_labels.as_deref().unwrap_or(&[]))?;
+            self.check_labels(system_id, None, &new.word, &alt_labels)?;
+        } else if new.alt_labels.is_some() {
+            return Err(ConexusError::NotSkos);
         }
         let parent_id = filled(new.parent_id.as_deref()).map(str::to_string);
         if let Some(parent_id) = &parent_id {
@@ -811,7 +834,7 @@ FROM knowledge_based_system_version
     /// Change a term, with everything a caller may change. Only the fields
     /// that are sent change.
     ///
-    /// The notation and the other names exist only on a controlled vocabulary.
+    /// The notation and the other names exist only on a SKOS list.
     /// The concept id is fixed: sending the one the term already has is fine,
     /// and sending a different one is refused.
     pub fn update_term_with(
@@ -823,17 +846,19 @@ FROM knowledge_based_system_version
     ) -> Result<Term> {
         let system = self.require_holds_terms(system_id)?;
         let current = self.get_term(system_id, term_id)?;
-        let vocabulary = system.system_type == TYPE_CONTROLLED_VOCABULARY;
+        let vocabulary = system.system_type == TYPE_SKOS;
         if let Some(value) = &patch.word {
             needed("word", value, LIMIT_WORD)?;
         }
         if let Some(value) = &patch.definition {
             needed("definition", value, LIMIT_DEFINITION)?;
         }
-        if !vocabulary
-            && (patch.concept_id.is_some() || patch.notation.is_some() || patch.alt_labels.is_some())
+        // A SKOS list and a thesaurus hold other names for a term.
+        let names = vocabulary || system.system_type == TYPE_THESAURUS;
+        if (!vocabulary && (patch.concept_id.is_some() || patch.notation.is_some()))
+            || (!names && patch.alt_labels.is_some())
         {
-            return Err(ConexusError::NotControlledVocabulary);
+            return Err(ConexusError::NotSkos);
         }
         if let Some(sent) = &patch.concept_id {
             if filled(Some(sent)) != current.concept_id.as_deref() {
@@ -857,7 +882,7 @@ FROM knowledge_based_system_version
             None => current.alt_labels.clone(),
             Some(sent) => clean_alt_labels(sent)?,
         };
-        if vocabulary && (patch.word.is_some() || patch.alt_labels.is_some()) {
+        if names && (patch.word.is_some() || patch.alt_labels.is_some()) {
             self.check_labels(system_id, Some(term_id), word, &alt_labels)?;
         }
         let parent_id = match &patch.parent_id {
@@ -956,7 +981,7 @@ FROM knowledge_based_system_version
 
     /// Keep the type of a list true to its terms. A glossary where a term has
     /// a parent is a taxonomy. A taxonomy where no term has a parent is a
-    /// glossary again. A controlled vocabulary keeps its type: it may have a
+    /// glossary again. A SKOS list keeps its type: it may have a
     /// tree or not.
     fn sync_tree_type(&self, system_id: &str, user_id: Option<&str>) -> Result<()> {
         let system = self.get_system(system_id)?;
@@ -985,7 +1010,7 @@ FROM knowledge_based_system_version
     }
 
     /// Delete a term. The terms below it move up to its parent, or to the top
-    /// of the tree if it had none. On a controlled vocabulary its concept id stays in the
+    /// of the tree if it had none. On a SKOS list its concept id stays in the
     /// list of used ids, so no other term can ever take it.
     pub fn delete_term(
         &self,
@@ -1049,7 +1074,7 @@ FROM knowledge_based_system_version
         Ok(())
     }
 
-    /// The concept id Conexus suggests for a word on a controlled vocabulary:
+    /// The concept id Conexus suggests for a word on a SKOS list:
     /// the word in lowercase with underscores, and a number on the end if that
     /// id was used before. A word with nothing to make an id from is refused,
     /// and the caller must send one.
@@ -1209,7 +1234,7 @@ FROM knowledge_based_system_version
             OBJECT_TERM => {
                 let term: Term = serde_json::from_str(&state_json)?;
                 let system = self.require_holds_terms(&term.system_id)?;
-                let vocabulary = system.system_type == TYPE_CONTROLLED_VOCABULARY;
+                let vocabulary = system.system_type == TYPE_SKOS;
                 // A restore puts back what that version held: the word, the
                 // definition, the status and the other names. A version from
                 // before promotion held no other names, so the term goes back

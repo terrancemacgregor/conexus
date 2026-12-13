@@ -15,7 +15,7 @@ draw them, you keep them consistent, and you keep the brand kit correct.
   promotion picture". The constants start with `PIC_`.
 - The line icons are in `src/ui/index.html`, in the `ICONS` list.
 - The brand kit page is in `src/ui/index.html`, in the function `docBrandKit`.
-  A person opens it with the Brand kit button at the bottom of the left rail,
+  A person clicks the name at the bottom of the left rail, then Brand kit,
   or at the address `/docs/brand-kit`.
 - The logo files are in `src/ui`: `conexus.png`, `favicon.svg` and the other
   favicon files.
@@ -33,10 +33,10 @@ the same list.
 |---|---|---|---|
 | 0 | Term | One small card, smaller than the book. The blue band at the top holds the word. Arms down. | Drawn |
 | 1 | Glossary | The plain book. Words and meanings on the page. Arms down. | Drawn |
-| 2 | Taxonomy | The same book with a small crown. The page shows a tree: one parent term and its children. Arms wide. | Drawn. Waits for the type |
+| 2 | Taxonomy | The same book with a small crown. The page shows a tree: one parent term and its children. Arms wide. | Drawn |
 | 3 | Thesaurus | A second artifact, built on the taxonomy. The same book, small crown and tree, with an orange link between two related terms. The nerd of the family: round glasses, a bow tie, a pencil in one hand. | Drawn. Waits for the type |
-| 4 | Controlled vocabulary (SKOS) | The same book with the larger crown of a prince and a sceptre in its hand. Arms up. A fixed name on each term. | Drawn |
-| 5 | Ontology | The king. The large, regal crown is kept for this one. | Waits for the type |
+| 4 | SKOS | The same book with the larger crown of a prince and a sceptre in its hand. Arms up. A fixed name on each term. | Drawn |
+| 5 | Ontology | The king, the top of the family. The same book with the large crown with three jewels, an orange cape with a white fur edge, a sceptre in one hand and an orb in the other. The page shows a web of linked terms. | Drawn. Waits for the type |
 
 Rules for the family:
 

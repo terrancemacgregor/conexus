@@ -6,18 +6,26 @@ pub const TYPE_GLOSSARY: &str = "glossary";
 /// over when it is opened.
 pub const TYPE_GLOSSARY_OLD_ID: &str = "terms-list";
 
+/// The id the SKOS type had before it was called SKOS. "Controlled
+/// vocabulary" is the general name for every list of agreed terms, so it was
+/// the wrong name for one step. A caller that still sends the old id gets
+/// SKOS, and a database that still holds it is moved over when it is opened.
+pub const TYPE_SKOS_OLD_ID: &str = "controlled-vocabulary";
+
 /// The type id to store for the one a caller sent.
 pub fn current_type_id(system_type: &str) -> &str {
     if system_type == TYPE_GLOSSARY_OLD_ID {
         TYPE_GLOSSARY
+    } else if system_type == TYPE_SKOS_OLD_ID {
+        TYPE_SKOS
     } else {
         system_type
     }
 }
-/// The next knowledge type after the glossary. A glossary is promoted to
-/// one. It is still a flat list, but the list has a namespace and every term
-/// has a fixed id, so other software can name a term and not only read it.
-pub const TYPE_CONTROLLED_VOCABULARY: &str = "controlled-vocabulary";
+/// The type a glossary or a taxonomy is promoted to. The list has a namespace
+/// and every term has a fixed id, so other software can name a term and not
+/// only read it. It follows W3C SKOS.
+pub const TYPE_SKOS: &str = "skos";
 
 /// A glossary where at least one term has a parent. Nobody makes a taxonomy
 /// directly and nobody promotes to one. A glossary becomes a taxonomy when the
@@ -25,12 +33,18 @@ pub const TYPE_CONTROLLED_VOCABULARY: &str = "controlled-vocabulary";
 /// is taken off.
 pub const TYPE_TAXONOMY: &str = "taxonomy";
 
+/// A list of terms that also holds the other words people use for each term,
+/// and says which word is the correct one. It is its own artifact: a person
+/// makes it directly, and it keeps its type when a term gets a parent.
+pub const TYPE_THESAURUS: &str = "thesaurus";
+
 /// Every knowledge type that exists holds terms. A type that is not on this
 /// list answers the term routes with a conflict.
 pub fn holds_terms(system_type: &str) -> bool {
     system_type == TYPE_GLOSSARY
         || system_type == TYPE_TAXONOMY
-        || system_type == TYPE_CONTROLLED_VOCABULARY
+        || system_type == TYPE_THESAURUS
+        || system_type == TYPE_SKOS
 }
 
 pub const OBJECT_KNOWLEDGE_BASED_SYSTEM: &str = "knowledge-based-system";
@@ -57,7 +71,7 @@ pub const LIMIT_LONG_DESCRIPTION: usize = 100_000;
 pub const LIMIT_LANGUAGE: usize = 32;
 pub const LIMIT_WORD: usize = 120;
 pub const LIMIT_DEFINITION: usize = 4000;
-/// What a controlled vocabulary adds. The namespace is a web address, the
+/// What a SKOS list adds. The namespace is a web address, the
 /// prefix is the short name that stands for it, and a concept id is the last
 /// part of the address of one term.
 pub const LIMIT_NAMESPACE: usize = 400;
@@ -122,7 +136,7 @@ pub struct Term {
     pub word: String,
     pub definition: String,
     pub lifecycle_status_id: String,
-    /// The fixed id of this term inside a controlled vocabulary. The address
+    /// The fixed id of this term inside a SKOS list. The address
     /// of the term is the namespace of its list plus this. A term on a terms
     /// list has none. Versions written before this field existed read back
     /// with none too.
@@ -142,7 +156,7 @@ pub struct Term {
 }
 
 /// What a caller sends to add a term. Only the word and the definition are
-/// needed. The last three exist only on a controlled vocabulary.
+/// needed. The last three exist only on a SKOS list.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct NewTerm {
     pub word: String,
@@ -186,7 +200,7 @@ pub struct TermPatch {
     pub parent_id: Option<String>,
 }
 
-/// What a caller sends to promote a glossary to a controlled vocabulary.
+/// What a caller sends to promote a glossary to a SKOS list.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PromotionRequest {
     pub namespace: String,

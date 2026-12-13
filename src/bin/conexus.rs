@@ -17,13 +17,13 @@ use std::sync::{Arc, Mutex};
 use conexus::extract::{self, KeySource, ProviderConfig};
 use conexus::http::{router, AppState};
 use conexus::models::{
-    holds_terms, LIFECYCLE_DRAFT_ID, TYPE_CONTROLLED_VOCABULARY, TYPE_GLOSSARY,
+    holds_terms, LIFECYCLE_DRAFT_ID, TYPE_SKOS, TYPE_GLOSSARY,
 };
 use conexus::{default_db_path, Conexus, ConexusError, PromotionPreview, PromotionRequest};
 
 const USAGE: &str = "\
 conexus: a local knowledge-based system. The first knowledge type is a terms
-list. A glossary can be promoted to a controlled vocabulary.
+list. A glossary can be promoted to a SKOS list.
 
   conexus serve [--bind HOST:PORT] [--name PROJECT]
       Run the editor and the REST API. No authentication: anything on this
@@ -37,14 +37,14 @@ list. A glossary can be promoted to a controlled vocabulary.
 
   conexus promote <list> --namespace URL --prefix NAME [--dry-run]
                          [--id WORD=CONCEPT_ID]
-      Promote a glossary to a controlled vocabulary. The list gets a
+      Promote a glossary to a SKOS list. The list gets a
       namespace, and every term gets a fixed concept id made from its word.
       Add --dry-run to see the concept ids and any problem, and change
       nothing. Use --id to choose the concept id of one term, as many times
       as needed. Promotion only goes up: it cannot be undone.
 
   conexus export <list> [--format turtle]
-      Print a controlled vocabulary as a SKOS file in Turtle.
+      Print a SKOS list as a SKOS file in Turtle.
 
   conexus read <file> [--into <list>] [--no-model] [--yes] [--replace] [--json]
       Find the terms a document defines. Prints what it found and writes
@@ -228,13 +228,13 @@ fn terms(common: &Common, which: Option<&str>) -> Done {
         println!("{} has no terms yet.", system.knowledge_based_system_name);
         return Ok(());
     }
-    let vocabulary = system.system_type == TYPE_CONTROLLED_VOCABULARY;
+    let vocabulary = system.system_type == TYPE_SKOS;
     for term in terms {
         let status = db
             .lifecycle_name(&term.lifecycle_status_id)
             .unwrap_or_else(|_| "unknown".into());
         if vocabulary {
-            // A controlled vocabulary names each term, so show the name.
+            // A SKOS list names each term, so show the name.
             println!(
                 "{:<24} {:<28} {:<12} {}",
                 cut(&term.word, 24),
@@ -352,9 +352,9 @@ fn promote(common: &Common) -> Done {
             system.knowledge_based_system_name
         )));
     }
-    let promoted = db.promote_to_controlled_vocabulary(&system.id, &request, author().as_deref())?;
+    let promoted = db.promote_to_skos(&system.id, &request, author().as_deref())?;
     eprintln!(
-        "\n{} is now a controlled vocabulary with {} terms.",
+        "\n{} is now a SKOS list with {} terms.",
         promoted.knowledge_based_system_name,
         preview.concepts.len()
     );
@@ -376,9 +376,9 @@ fn export(common: &Common) -> Done {
     }
     let db = open(common)?;
     let system = find_list(&db, which)?;
-    if system.system_type != TYPE_CONTROLLED_VOCABULARY {
+    if system.system_type != TYPE_SKOS {
         return Err(Trouble::Failed(format!(
-            "{} is a {}, not a controlled vocabulary. Promote it first with `conexus promote`.",
+            "{} is a {}, not a SKOS list. Promote it first with `conexus promote`.",
             system.knowledge_based_system_name, system.system_type
         )));
     }

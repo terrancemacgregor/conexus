@@ -342,7 +342,7 @@ async fn history(api: &Api) {
     );
 }
 
-/* ---------- promotion: a glossary becomes a controlled vocabulary ----------
+/* ---------- promotion: a glossary becomes a SKOS list ----------
 
    The eight things the promotion plan says must hold, one scenario each, and
    then the rules around them. Every scenario runs on both drivers. */
@@ -426,10 +426,10 @@ async fn quickbooks_list(api: &Api) -> String {
     list_id
 }
 
-/// The body of a promotion to a controlled vocabulary.
+/// The body of a promotion to a SKOS list.
 fn promotion(dry_run: bool) -> Value {
     json!({
-        "to": "controlled-vocabulary",
+        "to": "skos",
         "namespace": NAMESPACE,
         "prefix": PREFIX,
         "dry_run": dry_run,
@@ -498,7 +498,7 @@ async fn a_dry_run_changes_nothing(api: &Api) {
     let blocked = api
         .promote(
             &list_id,
-            json!({ "to": "controlled-vocabulary", "namespace": "nowhere", "prefix": "", "dry_run": true }),
+            json!({ "to": "skos", "namespace": "nowhere", "prefix": "", "dry_run": true }),
         )
         .await
         .unwrap();
@@ -601,7 +601,7 @@ async fn promotion_keeps_every_id(api: &Api) {
     let promoted = api.promote(&list_id, promotion(false)).await.unwrap();
 
     assert_eq!(id_of(&promoted), list_id, "{who}: the list keeps its id");
-    assert_eq!(text(&promoted, "type"), "controlled-vocabulary");
+    assert_eq!(text(&promoted, "type"), "skos");
     assert_eq!(text(&promoted, "namespace"), NAMESPACE);
     assert_eq!(text(&promoted, "prefix"), PREFIX);
     assert_eq!(
@@ -671,7 +671,7 @@ async fn promotion_writes_a_version(api: &Api) {
     let state: Value = serde_json::from_str(&text(last, "state_json")).unwrap();
     assert_eq!(
         text(&state, "type"),
-        "controlled-vocabulary",
+        "skos",
         "{who}: the version records the new type"
     );
     assert_eq!(text(&state, "namespace"), NAMESPACE);
@@ -702,7 +702,7 @@ async fn promotion_writes_a_version(api: &Api) {
     );
     assert_eq!(
         text(&list, "type"),
-        "controlled-vocabulary",
+        "skos",
         "{who}: and there is no way back down to a glossary"
     );
     assert_eq!(text(&list, "namespace"), NAMESPACE, "{who}: the namespace stays");
@@ -1005,7 +1005,7 @@ async fn promotion_problems(api: &Api) {
     let list_id = quickbooks_list(api).await;
     let try_with = |namespace: &str, prefix: &str| {
         json!({
-            "to": "controlled-vocabulary",
+            "to": "skos",
             "namespace": namespace,
             "prefix": prefix,
             "dry_run": true,
@@ -1078,14 +1078,14 @@ async fn promotion_problems(api: &Api) {
         .unwrap();
     assert_eq!(count(&same_word["item_ids"]), 2, "{who}: both terms are named");
 
-    // Only a glossary is promoted, only to a controlled vocabulary, and a
-    // controlled vocabulary is never made any other way.
+    // Only a glossary is promoted, only to a SKOS list, and a
+    // SKOS list is never made any other way.
     let mut sideways = promotion(true);
     sideways["to"] = json!("ontology");
     assert_eq!(
         api.promote(&list_id, sideways).await,
         Err(Fault::Refused),
-        "{who}: the only promotion is to a controlled vocabulary"
+        "{who}: the only promotion is to a SKOS list"
     );
     let tree = api.make_system("Parts model", "", "ontology").await.unwrap();
     assert_eq!(
@@ -1099,9 +1099,9 @@ async fn promotion_problems(api: &Api) {
         "{who}: an unknown list is not found"
     );
     assert_eq!(
-        api.make_system("Straight in", "", "controlled-vocabulary").await,
+        api.make_system("Straight in", "", "skos").await,
         Err(Fault::Refused),
-        "{who}: a controlled vocabulary is made by promotion and no other way"
+        "{who}: a SKOS list is made by promotion and no other way"
     );
 
     // Two lists cannot share one namespace.
@@ -1123,7 +1123,7 @@ async fn tree_as_list(api: &Api) -> Value {
     api.make_system("Third list", "", "glossary").await.unwrap()
 }
 
-/// What holds on a controlled vocabulary after promotion: the concept id is
+/// What holds on a SKOS list after promotion: the concept id is
 /// fixed, other names follow their rule, and a glossary has none of it.
 async fn vocabulary_rules(api: &Api) {
     let who = api.name();
@@ -1131,7 +1131,7 @@ async fn vocabulary_rules(api: &Api) {
     let account_id = id_of(&api.term_by_word(&list_id, "Account").await.unwrap());
 
     // Before promotion a term has no concept id, and cannot be given the
-    // fields that only a controlled vocabulary has.
+    // fields that only a SKOS list has.
     let account = api.term_by_word(&list_id, "Account").await.unwrap();
     assert!(account["concept_id"].is_null(), "{who}: no concept id on a glossary");
     assert!(account["notation"].is_null(), "{who}: and no notation");
@@ -1140,7 +1140,7 @@ async fn vocabulary_rules(api: &Api) {
         api.change_term(&list_id, &account_id, json!({ "alt_labels": ["Ledger account"] }))
             .await,
         Err(Fault::Conflict),
-        "{who}: other names need a controlled vocabulary"
+        "{who}: other names need a SKOS list"
     );
     assert!(
         api.system(&list_id).await.unwrap()["namespace"].is_null(),

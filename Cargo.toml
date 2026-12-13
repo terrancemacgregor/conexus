@@ -2,7 +2,7 @@
 name = "conexus"
 version = "0.1.0"
 edition = "2021"
-description = "Local knowledge-based system library. Types: glossary, controlled vocabulary."
+description = "Local knowledge-based system library. Types: glossary, SKOS list."
 license = "MIT"
 repository = "https://github.com/terrancemacgregor/conexus"
 

@@ -20,7 +20,7 @@ is a **glossary**: a flat set of agreed terms, with no relationships between
 them. A term inside it is an official word plus a definition, and the word is unique
 inside one list.
 
-The second type is a **controlled vocabulary**. A glossary is promoted to one.
+The second type is a **SKOS list**. A glossary is promoted to one.
 It is still a flat list, but the list has a namespace and each term has a fixed
 concept id. Taxonomy, thesaurus and ontology come after it and are not built.
 
@@ -58,7 +58,7 @@ products to sell, and better agentic development.
 
 - Not a cloud service and not an account. It runs on one machine, on one project.
 - Not a dictionary of general English. It holds what **this** project means.
-- Not a schema for the whole semantic web yet. Only the glossary and the controlled vocabulary exist.
+- Not a schema for the whole semantic web yet. Only the glossary and the SKOS list exist.
 
 ## Shape of the code
 
