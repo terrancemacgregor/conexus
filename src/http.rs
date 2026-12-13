@@ -104,6 +104,10 @@ pub struct SystemCreate {
     pub system_type: String,
     pub supported_language: Option<String>,
     pub lifecycle_status_id: Option<String>,
+    /// For a taxonomy: the glossary it takes its terms from.
+    pub glossary_id: Option<String>,
+    /// For a taxonomy: one plain sentence that says the grouping rule.
+    pub taxonomy_hierarchy_strategy: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -113,6 +117,8 @@ pub struct SystemPatch {
     pub long_description: Option<String>,
     pub supported_language: Option<String>,
     pub lifecycle_status_id: Option<String>,
+    /// Only a taxonomy has one.
+    pub taxonomy_hierarchy_strategy: Option<String>,
 }
 
 /// The body of a new term and of a change to a term are the same shapes the
@@ -439,6 +445,20 @@ pub const ENDPOINTS: &[Endpoint] = &[
     },
     Endpoint {
         method: "GET",
+        path: "/v1/taxonomy-hierarchy-strategies",
+        group: "Lookups",
+        summary: "The ready-made taxonomy hierarchy strategies: a name and a sentence for each.",
+        body: "",
+    },
+    Endpoint {
+        method: "POST",
+        path: "/v1/taxonomy-hierarchy-strategies",
+        group: "Lookups",
+        summary: "Add a ready-made strategy to the list. Body: name and sentence.",
+        body: "{\n  \"name\": \"By location\",\n  \"sentence\": \"Terms are grouped by the place where each thing is.\"\n}",
+    },
+    Endpoint {
+        method: "GET",
         path: "/v1/limits",
         group: "Lookups",
         summary: "How long each field may be, in characters.",
@@ -470,6 +490,10 @@ pub fn router(state: AppState) -> Router {
         .route("/favicon-32.png", get(favicon_png))
         .route("/apple-touch-icon.png", get(apple_touch))
         .route("/v1/lifecycle-statuses", get(list_lifecycle_statuses))
+        .route(
+            "/v1/taxonomy-hierarchy-strategies",
+            get(list_strategy_choices).post(add_strategy_choice),
+        )
         // What the server will hold, and what it answers. The editor reads
         // both at start up so it can stop bad input early and show the API.
         .route("/v1/limits", get(limits))
@@ -617,6 +641,7 @@ async fn limits() -> impl IntoResponse {
         "description": LIMIT_DESCRIPTION,
         "long_description": LIMIT_LONG_DESCRIPTION,
         "language": LIMIT_LANGUAGE,
+        "strategy": crate::models::LIMIT_STRATEGY,
         "word": LIMIT_WORD,
         "definition": LIMIT_DEFINITION,
         "namespace": LIMIT_NAMESPACE,
@@ -664,6 +689,28 @@ async fn list_lifecycle_statuses(
     Ok(Json(db.list_lifecycle_statuses()?))
 }
 
+#[derive(Deserialize)]
+pub struct StrategyChoiceCreate {
+    pub name: String,
+    pub sentence: String,
+}
+
+async fn list_strategy_choices(
+    State(state): State<AppState>,
+) -> Result<impl IntoResponse, ConexusError> {
+    let db = state.db.lock().expect("db lock");
+    Ok(Json(db.list_strategy_choices()?))
+}
+
+async fn add_strategy_choice(
+    State(state): State<AppState>,
+    Json(body): Json<StrategyChoiceCreate>,
+) -> Result<impl IntoResponse, ConexusError> {
+    let db = state.db.lock().expect("db lock");
+    let choice = db.add_strategy_choice(&body.name, &body.sentence)?;
+    Ok((StatusCode::CREATED, Json(choice)))
+}
+
 async fn list_systems(State(state): State<AppState>) -> Result<impl IntoResponse, ConexusError> {
     let db = state.db.lock().expect("db lock");
     Ok(Json(db.list_systems()?))
@@ -675,6 +722,19 @@ async fn create_system(
     Json(body): Json<SystemCreate>,
 ) -> Result<impl IntoResponse, ConexusError> {
     let db = state.db.lock().expect("db lock");
+    if body.system_type == crate::models::TYPE_TAXONOMY {
+        let system = db.create_taxonomy(
+            &body.name,
+            body.description.as_deref().unwrap_or(""),
+            body.glossary_id.as_deref().unwrap_or(""),
+            body.taxonomy_hierarchy_strategy.as_deref().unwrap_or(""),
+            body.lifecycle_status_id
+                .as_deref()
+                .unwrap_or(LIFECYCLE_DRAFT_ID),
+            author.as_deref(),
+        )?;
+        return Ok((StatusCode::CREATED, Json(system)));
+    }
     let system = db.create_system(
         &body.name,
         body.description.as_deref().unwrap_or(""),
@@ -703,6 +763,9 @@ async fn patch_system(
     Json(body): Json<SystemPatch>,
 ) -> Result<impl IntoResponse, ConexusError> {
     let db = state.db.lock().expect("db lock");
+    if let Some(strategy) = body.taxonomy_hierarchy_strategy.as_deref() {
+        db.set_hierarchy_strategy(&system_id, strategy, author.as_deref())?;
+    }
     Ok(Json(db.update_system(
         &system_id,
         body.name.as_deref(),

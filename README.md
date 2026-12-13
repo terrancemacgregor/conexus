@@ -6,9 +6,9 @@ Conexus is an embeddable open source library. It sits in front of a local knowle
 
 A knowledge type is a way of organizing and structuring information for the semantic web. There are many knowledge types. The first one Conexus implements is a **glossary**: a flat set of agreed terms, with no relationships between them. A term inside it is an official word plus a definition. In the API the type id is `glossary`. The old id, `terms-list`, still works when you make a list.
 
-A glossary where a term has a parent is a **taxonomy**. To give a term a parent, click the tree button on its row. The glossary becomes a taxonomy with the first parent, and it is a glossary again when no term has a parent.
+A **taxonomy** is a tree over the terms of one glossary. It has three parts: the tree, one plain sentence that says the rule the terms are grouped by (the taxonomy hierarchy strategy), and the definitions from the glossary. One glossary can have many taxonomies. Each taxonomy has its own sentence and its own tree. To make one, drag a glossary onto Taxonomies.
 
-A glossary or a taxonomy is promoted to a **SKOS list**. The list gets a namespace and each term gets a fixed id, so software can name a term and not only read it. A tree stays a tree. It follows W3C SKOS. This type was called a controlled vocabulary before; the old type id, `controlled-vocabulary`, still works.
+A glossary is promoted to a **SKOS list**. The list gets a namespace and each term gets a fixed id, so software can name a term and not only read it. A tree stays a tree. It follows W3C SKOS. This type was called a controlled vocabulary before; the old type id, `controlled-vocabulary`, still works.
 
 Conexus also includes a reporting engine that turns what you have written into branded output, such as training material and glossaries.
 
@@ -99,7 +99,7 @@ conexus listening on http://127.0.0.1:8787 (no authentication). db=/path/to/cone
 | Hide the left rail | Click the arrow next to the logo. The group icons stay, so you can still get back |
 | Rename one | Click its name in the toolbar and type |
 | Change its status | Use the status box next to the name |
-| Put a term below another term | Drag the row of the term onto the row of the parent term. The first parent makes the glossary a taxonomy |
+| Put a term below another term | Drag the row of the term onto the row of the parent term. This works in a taxonomy, a thesaurus and a SKOS list. A glossary has no tree |
 | Move a term back to the top of the list | Drag the row onto the place above the table |
 | See the tree as a picture | Click **Map** in the toolbar. Each term in the tree is a box, and a line joins it to its parent |
 | Change the tree in the picture | Drag a box onto another box. The terms that are not in the tree wait in a tray below the picture |
@@ -148,7 +148,7 @@ Every page has its own address, so you can bookmark a word or paste a link to it
 | `/reports` | Every report |
 | `/reports/{report}` | One report about the whole project |
 
-The first part of an address is the type of the list. When a glossary becomes a taxonomy, its old address goes to the new address. The first form of these addresses, `/k/{system}` and `/r`, still works.
+The first part of an address is the type of the list. An address with the wrong type goes to the correct address. The first form of these addresses, `/k/{system}` and `/r`, still works.
 
 `k` marks a knowledge system and `t` marks a term, so you can tell what an address points at by reading it.
 

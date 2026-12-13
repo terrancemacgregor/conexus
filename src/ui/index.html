@@ -345,7 +345,31 @@
     display: flex; align-items: center; gap: 10px; margin: 10px 16px 4px; padding: 9px 12px;
     background: var(--brand-soft); border-radius: 8px; color: var(--brand); font-size: 13px; font-weight: 600;
   }
-  .tree-hint[hidden], .top-drop[hidden] { display: none; }
+  .tree-hint[hidden], .top-drop[hidden], .strategy[hidden] { display: none; }
+  .strategy {
+    display: flex; align-items: flex-start; gap: 10px; margin: 10px 16px 4px; padding: 10px 12px;
+    background: var(--brand-soft); border-radius: 8px; font-size: 13px;
+  }
+  .strategy .glyph { color: var(--brand); margin-top: 1px; }
+  .strategy .says { flex: 1; min-width: 0; }
+  .strategy .says b { display: block; font-size: 11px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--brand); }
+  .strategy .says .rule, .strategy .says .from { display: block; }
+  .strategy .says .rule { font-size: 14px; color: var(--text); }
+  .strategy .says .rule.none { color: var(--muted); font-style: italic; }
+  .strategy .says .from { color: var(--muted); margin-top: 3px; }
+  .strategy .says .from a { cursor: pointer; text-decoration: underline; }
+  .strategy .btn { padding: 4px 10px; font-size: 12px; }
+  .rule-picks { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+  .rule-picks button {
+    padding: 4px 11px; border: 1px solid var(--edge); border-radius: 999px; background: var(--panel, #fff);
+    font-size: 12px; font-weight: 600; color: var(--text); cursor: pointer;
+  }
+  .rule-picks button:hover { border-color: var(--brand); }
+  .rule-picks button.on { background: var(--brand); border-color: var(--brand); color: #fff; }
+  .rule-keep { display: flex; align-items: center; gap: 8px; margin-top: 6px; font-size: 13px; text-transform: none; letter-spacing: 0; font-weight: 400; color: var(--text); }
+  .rule-keep[hidden] { display: none; }
+  .rule-keep input[type="checkbox"] { width: auto; }
+  .rule-keep input:not([type="checkbox"]) { flex: 1; }
   .tree-hint span:nth-child(2) { flex: 1; }
   .tree-hint .btn { padding: 4px 10px; font-size: 12px; }
   .rail-list button.sys[draggable="true"] { cursor: grab; }
@@ -1268,8 +1292,17 @@
       </div>
       <div class="tree-hint" id="tree-hint" hidden>
         <span class="glyph" data-icon="tree"></span>
-        <span>Drag a term onto another term to put it below. The first parent makes this glossary a taxonomy.</span>
+        <span>Drag a term onto another term to put it below.</span>
         <button class="btn ghost" id="tree-hint-close">Close</button>
+      </div>
+      <div class="strategy" id="strategy" hidden>
+        <span class="glyph" data-icon="tree"></span>
+        <span class="says">
+          <b>Taxonomy hierarchy strategy</b>
+          <span class="rule" id="strategy-rule"></span>
+          <span class="from" id="strategy-from"></span>
+        </span>
+        <button class="btn ghost" id="strategy-edit">Change</button>
       </div>
       <div class="top-drop" id="top-drop" hidden>Drop here to move the term to the top of the list</div>
       <div class="treemap" id="map-view" hidden></div>
@@ -1337,15 +1370,15 @@ const SYSTEM_TYPES = [
     section: "simple",
   },
   {
-    /* Never made directly. A glossary becomes one when the first term gets a
-       parent, and goes back when the last parent is taken off. */
+    /* Its own object. It takes its terms from one glossary. It has one
+       sentence that says its grouping rule, and it has its own tree. */
     id: "taxonomy",
     label: "Taxonomy",
-    blurb: "A glossary with a tree. At least one term sits below another term, its parent. A glossary becomes a taxonomy when you give the first term a parent, and it is a glossary again when no term has a parent.",
+    blurb: "A tree over the terms of one glossary. It has three parts: the tree, one plain sentence that says the rule the terms are grouped by, and the definitions from the glossary. One glossary can have many taxonomies.",
     plural: "Taxonomies",
     icon: "tree",
     items: true,
-    creatable: false,
+    creatable: true,
     section: "simple",
   },
   {
@@ -1365,7 +1398,7 @@ const SYSTEM_TYPES = [
        false and the "+" dialog leaves it out. */
     id: "skos",
     label: "SKOS",
-    blurb: "A glossary or a taxonomy that was promoted. The list has a namespace and every term has a fixed concept id, so other software can name a term and not only read it. A tree stays a tree.",
+    blurb: "A glossary that was promoted. The list has a namespace and every term has a fixed concept id, so other software can name a term and not only read it. A tree stays a tree.",
     plural: "SKOS lists",
     icon: "tag",
     items: true,
@@ -1947,11 +1980,11 @@ function docSkos() {
     '<button class="btn" data-tour="promote">Start the tutorial</button></div>' +
 
     "<section><h3>The ladder of knowledge types</h3>" +
-    "<p>Each type adds one thing to the type before it. A glossary and a taxonomy change into " +
-    "each other when you add or remove parents. A promotion to SKOS never moves down.</p>" +
+    "<p>Each type adds one thing to the type before it. A taxonomy is made from a glossary, and " +
+    "one glossary can have many taxonomies. A promotion to SKOS never moves down.</p>" +
     "<table><tbody>" +
     "<tr><td>1. Glossary</td><td>A word plus a definition.</td></tr>" +
-    "<tr><td>2. Taxonomy</td><td>Adds a tree. A term can sit below another term, its parent.</td></tr>" +
+    "<tr><td>2. Taxonomy</td><td>Adds a tree over the terms of a glossary, and one sentence that says the grouping rule.</td></tr>" +
     "<tr><td>3. Thesaurus</td><td>Adds links between related terms. Not in Conexus yet.</td></tr>" +
     "<tr><td>4. <b>SKOS</b></td><td>Adds a namespace, and a fixed id for each term, so software can use the list.</td></tr>" +
     "<tr><td>5. Ontology</td><td>Adds formal classes and properties. Not in Conexus yet.</td></tr>" +
@@ -2088,7 +2121,7 @@ function docAddresses() {
     "<tr><td><code>/api/&lt;group&gt;</code></td><td>The addresses this server answers, and a way to run them.</td></tr>" +
     "<tr><td><code>/tools/&lt;name&gt;</code></td><td>One tool. <code>/tools/extract</code> reads a document, <code>/tools/setup</code> sets up the model.</td></tr>" +
     "</tbody></table>" +
-    "<p>The first part of an address is the type of the list. When a glossary becomes a taxonomy, its old address goes to the new address. " +
+    "<p>The first part of an address is the type of the list. An address with the wrong type goes to the correct address. " +
     "The addresses that start with <code>/k/</code> and <code>/r/</code> are the first form. They still work.</p>" +
     "<p>Each id is the real id cut down to its first 8 characters, the way git shortens a commit hash. " +
     "A full id works too, so a link you paste somewhere never breaks.</p>"
@@ -2907,7 +2940,9 @@ async function restoreSystem(system) {
 
 async function deleteSystem(system) {
   const word = kindWord(system);
-  if (!(await confirmPage("Delete this " + word + "?", ['You delete "' + system.knowledge_based_system_name + '" and every term in it.', "You cannot get it back."], "Delete this " + word, true))) return;
+  if (!(await confirmPage("Delete this " + word + "?", (system.type === "taxonomy"
+    ? ['You delete "' + system.knowledge_based_system_name + '" and its tree.', "The terms stay in the glossary. You cannot get the tree back."]
+    : ['You delete "' + system.knowledge_based_system_name + '" and every term in it.', "You cannot get it back."]), "Delete this " + word, true))) return;
   try {
     const wasOpen = system.id === state.systemId;
     await api("DELETE", "/v1/knowledge-based-systems/" + system.id);
@@ -3123,7 +3158,7 @@ function drawRail() {
         if (!dropped) return;
         event.preventDefault();
         wrap.classList.remove("drop-on");
-        arrangeAsTree(dropped).catch((error) => toast(error.message, true));
+        newSystemDialog("taxonomy", dropped);
       });
     }
     list.appendChild(wrap);
@@ -3142,7 +3177,7 @@ function drawRail() {
   if (!termsButton.isConnected) list.prepend(termsButton);
 }
 
-function newSystemDialog(preferType) {
+function newSystemDialog(preferType, glossaryId) {
   const wrap = document.createElement("div");
 
   const typeField = document.createElement("div");
@@ -3172,6 +3207,7 @@ function newSystemDialog(preferType) {
       chosenType = type.id;
       types.querySelectorAll(".type").forEach((c) => c.classList.remove("on"));
       card.classList.add("on");
+      showForType();
     };
     types.appendChild(card);
   }
@@ -3219,18 +3255,67 @@ function newSystemDialog(preferType) {
   statusField.append(statusLabel, statusSelect);
   two.append(langField, statusField);
 
-  wrap.append(typeField, nameField, aboutField, two);
+  // A taxonomy needs two more things: the glossary it takes its terms from,
+  // and one sentence that says the rule the terms are grouped by.
+  const glossaries = state.systems.filter((system) => system.type === "glossary");
+  const fromField = document.createElement("div");
+  fromField.className = "field";
+  const fromLabel = document.createElement("label");
+  fromLabel.textContent = "Glossary";
+  const fromSelect = document.createElement("select");
+  for (const glossary of glossaries) {
+    const option = document.createElement("option");
+    option.value = glossary.id;
+    option.textContent = glossary.knowledge_based_system_name;
+    fromSelect.appendChild(option);
+  }
+  if (glossaryId && glossaries.some((g) => g.id === glossaryId)) fromSelect.value = glossaryId;
+  const fromNote = node("p", "note", glossaries.length
+    ? "The taxonomy takes its terms and their definitions from this glossary."
+    : "There is no glossary yet. Make a glossary first, then make a taxonomy from it.");
+  fromField.append(fromLabel, fromSelect, fromNote);
+
+  const rule = strategyField("");
+  const ruleField = rule.field;
+  const ruleInput = rule.input;
+
+  const showForType = () => {
+    const tree = chosenType === "taxonomy";
+    fromField.hidden = !tree;
+    ruleField.hidden = !tree;
+    langField.style.visibility = tree ? "hidden" : "";
+    nameInput.placeholder = tree ? "Parts by function" : "Acme terms";
+  };
+  showForType();
+
+  wrap.append(typeField, fromField, nameField, ruleField, aboutField, two);
 
   openModal("New knowledge system", wrap, "Create", async () => {
     const name = nameInput.value.trim();
     if (!name) { toast("Give it a name.", true); nameInput.focus(); return; }
+    const tree = chosenType === "taxonomy";
+    if (tree && !fromSelect.value) { toast("Make a glossary first.", true); return; }
+    if (tree && !rule.value()) {
+      toast("Select a rule or write your own.", true);
+      ruleInput.focus();
+      return;
+    }
+    if (tree && rule.needsName()) {
+      toast("Give the new choice a name.", true);
+      rule.needsName().focus();
+      return;
+    }
     try {
+      if (tree) await rule.keep();
       const created = await api("POST", "/v1/knowledge-based-systems", {
         name,
         description: aboutInput.value.trim(),
         type: chosenType,
         supported_language: langInput.value.trim() || "en",
         lifecycle_status_id: statusSelect.value,
+        ...(tree
+          ? { glossary_id: fromSelect.value, taxonomy_hierarchy_strategy: rule.value() }
+          : {}),
       });
       closeModal();
       await loadSystems();
@@ -3816,11 +3901,8 @@ function changedFields(before, after) {
   if (before.type !== after.type && after.type === "skos") {
     return "Promoted to a SKOS list";
   }
-  if (before.type !== after.type && after.type === "taxonomy") {
-    return "Became a taxonomy: a term got a parent";
-  }
   if (before.type === "taxonomy" && after.type === "glossary") {
-    return "Became a glossary again: no term has a parent";
+    return "Became a glossary again: the tree moved to a taxonomy of its own";
   }
   const fields = [
     ["knowledge_based_system_name", "name"],
@@ -3869,8 +3951,16 @@ const listOnScreen = () => state.view === "list";
    prefix, and every term has a concept id that never changes. */
 
 const isVocabulary = (system) => !!system && system.type === "skos";
-/* A glossary can be promoted, and so can a taxonomy: it is a glossary with a tree. */
-const canPromote = (system) => !!system && (system.type === "glossary" || system.type === "taxonomy");
+/* A glossary can be promoted. A taxonomy is a tree over a glossary, so the
+   glossary is the list that is promoted. */
+const canPromote = (system) => !!system && system.type === "glossary";
+/* True when the terms of this list can sit below each other. A glossary is
+   flat: its trees are its taxonomies. */
+const hasTree = (system) => !!system && system.type !== "glossary";
+const isTaxonomy = (system) => !!system && system.type === "taxonomy";
+/* The taxonomies that take their terms from this glossary. */
+const taxonomiesOf = (system) =>
+  system ? state.systems.filter((other) => other.glossary_id === system.id) : [];
 const exportAddress = (system) =>
   "/v1/knowledge-based-systems/" + system.id + "/export?format=turtle";
 const exportFileName = (system) => (system.prefix || "vocabulary") + ".ttl";
@@ -4098,7 +4188,14 @@ async function loadAllTerms() {
     holders.map((system) => api("GET", "/v1/knowledge-based-systems/" + system.id + "/items"))
   );
   state.allTerms = [];
+  // A taxonomy shows the terms of its glossary, so it adds no term of its
+  // own. It is kept apart, to say where a term sits in each tree.
+  state.taxonomyViews = [];
   holders.forEach((system, index) => {
+    if (isTaxonomy(system)) {
+      state.taxonomyViews.push({ system, terms: lists[index] });
+      return;
+    }
     for (const term of lists[index]) state.allTerms.push({ term, system, siblings: lists[index] });
   });
 }
@@ -4378,7 +4475,12 @@ function drawAllTermsDetail(group) {
     head.appendChild(node("span", "", type.label));
     pane.appendChild(head);
 
-    const entries = group.entries.filter((entry) => entry.system.type === type.id);
+    const entries = type.id === "taxonomy"
+      ? (state.taxonomyViews || []).flatMap((view) =>
+          view.terms
+            .filter((term) => group.entries.some((entry) => entry.term.id === term.id))
+            .map((term) => ({ term, system: view.system, siblings: view.terms })))
+      : group.entries.filter((entry) => entry.system.type === type.id);
     // A thesaurus or a SKOS list can also hold this word as another name for a different term.
     const asOtherName = state.allTerms.filter((entry) =>
       entry.system.type === type.id &&
@@ -4400,6 +4502,9 @@ function drawAllTermsDetail(group) {
       card.appendChild(top);
       card.appendChild(node("p", "", term.definition));
 
+      if (type.id === "taxonomy" && system.taxonomy_hierarchy_strategy) {
+        card.appendChild(fact("Grouping rule", system.taxonomy_hierarchy_strategy));
+      }
       const parents = parentsOf(term, siblings);
       if (parents.length) card.appendChild(fact("Sits under", parents.join(" > ")));
       else if (type.id === "taxonomy") card.appendChild(fact("Sits under", "nothing. It is at the top of the tree."));
@@ -4784,12 +4889,12 @@ const EXPLAIN_WORDS = {
   ],
   "glossary": [
     ["What it is", "A glossary is a flat list of terms. Each term has a word and a definition. No term is above another term."],
-    ["What comes next", "A glossary is the first list that you make. When you give a term a parent, the glossary becomes a taxonomy."]
+    ["What comes next", "A glossary is the first list that you make. You make a taxonomy from a glossary. One glossary can have many taxonomies."]
   ],
   "taxonomy": [
     ["What it is", "A taxonomy is a list of terms in a hierarchy. The general terms are at the top. The more exact terms are below them."],
-    ["How it works", "Each term can have one parent term. In the picture, Car is the parent of Engine, and Engine is the parent of Piston."],
-    ["How to make one", "Drag a term onto its parent. The first parent changes a glossary into a taxonomy."]
+    ["How it works", "A taxonomy has three parts: the tree, one sentence that says the grouping rule, and the definitions from the glossary. In the picture, Car is the parent of Engine, and Engine is the parent of Piston."],
+    ["How to make one", "Drag a glossary onto Taxonomies. Write the rule the terms are grouped by. Then drag each term onto its parent."]
   ],
   "thesaurus": [
     ["What it is", "A thesaurus is a taxonomy that also keeps the synonyms of each term. A synonym is a different word for the same thing."],
@@ -4798,7 +4903,7 @@ const EXPLAIN_WORDS = {
   ],
   "skos": [
     ["What it is", "A SKOS list is a list where each term has a permanent name that software can use. SKOS is a web standard for lists of terms."],
-    ["How to make one", "A promotion makes a SKOS list from a glossary or a taxonomy. The words, the definitions and the hierarchy stay the same."]
+    ["How to make one", "A promotion makes a SKOS list from a glossary. The words and the definitions stay the same."]
   ],
   "ontology": [
     ["What it is", "An ontology is a web of terms. Each term can link to each other term, and each link has a meaning, such as \"is a part of\"."],
@@ -5626,23 +5731,16 @@ function parentSelect(term) {
   return select;
 }
 
-/* Put a term below a parent, or take its parent off with "". The first parent
-   in a glossary makes it a taxonomy, and that gets a small celebration. */
+/* Put a term below a parent, or take its parent off with "". On a taxonomy
+   the parent belongs to the tree of that taxonomy only. */
 async function setParent(term, parentId, quiet) {
   const system = currentSystem();
-  const before = system.type;
   const parent = state.terms.find((t) => t.id === parentId);
   await api("PATCH", "/v1/knowledge-based-systems/" + system.id + "/items/" + term.id, {
     parent_id: parentId,
   });
-  await loadSystems();
   await loadTerms();
-  const after = currentSystem().type;
-  if (before === "glossary" && after === "taxonomy") {
-    if (!quiet) taxonomySurprise(term, parent);
-  } else if (before === "taxonomy" && after === "glossary") {
-    toast("No term has a parent now. This list is a glossary again.");
-  } else if (!quiet) {
+  if (!quiet) {
     toast(parent ? term.word + " is now below " + parent.word : term.word + " has no parent now");
   }
 }
@@ -5657,7 +5755,7 @@ function parentDialog(term) {
   field.append(label, select);
   wrap.append(
     field,
-    node("p", "note", "A term that is below another term is a narrower term. The first parent makes this glossary a taxonomy.")
+    node("p", "note", "A term that is below another term is a narrower term.")
   );
   openModal("Parent of " + term.word, wrap, "Save", async () => {
     try {
@@ -5745,6 +5843,7 @@ function canDropOn(target) {
 }
 
 function dragTerm(tr, term) {
+  if (!hasTree(currentSystem())) return;
   tr.draggable = true;
   tr.addEventListener("dragstart", (event) => {
     state.dragTermId = term.id;
@@ -5802,24 +5901,136 @@ function wireTopDrop() {
     }
   });
   $("tree-hint-close").onclick = () => { state.treeHint = null; drawTerms(); };
+  $("strategy-edit").onclick = () => strategyDialog();
 }
 
-/* ---------- drag a glossary onto Taxonomies ----------
-   A glossary is a taxonomy when one term has a parent. So the drop opens the
-   glossary with a hint, ready for the person to make the tree. */
-async function arrangeAsTree(systemId) {
-  const system = state.systems.find((s) => s.id === systemId);
-  if (!system) return;
-  state.treeHint = system.id;
-  await pickSystem(system.id);
-  if (!state.terms.length) {
-    state.treeHint = null;
-    toast("This glossary has no terms yet. Add two terms, then drag one onto the other.");
-  } else if (state.terms.length === 1) {
-    state.treeHint = null;
-    drawTerms();
-    toast("A tree needs two terms. Add one more term, then drag one onto the other.");
+/* The box that asks for the taxonomy hierarchy strategy. A person selects a
+   ready-made choice or writes a sentence. A sentence that is new can be added
+   to the choices. `value()` gives the sentence. `keep()` adds the sentence to
+   the choices when the person asked for that. */
+function strategyField(initial) {
+  const field = node("div", "field");
+  const label = document.createElement("label");
+  label.textContent = "Taxonomy hierarchy strategy";
+  const picks = node("div", "rule-picks");
+  const input = document.createElement("textarea");
+  input.rows = 2;
+  input.value = initial || "";
+  input.placeholder = "Select a choice, or write your own rule in one plain sentence.";
+  input.style.cssText =
+    "width:100%;padding:8px 10px;border:1px solid var(--edge);border-radius:7px;resize:vertical";
+  cap(input, "strategy");
+  label.appendChild(counterFor(input, "strategy"));
+
+  const keepLine = node("div", "rule-keep");
+  const keepBox = document.createElement("input");
+  keepBox.type = "checkbox";
+  const keepName = document.createElement("input");
+  keepName.placeholder = "Name of the choice, such as By location";
+  keepName.hidden = true;
+  cap(keepName, "name");
+  keepLine.append(keepBox, node("span", "", "Add this rule to the choices"), keepName);
+  keepBox.onchange = () => { keepName.hidden = !keepBox.checked; if (keepBox.checked) keepName.focus(); };
+
+  const same = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
+  const mark = () => {
+    const known = (state.strategyChoices || []).some((choice) => same(choice.sentence, input.value));
+    picks.querySelectorAll("button").forEach((button) =>
+      button.classList.toggle("on", same(button.dataset.sentence, input.value)));
+    // A rule that is a choice already has nothing to add.
+    keepLine.hidden = known || !input.value.trim();
+  };
+  const draw = () => {
+    picks.innerHTML = "";
+    for (const choice of state.strategyChoices || []) {
+      const button = node("button", "", choice.name);
+      button.type = "button";
+      button.title = choice.sentence;
+      button.dataset.sentence = choice.sentence;
+      button.onclick = () => {
+        input.value = choice.sentence;
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+      };
+      picks.appendChild(button);
+    }
+    mark();
+  };
+  input.addEventListener("input", mark);
+  api("GET", "/v1/taxonomy-hierarchy-strategies")
+    .then((choices) => { state.strategyChoices = choices; draw(); })
+    .catch(() => {});
+  draw();
+
+  field.append(
+    label,
+    picks,
+    input,
+    node("p", "note", "Use one plain sentence that says the rule the terms are grouped by. Do not use special words or short forms. A person must be able to say the rule again."),
+    keepLine
+  );
+  return {
+    field,
+    input,
+    value: () => input.value.trim(),
+    keep: async () => {
+      if (keepLine.hidden || !keepBox.checked) return;
+      const name = keepName.value.trim();
+      if (!name) return;
+      await api("POST", "/v1/taxonomy-hierarchy-strategies", { name, sentence: input.value.trim() });
+    },
+    needsName: () => !keepLine.hidden && keepBox.checked && !keepName.value.trim() ? keepName : null,
+  };
+}
+
+/* ---------- the strategy of a taxonomy ----------
+   One plain sentence that says the rule the terms are grouped by. It shows
+   above the tree, with the glossary the terms come from. */
+function drawStrategy() {
+  const system = currentSystem();
+  const show = isTaxonomy(system) && listOnScreen();
+  $("strategy").hidden = !show;
+  if (!show) return;
+  const rule = system.taxonomy_hierarchy_strategy || "";
+  const line = $("strategy-rule");
+  line.textContent = rule || "No rule yet. Write one plain sentence that says how the terms are grouped.";
+  line.className = "rule" + (rule ? "" : " none");
+  $("strategy-edit").textContent = rule ? "Change" : "Write the rule";
+  const from = $("strategy-from");
+  from.innerHTML = "";
+  const glossary = [...state.systems, ...(state.archived || [])].find((other) => other.id === system.glossary_id);
+  from.appendChild(document.createTextNode("The terms and the definitions come from the glossary "));
+  if (glossary) {
+    const link = node("a", "", glossary.knowledge_based_system_name);
+    link.title = "Open this glossary";
+    link.onclick = () => pickSystem(glossary.id);
+    from.appendChild(link);
+  } else {
+    from.appendChild(document.createTextNode("of this taxonomy"));
   }
+  from.appendChild(document.createTextNode(". Drag a term onto another term to put it below."));
+}
+
+function strategyDialog() {
+  const system = currentSystem();
+  if (!isTaxonomy(system)) return;
+  const wrap = node("div", "");
+  const picked = strategyField(system.taxonomy_hierarchy_strategy || "");
+  const input = picked.input;
+  wrap.appendChild(picked.field);
+  openModal("The rule of " + system.knowledge_based_system_name, wrap, "Save", async () => {
+    const rule = picked.value();
+    if (!rule) { toast("Select a rule or write your own.", true); input.focus(); return; }
+    if (picked.needsName()) { toast("Give the new choice a name.", true); picked.needsName().focus(); return; }
+    try {
+      await picked.keep();
+      await api("PATCH", "/v1/knowledge-based-systems/" + system.id, { taxonomy_hierarchy_strategy: rule });
+      closeModal();
+      await loadSystems();
+      drawStrategy();
+      toast("Saved the rule");
+    } catch (error) { toast(error.message, true); }
+  });
+  input.focus();
 }
 
 /* ---------- the two views of a tree: Outline and Map ----------
@@ -5827,7 +6038,7 @@ async function arrangeAsTree(systemId) {
    of the same tree. A drag in one view changes the other view, because the
    two views read the same terms. */
 
-const TREE_TYPES = ["glossary", "taxonomy", "thesaurus"];
+const TREE_TYPES = ["taxonomy", "thesaurus"];
 
 function saveShutTerms() {
   localStorage.setItem("conexus.shutTerms", JSON.stringify([...state.shutTerms]));
@@ -6124,11 +6335,9 @@ function drawTerms() {
     $("no-match").hidden = !(state.terms.length > 0 && rows.length === 0 && !state.addingNew);
   }
 
-  // The hint shows after a glossary is dropped on Taxonomies, until the list
-  // is a taxonomy or the person closes the hint.
   const system = currentSystem();
-  if (state.treeHint && (!system || system.id !== state.treeHint || system.type !== "glossary")) state.treeHint = null;
-  $("tree-hint").hidden = !(state.treeHint && listOnScreen() && rows.length > 0);
+  $("tree-hint").hidden = true;
+  drawStrategy();
 
   if (state.addingNew) body.appendChild(editRow(null));
   for (const term of rows) {
@@ -6224,6 +6433,9 @@ function readRow(term) {
   remove.title = "Delete";
   remove.innerHTML = icon("trash", 15);
   remove.onclick = (event) => { event.stopPropagation(); deleteTerm(term); };
+  // A glossary has no tree. A term of a taxonomy is deleted in its glossary.
+  place.hidden = !hasTree(currentSystem());
+  remove.hidden = isTaxonomy(currentSystem());
   actions.append(place, remove);
 
   tr.append(word, definition, status, actions);
@@ -6331,12 +6543,8 @@ async function deleteTerm(term) {
   try {
     await api("DELETE", "/v1/knowledge-based-systems/" + state.systemId + "/items/" + term.id);
     const wasOpen = state.view === "term" && state.termId === term.id;
-    const before = currentSystem().type;
     await loadSystems();
     await loadTerms();
-    if (before === "taxonomy" && currentSystem().type === "glossary") {
-      toast("No term has a parent now. This list is a glossary again.");
-    }
     if (wasOpen) showList();
     else drawTerms();
     toast("Deleted " + term.word);
@@ -6492,7 +6700,7 @@ function termDetail(term, system, frame) {
   );
 
   const parentTerm = state.terms.find((t) => t.id === term.parent_id);
-  facts.appendChild(
+  if (hasTree(currentSystem())) facts.appendChild(
     factField({
       label: "Parent",
       pill: node("span", "pill", parentTerm ? parentTerm.word : "none"),
@@ -7580,6 +7788,10 @@ $("system-menu").onclick = (event) => {
     ...(isVocabulary(system)
       ? [{ text: "Export as SKOS (Turtle)", run: () => window.open(exportAddress(system), "_blank") }]
       : []),
+    ...(system.type === "glossary"
+      ? [{ text: "Make a taxonomy from this glossary", run: () => newSystemDialog("taxonomy", system.id) }]
+      : []),
+    ...(isTaxonomy(system) ? [{ text: "Change the grouping rule", run: () => strategyDialog() }] : []),
     { text: "Read a document into this list", run: () => readInto(system.id) },
     { text: "Open report", run: () => showReport("terms", system.id) },
     { text: "Rename", run: () => showAbout().then(focusName) },
