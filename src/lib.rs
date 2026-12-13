@@ -38,7 +38,7 @@ mod tests {
     #[test]
     fn creates_database_and_schema() {
         let (conexus, _dir) = open_temp();
-        assert_eq!(conexus.schema_version().unwrap(), 9);
+        assert_eq!(conexus.schema_version().unwrap(), 10);
         let statuses = conexus.list_lifecycle_statuses().unwrap();
         let names: Vec<_> = statuses
             .iter()
@@ -192,7 +192,36 @@ mod tests {
         let conexus = Conexus::open_path(&path).unwrap();
         conexus.seed_lookups().unwrap();
         assert!(path.exists());
-        assert_eq!(conexus.schema_version().unwrap(), 9);
+        assert_eq!(conexus.schema_version().unwrap(), 10);
+    }
+
+    /// An archived list is not deleted. It keeps its terms, and a restore
+    /// brings it back as it was.
+    #[test]
+    fn an_archived_list_keeps_its_terms_and_can_be_restored() {
+        let dir = tempfile::tempdir().unwrap();
+        let conexus = Conexus::open_path(dir.path().join("t.sqlite")).unwrap();
+        conexus.seed_lookups().unwrap();
+        let list = conexus
+            .create_system("Car parts", "", TYPE_GLOSSARY, "en", LIFECYCLE_DRAFT_ID, Some("tester"))
+            .unwrap();
+        conexus
+            .create_term(&list.id, "Tire", "The rubber ring on a wheel.", LIFECYCLE_DRAFT_ID, Some("tester"))
+            .unwrap();
+        assert!(!list.archived);
+
+        let away = conexus
+            .set_system_archived(&list.id, true, Some("tester"))
+            .unwrap();
+        assert!(away.archived);
+        assert!(conexus.get_system(&list.id).unwrap().archived);
+        assert_eq!(conexus.list_terms(&list.id).unwrap().len(), 1);
+
+        let back = conexus
+            .set_system_archived(&list.id, false, Some("tester"))
+            .unwrap();
+        assert!(!back.archived);
+        assert_eq!(conexus.list_terms(&list.id).unwrap().len(), 1);
     }
 
     /// A database from before the glossary got its name holds the old type
@@ -216,6 +245,7 @@ UPDATE knowledge_based_system SET type = 'terms-list';
 UPDATE version SET state_json = replace(state_json, '"type":"glossary"', '"type":"terms-list"');
 DROP INDEX term_parent_id;
 ALTER TABLE term DROP COLUMN parent_id;
+ALTER TABLE knowledge_based_system DROP COLUMN archived;
 DELETE FROM schema_migrations WHERE version >= 7;
 "#,
                 )
@@ -223,7 +253,7 @@ DELETE FROM schema_migrations WHERE version >= 7;
             system.id
         };
         let conexus = Conexus::open_path(&path).unwrap();
-        assert_eq!(conexus.schema_version().unwrap(), 9);
+        assert_eq!(conexus.schema_version().unwrap(), 10);
         assert_eq!(conexus.get_system(&id).unwrap().system_type, TYPE_GLOSSARY);
         let versions = conexus.list_versions(&id).unwrap();
         assert!(!versions.is_empty());
@@ -261,14 +291,15 @@ DELETE FROM schema_migrations WHERE version >= 7;
                     r#"
 UPDATE knowledge_based_system SET type = 'controlled-vocabulary';
 UPDATE version SET state_json = replace(state_json, '"type":"skos"', '"type":"controlled-vocabulary"');
-DELETE FROM schema_migrations WHERE version = 9;
+ALTER TABLE knowledge_based_system DROP COLUMN archived;
+DELETE FROM schema_migrations WHERE version >= 9;
 "#,
                 )
                 .unwrap();
             system.id
         };
         let conexus = Conexus::open_path(&path).unwrap();
-        assert_eq!(conexus.schema_version().unwrap(), 9);
+        assert_eq!(conexus.schema_version().unwrap(), 10);
         assert_eq!(conexus.get_system(&id).unwrap().system_type, TYPE_SKOS);
         let versions = conexus.list_versions(&id).unwrap();
         assert!(versions.iter().all(|v| !v.state_json.contains("controlled-vocabulary")));

@@ -561,7 +561,10 @@ async fn http_states_and_holds_field_limits() {
         .all(|e| !e["summary"].as_str().unwrap().is_empty()));
 
     // Every documentation address serves the editor, old names included.
-    for path in ["/docs", "/docs/api", "/docs/glossary", "/terms", "/terms/tire", "/docs/brand-kit", "/docs/brand-characters", "/docs/character-term", "/help", "/api"] {
+    for path in ["/docs", "/docs/api", "/docs/glossary", "/terms", "/terms/tire", "/terms/4f2a91c7",
+        "/glossaries/87b63c8d", "/taxonomies/87b63c8d", "/taxonomies/87b63c8d/terms/4f2a91c7",
+        "/thesauri/87b63c8d/about", "/skos/87b63c8d/import", "/ontologies/87b63c8d",
+        "/taxonomies/87b63c8d/reports/terms", "/reports", "/reports/terms", "/docs/brand-kit", "/docs/brand-characters", "/docs/character-term", "/help", "/api"] {
         let page = app
             .clone()
             .oneshot(Request::get(path).body(Body::empty()).unwrap())
@@ -801,6 +804,90 @@ async fn the_model_setup_cannot_be_changed_over_http() {
         .await
         .unwrap();
     assert_eq!(body_json(after).await["model"], "grok-4.5");
+}
+
+/// Archive puts a list away and restore brings it back. Nothing is deleted:
+/// the terms are still there, and the list is still in the answer with its
+/// archived flag.
+#[tokio::test]
+async fn http_archives_and_restores_a_list() {
+    let dir = tempfile::tempdir().unwrap();
+    let db = Conexus::open_path(dir.path().join("t.sqlite")).unwrap();
+    db.seed_lookups().unwrap();
+    let app = router(AppState {
+        db: Arc::new(Mutex::new(db)),
+        project_name: "Test".into(),
+    });
+
+    let created = app
+        .clone()
+        .oneshot(
+            Request::post("/v1/knowledge-based-systems")
+                .header("content-type", "application/json")
+                .body(Body::from(json!({"name":"Car parts","type":"glossary"}).to_string()))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    let system = body_json(created).await;
+    assert_eq!(system["archived"], false);
+    let system_id = system["id"].as_str().unwrap().to_string();
+    let added = app
+        .clone()
+        .oneshot(
+            Request::post(format!("/v1/knowledge-based-systems/{system_id}/items"))
+                .header("content-type", "application/json")
+                .body(Body::from(
+                    json!({"word":"Tire","definition":"The rubber ring on a wheel."}).to_string(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(added.status(), StatusCode::CREATED);
+
+    for (step, expected) in [("archive", true), ("restore", false)] {
+        let res = app
+            .clone()
+            .oneshot(
+                Request::post(format!("/v1/knowledge-based-systems/{system_id}/{step}"))
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(res.status(), StatusCode::OK);
+        assert_eq!(body_json(res).await["archived"], expected);
+
+        let listed = app
+            .clone()
+            .oneshot(Request::get("/v1/knowledge-based-systems").body(Body::empty()).unwrap())
+            .await
+            .unwrap();
+        let listed = body_json(listed).await;
+        assert_eq!(listed[0]["archived"], expected, "the list is still in the answer");
+
+        let items = app
+            .clone()
+            .oneshot(
+                Request::get(format!("/v1/knowledge-based-systems/{system_id}/items"))
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(body_json(items).await.as_array().unwrap().len(), 1);
+    }
+
+    let missing = app
+        .oneshot(
+            Request::post("/v1/knowledge-based-systems/nope/archive")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(missing.status(), StatusCode::NOT_FOUND);
 }
 
 /// A model running on this machine wants no key, and asking for one used to

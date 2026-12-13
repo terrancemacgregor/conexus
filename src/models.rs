@@ -127,6 +127,10 @@ pub struct KnowledgeBasedSystem {
     /// Turtle. A glossary has none.
     #[serde(default)]
     pub prefix: Option<String>,
+    /// True when a person put the list away. An archived list keeps its terms
+    /// and its history. It is not deleted, and a person can restore it.
+    #[serde(default)]
+    pub archived: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

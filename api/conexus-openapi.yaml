@@ -300,6 +300,36 @@ paths:
         "404": { description: Not found }
         "409": { description: System does not hold terms }
 
+  /v1/knowledge-based-systems/{systemId}/archive:
+    post:
+      summary: Archive a list
+      description: >
+        Puts the list away. The list keeps its terms and its history. Nothing
+        is deleted. The list is still in the answer of the list call, with
+        archived true.
+      parameters:
+        - { name: systemId, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: The list, with archived true
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/System" }
+        "404": { description: Not found }
+
+  /v1/knowledge-based-systems/{systemId}/restore:
+    post:
+      summary: Restore an archived list
+      parameters:
+        - { name: systemId, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: The list, with archived false
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/System" }
+        "404": { description: Not found }
+
   /v1/knowledge-based-systems/{systemId}/promote:
     parameters:
       - in: path
@@ -685,6 +715,7 @@ components:
         lifecycle_status_id: { type: string }
         namespace: { type: [string, "null"], description: Null on a glossary }
         prefix: { type: [string, "null"], description: Null on a glossary }
+        archived: { type: boolean, description: True when a person put the list away. Nothing is deleted }
     Item:
       type: object
       properties:

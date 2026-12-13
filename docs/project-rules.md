@@ -75,6 +75,12 @@ products to sell, and better agentic development.
 
 These hold for every screen in the editor. They are not suggestions.
 
+- **No pop-ups. One page for one thing.** A click on a thing opens the page of
+  that thing, at its own address. Do not open a window over the screen to show
+  a thing or to change a thing. Example: a click on a term in a thesaurus opens
+  the page of that term, and the Back control goes to the thesaurus. A new
+  screen must follow this rule. The windows that are in the editor now move to
+  pages one at a time.
 - **Every box you can type in shows a live count**, in the form `12 of 240`,
   in the same place: the label row for a dialog, the line under the box
   everywhere else. Use `counterFor(field, kind)` or `metaFor(field, kind, saved)`

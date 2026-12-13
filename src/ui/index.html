@@ -112,27 +112,49 @@
   .rail-all.on { background: var(--brand-soft); color: var(--brand); }
   .rail-all .t { flex: 1; }
   .rail-all .tally { font-size: 11px; color: var(--muted); font-weight: 600; }
-  .rail.tight .rail-all { justify-content: center; margin: 8px 4px 2px; padding: 7px 0; }
-  .rail.tight .rail-all .t, .rail.tight .rail-all .tally { display: none; }
+  /* Inside the Simple section it lines up with the group rows. */
+  .rail-list .rail-all {
+    width: 100%; margin: 0; padding: 5px 6px 5px 27px; gap: 6px;
+    font-size: 12px; font-weight: 700; letter-spacing: 0.3px;
+  }
 
-  /* Every term in the project: the list on the left, one term on the right. */
-  .allterms { display: grid; grid-template-columns: minmax(260px, 36%) 1fr; min-height: 100%; }
-  .allterms .at-list { border-right: 1px solid var(--edge); background: var(--panel); }
+  /* Every term in the project: one table. A click on a row opens that term
+     in a panel on the right, and the table keeps the rest of the room. */
+  .allterms { display: grid; grid-template-columns: 1fr; min-height: 100%; }
+  .allterms.open { grid-template-columns: minmax(300px, 1fr) minmax(360px, 44%); }
+  .allterms .at-list { background: var(--panel); min-width: 0; }
+  .allterms.open .at-list { border-right: 1px solid var(--edge); }
+  .allterms .at-head, .allterms .at-row {
+    display: grid; grid-template-columns: minmax(150px, 22%) minmax(0, 1fr) 130px 76px;
+    gap: 14px; align-items: center; width: 100%; text-align: left;
+  }
+  .allterms.open .at-head, .allterms.open .at-row { grid-template-columns: minmax(120px, 34%) minmax(0, 1fr); }
+  .allterms.open .at-head .c3, .allterms.open .at-head .c4,
+  .allterms.open .at-row .in, .allterms.open .at-row .st { display: none; }
+  .allterms .at-head {
+    position: sticky; top: 0; z-index: 2; padding: 7px 14px;
+    background: #fbfcfd; border-bottom: 1px solid var(--edge);
+    font-size: 11px; font-weight: 700; letter-spacing: 0.6px; text-transform: uppercase; color: var(--muted);
+  }
   .allterms .at-row {
-    display: block; width: 100%; text-align: left; border: 0; background: transparent;
-    padding: 9px 14px; border-bottom: 1px solid var(--edge-soft); color: var(--text);
+    border: 0; background: transparent; padding: 10px 14px;
+    border-bottom: 1px solid var(--edge-soft); color: var(--text);
   }
   .allterms .at-row:hover { background: var(--edge-soft); }
-  .allterms .at-row.on { background: var(--brand-soft); }
-  .allterms .at-row .w { display: flex; align-items: center; gap: 8px; font-weight: 600; }
-  .allterms .at-row .w .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .allterms .at-row .kinds { display: flex; gap: 5px; color: var(--muted); }
-  .allterms .at-row .kinds span { display: inline-flex; }
+  .allterms .at-row.on { background: var(--brand-soft); box-shadow: inset 3px 0 0 var(--brand); }
+  .allterms .at-row .name { font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .allterms .at-row .d {
-    display: block; font-size: 12.5px; color: var(--muted); margin-top: 2px;
+    font-size: 13px; color: var(--muted); min-width: 0;
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   }
+  .allterms .at-row .in { display: flex; align-items: center; gap: 5px; min-width: 0; font-size: 12.5px; color: var(--muted); white-space: nowrap; }
+  .allterms .at-row .in .kind { display: inline-flex; }
+  .allterms .at-row .in .n { margin-left: 3px; }
+  mark { background: #ffe3a3; color: inherit; border-radius: 3px; padding: 0 1px; }
+  .allterms .at-top { display: flex; align-items: flex-start; gap: 10px; }
+  .allterms .at-top h2 { flex: 1; }
   .allterms .at-none { padding: 26px 14px; color: var(--muted); font-size: 13px; }
+  .allterms .at-detail[hidden] { display: none; }
   .allterms .at-detail {
     position: sticky; top: 0; align-self: start; padding: 20px 24px 40px;
     max-height: calc(100vh - 2 * var(--bar)); overflow: auto;
@@ -262,6 +284,31 @@
   .group-head .tally { color: var(--muted); font-weight: 600; font-size: 11px; }
   .group-head .add { color: var(--muted); border-radius: 5px; padding: 2px; display: flex; }
   .group-head .add:hover { background: var(--edge); color: var(--text); }
+  /* The small help mark on a type. A click, or a right click on the row, opens the explainer. */
+  .group-head .help, .rail-all .help {
+    color: var(--muted); border-radius: 5px; padding: 2px; display: flex; opacity: 0.45;
+  }
+  .group-head:hover .help, .rail-all:hover .help { opacity: 1; }
+  .group-head .help:hover, .rail-all .help:hover { background: var(--edge); color: var(--brand); }
+  .rail.tight .rail-all .help { display: none; }
+  .explain-veil {
+    position: fixed; inset: 0; z-index: 90; background: rgba(16, 32, 48, 0.38);
+    display: flex; align-items: center; justify-content: center; padding: 24px;
+  }
+  .explain-pop {
+    background: var(--panel); border-radius: 12px; border-top: 4px solid var(--accent);
+    width: min(960px, 100%); max-height: calc(100vh - 48px); overflow: auto;
+    padding: 16px 22px 20px; box-shadow: 0 20px 50px rgba(16, 32, 48, 0.25);
+  }
+  .explain-pop h3 { margin: 2px 0 12px; font-size: 22px; }
+  .explain-pop .inside { border: 1px solid var(--edge); border-radius: 10px; padding: 12px 14px 4px; }
+  .explain-pop .inside svg { display: block; width: 100%; height: auto; }
+  .explain-pop .inside.solo svg { width: 200px; margin: 0 auto; }
+  .explain-pop .explain-words { margin-top: 14px; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+  .explain-pop .explain-words .block { background: var(--brand-soft); border-radius: 10px; padding: 12px 14px; }
+  .explain-pop .explain-words h4 { margin: 0 0 6px; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--brand); }
+  .explain-pop .explain-words p { margin: 0; line-height: 1.5; font-size: 14px; }
+  .explain-pop .foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
   .group-body { padding-left: 13px; margin-left: 10px; border-left: 1px solid var(--edge-soft); }
   .group-body .empty { padding: 5px 9px; font-size: 12px; color: var(--muted); font-style: italic; }
 
@@ -283,6 +330,28 @@
   .rail.tight .rail-foot { display: flex; flex-direction: column; align-items: center; gap: 2px; }
   .rail.tight .foot-link { width: auto; padding: 7px; justify-content: center; }
   .rail.tight .foot-link span:not(.glyph) { display: none; }
+
+  /* ---- drag a term onto a term, and a glossary onto Taxonomies ---- */
+  tr.pick[draggable="true"] { cursor: grab; }
+  tr.dragging { opacity: 0.45; }
+  tr.drop-on td { background: var(--brand-soft); }
+  tr.drop-on td:first-child { box-shadow: inset 4px 0 0 var(--accent); }
+  .top-drop {
+    margin: 10px 16px 4px; padding: 12px; border: 2px dashed var(--edge); border-radius: 8px;
+    color: var(--muted); font-size: 13px; text-align: center;
+  }
+  .top-drop.drop-on { border-color: var(--accent); background: var(--brand-soft); color: var(--text); }
+  .tree-hint {
+    display: flex; align-items: center; gap: 10px; margin: 10px 16px 4px; padding: 9px 12px;
+    background: var(--brand-soft); border-radius: 8px; color: var(--brand); font-size: 13px; font-weight: 600;
+  }
+  .tree-hint[hidden], .top-drop[hidden] { display: none; }
+  .tree-hint span:nth-child(2) { flex: 1; }
+  .tree-hint .btn { padding: 4px 10px; font-size: 12px; }
+  .rail-list button.sys[draggable="true"] { cursor: grab; }
+  .rail-list button.sys.dragging { opacity: 0.45; }
+  .rail-list .group.archived button.sys .n { color: var(--muted); font-style: italic; }
+  .group.drop-on > .group-head { background: var(--brand-soft); box-shadow: inset 0 0 0 2px var(--accent); }
 
   /* ---- documentation page ---- */
   /* Every page in the middle panel starts at the same left edge as the
@@ -661,6 +730,87 @@
     position: absolute; top: 0; height: 50%; width: 12px;
     border-left: 2px solid var(--brand); border-bottom: 2px solid var(--brand); border-bottom-left-radius: 6px;
   }
+  /* ---- the outline of a tree ---- */
+  td.w.tree { position: relative; }
+  td.w.tree .line { display: flex; align-items: center; gap: 4px; min-width: 0; }
+  td.w.tree .guide { position: absolute; top: 0; bottom: 0; width: 1px; background: #cfd8e2; }
+  td.w.tree .grip { display: inline-flex; color: #b8c1cc; flex: none; cursor: grab; }
+  tr:hover td.w.tree .grip { color: var(--muted); }
+  td.w.tree .twist {
+    flex: none; width: 18px; height: 18px; padding: 0; border: 0; border-radius: 4px; background: transparent;
+    color: var(--muted); display: inline-flex; align-items: center; justify-content: center;
+    transition: transform 0.12s ease;
+  }
+  td.w.tree .twist:hover { background: var(--edge-soft); color: var(--text); }
+  td.w.tree .twist.shut { transform: rotate(-90deg); }
+  td.w.tree .twist.none { visibility: hidden; }
+  td.w.tree .kids {
+    flex: none; font-size: 11px; font-weight: 600; color: var(--muted);
+    background: var(--edge-soft); border-radius: 8px; padding: 0 7px; margin-left: 2px;
+  }
+  .seg { display: inline-flex; border: 1px solid var(--edge); border-radius: 7px; overflow: hidden; }
+  .seg[hidden] { display: none; }
+  .seg button { border: 0; background: transparent; padding: 5px 12px; font-size: 12.5px; color: var(--muted); }
+  .seg button:hover { color: var(--text); }
+  .seg button.on { background: var(--brand-soft); color: var(--brand); font-weight: 700; }
+
+  /* ---- the map of a tree ---- */
+  .treemap { position: relative; min-height: 100%; }
+  .treemap[hidden] { display: none; }
+  .treemap .scroll {
+    overflow: auto; padding: 26px 26px 70px;
+    background-image: radial-gradient(#d8dee6 1px, transparent 1px); background-size: 18px 18px;
+  }
+  .treemap .canvas { position: relative; transform-origin: 0 0; }
+  .treemap svg { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
+  .treemap .mbox {
+    position: absolute; display: flex; align-items: center; justify-content: center; gap: 6px;
+    padding: 0 10px; border: 2px solid #c9d1da; border-radius: 10px; background: var(--panel);
+    color: var(--text); font-size: 13px; font-weight: 600; cursor: grab;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .treemap .mbox span.t { overflow: hidden; text-overflow: ellipsis; }
+  .treemap .mbox:hover { border-color: var(--brand); }
+  .treemap .mbox.parent { border-color: var(--brand); }
+  .treemap .mbox.root { background: var(--brand); border-color: var(--brand); color: #fff; }
+  .treemap .mbox .fold {
+    flex: none; font-size: 11px; font-weight: 700; border-radius: 8px; padding: 0 6px; line-height: 17px;
+    background: var(--edge-soft); color: var(--muted); cursor: pointer;
+  }
+  .treemap .mbox.root .fold { background: rgba(255, 255, 255, 0.22); color: #fff; }
+  .treemap .mbox.drop-on, .treemap .mchip.drop-on {
+    border-color: var(--accent); background: var(--brand-soft); color: var(--brand);
+    box-shadow: 0 0 0 4px rgba(255, 117, 31, 0.22);
+  }
+  .treemap .dragging { opacity: 0.45; }
+  .treemap .tray { margin: 0 26px 26px; padding: 12px 14px; background: var(--panel); border: 1px dashed var(--edge); border-radius: 10px; }
+  .treemap .tray h4 { margin: 0 0 8px; font-size: 12.5px; font-weight: 600; color: var(--muted); }
+  .treemap .tray .chips { display: flex; flex-wrap: wrap; gap: 7px; }
+  .treemap .mchip {
+    border: 2px solid #c9d1da; border-radius: 9px; background: var(--panel); color: var(--text);
+    padding: 5px 11px; font-size: 13px; font-weight: 600; cursor: grab;
+  }
+  .treemap .mchip:hover { border-color: var(--brand); }
+  .treemap .zoom { position: absolute; top: 12px; right: 16px; display: flex; gap: 6px; z-index: 3; }
+  .treemap .zoom button {
+    background: var(--panel); border: 1px solid var(--edge); border-radius: 7px;
+    padding: 4px 11px; font-size: 13px; color: var(--text);
+  }
+  .treemap .zoom button:hover { background: var(--edge-soft); }
+
+  .treemap .map-edit {
+    position: absolute; z-index: 5; width: 340px; padding: 14px; background: var(--panel);
+    border: 1px solid var(--edge); border-radius: 10px; box-shadow: 0 10px 30px rgba(15, 23, 42, 0.18);
+  }
+  .treemap .map-edit .field { margin-bottom: 10px; }
+  .treemap .map-edit label {
+    display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 4px;
+    font-size: 12px; font-weight: 600; color: var(--muted);
+  }
+  .treemap .map-edit input, .treemap .map-edit textarea { width: 100%; }
+  .treemap .map-edit .foot { display: flex; align-items: center; gap: 6px; }
+  .treemap .map-edit .foot .spacer { flex: 1; }
+
   td.w a { color: var(--text); text-decoration: none; }
   td.w a:hover { color: var(--brand); text-decoration: underline; }
   td.d { color: #33414f; overflow-wrap: anywhere; }
@@ -810,8 +960,6 @@
   .menu button.danger { color: var(--danger); }
   .menu .sep { height: 1px; background: var(--edge-soft); margin: 4px 0; }
 
-  .veil { position: fixed; inset: 0; background: rgba(16, 32, 48, 0.34); z-index: 50; display: flex; align-items: center; justify-content: center; }
-  .veil:focus { outline: none; }
   .modal { background: var(--panel); border-radius: 12px; width: 440px; max-width: calc(100vw - 32px); box-shadow: 0 20px 50px rgba(16, 32, 48, 0.25); }
 
   /* One word, opened over the list it belongs to. */
@@ -826,6 +974,21 @@
   .modal.surprise p b { color: var(--text); }
   .modal.surprise .foot { border: 0; padding: 8px 0 0; justify-content: center; }
   .modal.surprise .dot { position: absolute; width: 8px; height: 8px; border-radius: 2px; opacity: 0.8; pointer-events: none; }
+  /* A form or a question is a page in the middle panel, not a window over it. */
+  body.forming .work > :not(.sheet), body.forming .sheet > :not(#form-page) { display: none !important; }
+  .formpage { padding: 18px 28px 40px; }
+  .formpage .back { display: inline-flex; align-items: center; gap: 4px; margin: 0 0 14px; padding: 4px 6px 4px 0; border: 0; background: none; color: var(--muted); font: inherit; font-size: 13px; cursor: pointer; }
+  .formpage .back:hover { color: var(--text); }
+  .formpage .modal { width: auto; max-width: 560px; max-height: none; box-shadow: none; border: 1px solid var(--edge-soft); }
+  .formpage .modal > h3 { font-size: 18px; padding: 16px 20px; }
+  .formpage .modal .foot { justify-content: flex-start; flex-direction: row-reverse; }
+  .formpage .modal.promote { max-width: 860px; max-height: none; }
+  .formpage .modal.wide { max-width: 980px; max-height: none; }
+  .formpage .modal.surprise { max-width: 470px; margin: 10px auto 0; border-top: 4px solid #ff751f; }
+  .formpage .modal.surprise .foot { flex-direction: row; justify-content: center; }
+  .formpage .modal .ask { font-size: 14px; line-height: 1.5; margin: 0; }
+  .formpage .modal .ask + .ask { margin-top: 8px; color: var(--muted); }
+  .btn.danger { background: #c0392b; border-color: #c0392b; color: #fff; }
   .modal.wide { width: 880px; max-height: 88vh; display: flex; flex-direction: column; }
   .winhead {
     display: flex; align-items: center; gap: 8px; flex: none;
@@ -975,7 +1138,7 @@
       <button class="icon" id="rail-toggle" title="Hide this bar" aria-label="Hide this bar"></button>
     </div>
     <button class="rail-all" id="terms-button" title="Every term in every list, with a search">
-      <span class="glyph" data-icon="list"></span><span class="t">Terms</span><span class="tally" id="terms-tally"></span>
+      <span class="glyph" data-icon="list"></span><span class="t">Terms</span><span class="help" id="terms-help" data-icon="help" title="What is a term?"></span><span class="tally" id="terms-tally"></span>
     </button>
     <div class="rail-head">
       <h2>Knowledge systems</h2>
@@ -1072,6 +1235,8 @@
         <input id="allterms-search" type="search" placeholder="Search all terms" title="Search the words, the definitions and the other names" aria-label="Search all terms" style="width: 300px">
       </div>
       <span class="count" id="allterms-count"></span>
+      <span class="spacer"></span>
+      <button class="btn" id="allterms-add" title="Make a new term and put it in a list">Add term</button>
     </div>
 
     <div class="tools" id="tools" hidden>
@@ -1082,6 +1247,11 @@
         <input id="search" type="search" placeholder="Search terms" title="Search terms. Press / to jump here." aria-label="Search terms">
       </div>
       <span class="count" id="count"></span>
+      <span class="seg" id="tree-switch" hidden role="group" aria-label="How to show the tree">
+        <button data-view="outline" title="The terms as an outline, with their definitions">Outline</button>
+        <button data-view="map" title="The terms as a picture of the tree">Map</button>
+      </span>
+      <button class="btn ghost" id="tree-open-all" hidden title="Open or close each branch of the tree">Open all</button>
       <span class="spacer"></span>
       <button class="btn ghost" id="promote" hidden title="Promote this glossary to a SKOS list: give it a namespace, and give every term a fixed concept id">Promote</button>
       <a class="btn ghost" id="export-ttl" hidden title="This SKOS list as a SKOS file in Turtle">Export SKOS</a>
@@ -1090,11 +1260,19 @@
     </div>
 
     <div class="sheet" id="sheet">
+      <div class="formpage" id="form-page" hidden></div>
       <div class="blank" id="blank">
         <h3>No knowledge system yet</h3>
         <p>Make one to start writing down what your words mean.</p>
         <button class="btn" id="blank-new">New knowledge system</button>
       </div>
+      <div class="tree-hint" id="tree-hint" hidden>
+        <span class="glyph" data-icon="tree"></span>
+        <span>Drag a term onto another term to put it below. The first parent makes this glossary a taxonomy.</span>
+        <button class="btn ghost" id="tree-hint-close">Close</button>
+      </div>
+      <div class="top-drop" id="top-drop" hidden>Drop here to move the term to the top of the list</div>
+      <div class="treemap" id="map-view" hidden></div>
       <table id="table" hidden>
         <thead>
           <tr>
@@ -1230,6 +1408,7 @@ const ICONS = {
   play: '<path d="M6 3a1 1 0 0 1 1.52-.85l13 9a1 1 0 0 1 0 1.7l-13 9A1 1 0 0 1 6 21z"/>',
   arrowUp: '<path d="m18 15-6-6-6 6"/>',
   arrowDown: '<path d="m6 9 6 6 6-6"/>',
+  grip: '<circle cx="9" cy="6" r="1"/><circle cx="15" cy="6" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="9" cy="18" r="1"/><circle cx="15" cy="18" r="1"/>',
   plus: '<path d="M5 12h14"/><path d="M12 5v14"/>',
   panelLeftClose: '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/><path d="m16 15-3-3 3-3"/>',
   panelLeftOpen: '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/><path d="m14 9 3 3-3 3"/>',
@@ -1294,15 +1473,20 @@ const state = {
   reportId: null,     // null on the report index, a report id on one report
   reportSystemId: null,
   termNodes: {},      // the live parts of the term showing now
-  termWindow: null,   // set while a term is open in a window over the list
   user: "",
   railTight: false,
   shutGroups: new Set(),
+  archived: [],
+  archivedOpen: localStorage.getItem("conexus.archivedOpen") === "1",
   toolId: "extract",  // which tool page is open
   toolConfig: null,   // how this machine is set up to call a model
   providers: [],      // the services the server knows how to call
   read: null,         // the last document that was read, and what it found
   allTerms: [],       // every term in every list, for the Terms page
+  treeView: localStorage.getItem("conexus.treeView") === "map" ? "map" : "outline",
+  shutTerms: new Set(JSON.parse(localStorage.getItem("conexus.shutTerms") || "[]")), // closed branches
+  kids: new Map(),    // how many terms are below each term
+  mapZoom: Number(localStorage.getItem("conexus.mapZoom")) || 1,
   allFilter: "",      // what the search box on the Terms page holds
   allWord: null,      // the word that is open on the Terms page, in lower case
 };
@@ -1377,9 +1561,27 @@ async function api(method, path, body) {
 }
 
 /* ---------- addresses ----------
-   /k/<system>/t/<term>. Each part is a real id cut down to the shortest length
-   that still points at one thing, the way git shortens a commit hash. A full id
-   works too, so a pasted link never breaks. */
+   /<type>/<list>/terms/<term>, for example /taxonomies/87b63c8d/terms/4f2a91c7.
+   The first part is the type of the list. Each other part is a real id cut
+   down to the shortest length that still points at one thing, the way git
+   shortens a commit hash. A full id works too, so a pasted link never breaks.
+   The first form, /k/<list>/t/<term>, still works and goes to the new one. */
+
+const TYPE_PATHS = {
+  glossary: "glossaries",
+  taxonomy: "taxonomies",
+  thesaurus: "thesauri",
+  skos: "skos",
+  ontology: "ontologies",
+};
+const LIST_PATHS = ["k", ...Object.values(TYPE_PATHS)];
+
+/* The address of one list, without a term. */
+function listAddress(systemId) {
+  const system = state.systems.find((s) => s.id === systemId);
+  const head = (system && TYPE_PATHS[system.type]) || "k";
+  return "/" + head + "/" + shortId(systemId, state.systems.map((s) => s.id));
+}
 
 const SHORT = 8;
 
@@ -1401,17 +1603,17 @@ function matchId(prefix, pool) {
 
 function addressOf(systemId, termId) {
   if (!systemId) return "/";
-  const path = "/k/" + shortId(systemId, state.systems.map((s) => s.id));
+  const path = listAddress(systemId);
   if (!termId) return path;
-  return path + "/t/" + shortId(termId, state.terms.map((t) => t.id));
+  return path + "/terms/" + shortId(termId, state.terms.map((t) => t.id));
 }
 
-/* /r is the list of reports, /r/<report> is a report about the whole project,
-   and /k/<system>/r/<report> is a report about one knowledge system. */
+/* /reports is the list of reports, /reports/<report> is a report about the
+   whole project, and /<type>/<list>/reports/<report> is a report about one list. */
 function reportAddress(reportId, systemId) {
-  if (!reportId) return "/r";
-  if (!systemId) return "/r/" + reportId;
-  return "/k/" + shortId(systemId, state.systems.map((s) => s.id)) + "/r/" + reportId;
+  if (!reportId) return "/reports";
+  if (!systemId) return "/reports/" + reportId;
+  return listAddress(systemId) + "/reports/" + reportId;
 }
 
 function syncAddress(replace) {
@@ -1420,7 +1622,9 @@ function syncAddress(replace) {
   if (state.view === "report") path = reportAddress(state.reportId, state.reportSystemId);
   else if (state.view === "about") path = addressOf(state.systemId, null) + "/about";
   else path = addressOf(state.systemId, state.view === "term" ? state.termId : null);
-  if (path === location.pathname) return;
+  // The Map view of a list is part of the address, so a link opens the Map.
+  if (state.view === "list" && typeof mapWanted === "function" && mapWanted()) path += "?view=map";
+  if (path === location.pathname + location.search) return;
   history[replace ? "replaceState" : "pushState"]({}, "", path);
 }
 
@@ -1431,10 +1635,19 @@ async function applyAddress() {
   if (parts[0] === "api") { showApi(parts[1], true); return; }
   if (parts[0] === "terms") { await showAllTerms(parts[1] ? decodeURIComponent(parts[1]) : null, true); return; }
   if (parts[0] === "tools") { await showTools(parts[1], true); return; }
-  if (parts[0] === "r") { await showReport(parts[1] || null, null, true); return; }
-  const systemPart = parts[0] === "k" ? parts[1] : null;
-  const termPart = parts[2] === "t" ? parts[3] : null;
-  const reportPart = parts[2] === "r" ? parts[3] : null;
+  if (parts[0] === "r" || parts[0] === "reports") {
+    await showReport(parts[1] || null, null, true);
+    if (parts[0] === "r") syncAddress(true);
+    return;
+  }
+  const systemPart = LIST_PATHS.includes(parts[0]) ? parts[1] : null;
+  const termPart = parts[2] === "t" || parts[2] === "terms" ? parts[3] : null;
+  const reportPart = parts[2] === "r" || parts[2] === "reports" ? parts[3] : null;
+  const view = new URLSearchParams(location.search).get("view");
+  if (view === "map" || view === "outline") {
+    state.treeView = view;
+    localStorage.setItem("conexus.treeView", view);
+  }
   const systemId = matchId(systemPart, state.systems.map((s) => s.id));
   if (!systemId) {
     if (state.systems.length) await pickSystem(state.systems[0].id, true);
@@ -1442,18 +1655,31 @@ async function applyAddress() {
     return;
   }
   if (systemId !== state.systemId) await pickSystem(systemId, true);
-  if (reportPart) { await showReport(reportPart, systemId, true); return; }
-  if (parts[2] === "about") { await showAbout(true); return; }
-  // /k/<system>/import opens the reading tool with this list already picked.
+  // /<type>/<list>/import opens the reading tool with this list already picked.
   if (parts[2] === "import") { await readInto(systemId, true); return; }
-  const termId = matchId(termPart, state.terms.map((t) => t.id));
-  if (termId) await openTerm(termId, true);
-  else showList(true);
+  if (reportPart) await showReport(reportPart, systemId, true);
+  else if (parts[2] === "about") await showAbout(true);
+  else {
+    const termId = matchId(termPart, state.terms.map((t) => t.id));
+    if (termId) await openTerm(termId, true);
+    else showList(true);
+  }
+  // An old address, or the address of a glossary that is now a taxonomy,
+  // changes to the address the list has now.
+  syncAddress(true);
 }
 
 const typeOf = (id) => SYSTEM_TYPES.find((t) => t.id === id) || { id, label: id, items: false };
 const statusName = (id) => (state.statuses.find((s) => s.id === id) || {}).lifecycle_status_name || "unknown";
 const statusId = (name) => (state.statuses.find((s) => s.lifecycle_status_name === name) || {}).id;
+// The word for one list in a sentence: "glossary", "taxonomy", "SKOS list".
+// A person knows the type of the list, so the words say the type.
+const kindWord = (system) => {
+  const label = system ? typeOf(system.type).label : "";
+  if (!label || label === (system && system.type)) return "list";
+  if (label === "SKOS") return "SKOS list";
+  return label.toLowerCase();
+};
 const currentSystem = () => state.systems.find((s) => s.id === state.systemId);
 const currentTerm = () => state.terms.find((t) => t.id === state.termId);
 
@@ -1500,17 +1726,44 @@ function openMenu(anchor, entries) {
   setTimeout(() => document.addEventListener("click", closeMenus, { once: true }), 0);
 }
 
+/* ---------- pages for forms and questions ----------
+   The editor has no windows over the screen. A form, a question or a message
+   is a page in the middle panel. The page that was there comes back when the
+   person goes back. The names closeModal and openModal stay, because many
+   parts of the editor call them. */
+
+const page = { scroll: 0, onClose: null };
+const pageOpen = () => !$("form-page").hidden;
+
 function closeModal() {
-  const veil = document.querySelector(".veil");
-  if (veil) veil.remove();
+  const host = $("form-page");
+  if (host.hidden) return;
+  host.hidden = true;
+  host.innerHTML = "";
+  document.body.classList.remove("forming");
+  $("sheet").scrollTop = page.scroll;
+  const done = page.onClose;
+  page.onClose = null;
+  if (done) done();
 }
 
-function openModal(title, bodyNode, confirmText, onConfirm) {
+/* Show one box as a page. onClose runs when the page goes away for any reason. */
+function openPage(box, onClose) {
   closeModal();
-  const veil = document.createElement("div");
-  veil.className = "veil";
-  veil.onclick = (event) => { if (event.target === veil) closeModal(); };
+  const host = $("form-page");
+  page.scroll = $("sheet").scrollTop;
+  page.onClose = onClose || null;
+  const back = document.createElement("button");
+  back.className = "back";
+  back.innerHTML = icon("chevronLeft", 15) + "<span>Back</span>";
+  back.onclick = closeModal;
+  host.append(back, box);
+  host.hidden = false;
+  document.body.classList.add("forming");
+  $("sheet").scrollTop = 0;
+}
 
+function openModal(title, bodyNode, confirmText, onConfirm, onClose) {
   const modal = document.createElement("div");
   modal.className = "modal";
   const head = document.createElement("h3");
@@ -1530,16 +1783,30 @@ function openModal(title, bodyNode, confirmText, onConfirm) {
   confirm.onclick = () => onConfirm();
   foot.append(cancel, confirm);
   modal.append(head, body, foot);
-  veil.appendChild(modal);
-  document.body.appendChild(veil);
 
-  veil.addEventListener("keydown", (event) => {
-    if (event.key === "Escape") closeModal();
-    if (event.key === "Enter" && event.target.tagName !== "TEXTAREA") { event.preventDefault(); onConfirm(); }
+  modal.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") { event.stopPropagation(); closeModal(); }
+    if (event.key === "Enter" && event.target.tagName !== "TEXTAREA" && event.target.tagName !== "BUTTON") { event.preventDefault(); onConfirm(); }
   });
+  openPage(modal, onClose);
   const first = body.querySelector("input, select");
-  if (first) first.focus();
+  (first || confirm).focus();
   return { modal, confirm };
+}
+
+/* A question with a yes and a no, as a page. The answer is true or false. */
+function confirmPage(title, lines, confirmText, danger) {
+  return new Promise((resolve) => {
+    let said = false;
+    const wrap = document.createElement("div");
+    for (const line of [].concat(lines)) wrap.appendChild(node("p", "ask", line));
+    const opened = openModal(title, wrap, confirmText, () => {
+      said = true;
+      closeModal();
+      resolve(true);
+    }, () => { if (!said) resolve(false); });
+    if (danger) opened.confirm.classList.add("danger");
+  });
 }
 
 
@@ -1804,17 +2071,25 @@ function docAddresses() {
     "<h2>Addresses</h2>" +
     '<p class="lede">Every page in Conexus has an address you can copy, paste, and come back to.</p>' +
     "<table><tbody>" +
-    "<tr><td><code>/k/&lt;id&gt;</code></td><td>One knowledge system. <b>k</b> is for knowledge system.</td></tr>" +
-    "<tr><td><code>/k/&lt;id&gt;/about</code></td><td>What that knowledge system is for, in full, with its history.</td></tr>" +
-    "<tr><td><code>/k/&lt;id&gt;/t/&lt;id&gt;</code></td><td>One term inside it. <b>t</b> is for term.</td></tr>" +
-    "<tr><td><code>/r</code></td><td>Every report. <b>r</b> is for report.</td></tr>" +
-    "<tr><td><code>/r/&lt;name&gt;</code></td><td>One report about the whole project.</td></tr>" +
-    "<tr><td><code>/k/&lt;id&gt;/r/&lt;name&gt;</code></td><td>One report about one knowledge system.</td></tr>" +
+    "<tr><td><code>/terms</code></td><td>Each term in each list.</td></tr>" +
+    "<tr><td><code>/terms/&lt;id&gt;</code></td><td>One term on the Terms page.</td></tr>" +
+    "<tr><td><code>/glossaries/&lt;id&gt;</code></td><td>One glossary.</td></tr>" +
+    "<tr><td><code>/taxonomies/&lt;id&gt;</code></td><td>One taxonomy. Add <code>?view=map</code> to open the Map.</td></tr>" +
+    "<tr><td><code>/thesauri/&lt;id&gt;</code></td><td>One thesaurus.</td></tr>" +
+    "<tr><td><code>/skos/&lt;id&gt;</code></td><td>One SKOS list.</td></tr>" +
+    "<tr><td><code>/ontologies/&lt;id&gt;</code></td><td>One ontology.</td></tr>" +
+    "<tr><td><code>/taxonomies/&lt;id&gt;/terms/&lt;id&gt;</code></td><td>One term in its list. Each type of list has this address.</td></tr>" +
+    "<tr><td><code>/taxonomies/&lt;id&gt;/about</code></td><td>What that list is for, in full, with its history.</td></tr>" +
+    "<tr><td><code>/taxonomies/&lt;id&gt;/import</code></td><td>Read a document into that one list.</td></tr>" +
+    "<tr><td><code>/taxonomies/&lt;id&gt;/reports/&lt;name&gt;</code></td><td>One report about one list.</td></tr>" +
+    "<tr><td><code>/reports</code></td><td>Every report.</td></tr>" +
+    "<tr><td><code>/reports/&lt;name&gt;</code></td><td>One report about the whole project.</td></tr>" +
     "<tr><td><code>/docs/&lt;name&gt;</code></td><td>One page of this documentation.</td></tr>" +
     "<tr><td><code>/api/&lt;group&gt;</code></td><td>The addresses this server answers, and a way to run them.</td></tr>" +
     "<tr><td><code>/tools/&lt;name&gt;</code></td><td>One tool. <code>/tools/extract</code> reads a document, <code>/tools/setup</code> sets up the model.</td></tr>" +
-    "<tr><td><code>/k/&lt;id&gt;/import</code></td><td>Read a document into that one list.</td></tr>" +
     "</tbody></table>" +
+    "<p>The first part of an address is the type of the list. When a glossary becomes a taxonomy, its old address goes to the new address. " +
+    "The addresses that start with <code>/k/</code> and <code>/r/</code> are the first form. They still work.</p>" +
     "<p>Each id is the real id cut down to its first 8 characters, the way git shortens a commit hash. " +
     "A full id works too, so a link you paste somewhere never breaks.</p>"
   );
@@ -1887,12 +2162,13 @@ function docReading() {
 const PANELS = [
   "bar", "term-bar", "report-bar", "docs-bar", "api-bar", "tools-bar", "tools",
   "docs-rail", "api-rail", "tools-rail",
-  "table", "blank", "no-terms", "no-match", "no-items",
+  "table", "map-view", "blank", "no-terms", "no-match", "no-items",
   "docs-page", "term-page", "report-page", "system-page", "api-page", "tools-page",
   "allterms-bar", "allterms-page",
 ];
 
 function hidePanels() {
+  closeModal();
   PANELS.forEach((id) => { $(id).hidden = true; });
   $("sheet").scrollTop = 0;
 }
@@ -2183,7 +2459,13 @@ function openCall(endpoint) {
   const run = async () => {
     const path = address();
     if (path.includes("{")) { toast("Fill in every part of the address first.", true); return; }
-    if (endpoint.method === "DELETE" && !confirm("This deletes something. Send it?")) return;
+    if (endpoint.method === "DELETE" && send.dataset.sure !== "1") {
+      // A delete takes a second click on the same button.
+      send.dataset.sure = "1";
+      send.textContent = "Yes, send the delete";
+      send.classList.add("danger");
+      return;
+    }
 
     answer.hidden = false;
     answer.innerHTML = "";
@@ -2252,11 +2534,6 @@ function openCall(endpoint) {
 /* A plain window with a title and a close button, for anything that is not a
    question with a yes and a no. */
 function openWindow(title, body) {
-  closeModal();
-  const veil = document.createElement("div");
-  veil.className = "veil";
-  veil.onclick = (event) => { if (event.target === veil) closeModal(); };
-
   const box = document.createElement("div");
   box.className = "modal wide";
   const head = document.createElement("div");
@@ -2264,26 +2541,15 @@ function openWindow(title, body) {
   const name = document.createElement("code");
   name.className = "in";
   name.textContent = title;
-  const spacer = document.createElement("span");
-  spacer.className = "spacer";
-  const shut = document.createElement("button");
-  shut.className = "icon";
-  shut.title = "Close";
-  shut.innerHTML = icon("x", 15);
-  shut.onclick = closeModal;
-  head.append(name, spacer, shut);
-
+  head.append(name);
   const holder = document.createElement("div");
   holder.className = "winbody";
   holder.appendChild(body);
   box.append(head, holder);
-  veil.appendChild(box);
-  document.body.appendChild(veil);
-  veil.tabIndex = -1;
-  veil.addEventListener("keydown", (event) => {
-    if (event.key === "Escape") closeModal();
+  box.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") { event.stopPropagation(); closeModal(); }
   });
-  veil.focus();
+  openPage(box);
   return box;
 }
 
@@ -2411,7 +2677,7 @@ function drawReportBar() {
     trail.appendChild(leaf);
   } else {
     const up = document.createElement("a");
-    up.href = "/r";
+    up.href = "/reports";
     up.textContent = "Reports";
     up.title = "Back to every report";
     up.onclick = (event) => { event.preventDefault(); showReport(null); };
@@ -2616,12 +2882,112 @@ function toggleGroup(id) {
   drawRail();
 }
 
+async function archiveSystem(system) {
+  const word = kindWord(system);
+  try {
+    await api("POST", "/v1/knowledge-based-systems/" + system.id + "/archive");
+    const wasOpen = system.id === state.systemId;
+    await loadSystems();
+    if (wasOpen) {
+      if (state.systems.length) await pickSystem(state.systems[0].id);
+      else { showBlank(); history.pushState({}, "", "/"); }
+    } else if (state.view === "terms") showAllTerms(null);
+    toast("Archived the " + word + ". Find it under Archived, at the bottom of the bar.");
+  } catch (error) { toast(error.message, true); }
+}
+
+async function restoreSystem(system) {
+  try {
+    await api("POST", "/v1/knowledge-based-systems/" + system.id + "/restore");
+    await loadSystems();
+    await pickSystem(system.id);
+    toast("Restored " + system.knowledge_based_system_name);
+  } catch (error) { toast(error.message, true); }
+}
+
+async function deleteSystem(system) {
+  const word = kindWord(system);
+  if (!(await confirmPage("Delete this " + word + "?", ['You delete "' + system.knowledge_based_system_name + '" and every term in it.', "You cannot get it back."], "Delete this " + word, true))) return;
+  try {
+    const wasOpen = system.id === state.systemId;
+    await api("DELETE", "/v1/knowledge-based-systems/" + system.id);
+    await loadSystems();
+    if (wasOpen) {
+      if (state.systems.length) await pickSystem(state.systems[0].id);
+      else { showBlank(); history.pushState({}, "", "/"); }
+    }
+    toast("Deleted the " + word);
+  } catch (error) { toast(error.message, true); }
+}
+
+/* The Archived group sits at the bottom of the rail. It is shut until someone
+   opens it. A click on a list there gives Restore and Delete. */
+function drawArchived(list) {
+  if (!state.archived.length) return;
+  const wrap = document.createElement("div");
+  wrap.className = "group archived";
+  const head = document.createElement("button");
+  head.className = "group-head" + (state.archivedOpen ? "" : " shut");
+  head.title = state.archivedOpen ? "Hide the archived lists" : "Show the archived lists";
+  head.innerHTML =
+    '<span class="twist">' + icon("chevronDown", 14) + "</span>" +
+    '<span class="type-ic">' + icon("layers", 16) + "</span>" +
+    '<span class="label">Archived</span><span class="tally"></span>';
+  head.querySelector(".tally").textContent = state.archived.length;
+  head.onclick = () => {
+    state.archivedOpen = !state.archivedOpen;
+    localStorage.setItem("conexus.archivedOpen", state.archivedOpen ? "1" : "0");
+    drawRail();
+  };
+  wrap.appendChild(head);
+  const body = document.createElement("div");
+  body.className = "group-body";
+  body.hidden = !state.archivedOpen;
+  for (const system of state.archived) {
+    const button = document.createElement("button");
+    button.className = "sys";
+    const name = document.createElement("span");
+    name.className = "n";
+    name.textContent = system.knowledge_based_system_name;
+    button.append(name);
+    button.title = "Archived " + kindWord(system) + ". Click to restore it.";
+    const menu = (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      openMenu(button, [
+        { text: "Restore", run: () => restoreSystem(system) },
+        { sep: true },
+        { text: "Delete this " + kindWord(system), danger: true, run: () => deleteSystem(system) },
+      ]);
+    };
+    button.onclick = menu;
+    button.addEventListener("contextmenu", menu);
+    body.appendChild(button);
+  }
+  wrap.appendChild(body);
+  const title = node("div", "rail-section", "Put away");
+  title.title = "Lists you archived. They stay in the database.";
+  list.append(title, wrap);
+}
+
 function drawRail() {
-  $("terms-button").classList.toggle("on", state.view === "terms");
+  // The Terms entry lives in the Simple section. Take it out before the list
+  // is emptied, and put it back below the Simple title.
+  const termsButton = $("terms-button");
+  termsButton.classList.toggle("on", state.view === "terms");
+  termsButton.remove();
   const list = $("rail-list");
   const strip = $("rail-strip");
   list.innerHTML = "";
   strip.innerHTML = "";
+
+  // In the narrow rail, Terms is the first icon of the strip.
+  const termsChip = document.createElement("button");
+  termsChip.className = state.view === "terms" ? "on" : "";
+  termsChip.title = "Terms: every term in every list";
+  termsChip.innerHTML = icon("list", 18);
+  termsChip.onclick = (event) => { event.stopPropagation(); showAllTerms(null); };
+  strip.appendChild(termsChip);
 
   const groups = groupsOfSystems();
   const sections = RAIL_SECTIONS.concat(
@@ -2638,6 +3004,7 @@ function drawRail() {
       const title = node("div", "rail-section", section.label);
       title.title = section.about;
       list.appendChild(title);
+      if (section.id === "simple") list.appendChild(termsButton);
     }
 
     const wrap = document.createElement("div");
@@ -2654,6 +3021,20 @@ function drawRail() {
     head.querySelector(".label").textContent = group.label;
     head.querySelector(".tally").textContent = group.systems.length || "";
     head.onclick = () => toggleGroup(group.id);
+    // The explainer of the type: the help mark, or a right click on the row.
+    if (CHARACTERS.some((c) => c.id === group.id)) {
+      const what = "What is " + aOrAn(typeOf(group.id).label) + "?";
+      const help = document.createElement("span");
+      help.className = "help";
+      help.title = what;
+      help.setAttribute("role", "button");
+      help.setAttribute("aria-label", what);
+      help.innerHTML = icon("help", 14);
+      help.onclick = (event) => { event.stopPropagation(); explainType(group.id); };
+      head.appendChild(help);
+      head.addEventListener("contextmenu", (event) => { event.preventDefault(); explainType(group.id); });
+      head.title += ". Right click to read what it is.";
+    }
 
     // A type that is only reached by promotion has no "+" of its own.
     if (group.known && group.creatable) {
@@ -2684,7 +3065,7 @@ function drawRail() {
       empty.className = "empty";
       empty.textContent =
         group.id === "taxonomy"
-          ? "None yet. Put one term below another."
+          ? "None yet. Drag a glossary here."
           : group.creatable === false ? "None yet. Promote a glossary." : "None yet";
       body.appendChild(empty);
     }
@@ -2698,9 +3079,53 @@ function drawRail() {
       // The description, if there is one, is what the rail says on hover.
       button.title = system.description || system.knowledge_based_system_name;
       button.onclick = () => pickSystem(system.id);
+      // A right click gives the short menu: open, archive or delete.
+      button.addEventListener("contextmenu", (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        openMenu(button, [
+          { text: "Open", run: () => pickSystem(system.id) },
+          { text: "Archive", run: () => archiveSystem(system) },
+          { sep: true },
+          { text: "Delete this " + kindWord(system), danger: true, run: () => deleteSystem(system) },
+        ]);
+      });
+      // A glossary can be dragged onto the Taxonomies group.
+      if (group.id === "glossary") {
+        button.draggable = true;
+        button.addEventListener("dragstart", (event) => {
+          state.dragSystemId = system.id;
+          event.dataTransfer.effectAllowed = "move";
+          event.dataTransfer.setData("text/plain", system.knowledge_based_system_name);
+          button.classList.add("dragging");
+        });
+        button.addEventListener("dragend", () => {
+          state.dragSystemId = null;
+          button.classList.remove("dragging");
+          document.querySelectorAll(".group.drop-on").forEach((g) => g.classList.remove("drop-on"));
+        });
+      }
       body.appendChild(button);
     }
     wrap.appendChild(body);
+    if (group.id === "taxonomy") {
+      wrap.addEventListener("dragover", (event) => {
+        if (!state.dragSystemId) return;
+        event.preventDefault();
+        event.dataTransfer.dropEffect = "move";
+        wrap.classList.add("drop-on");
+      });
+      wrap.addEventListener("dragleave", (event) => {
+        if (!wrap.contains(event.relatedTarget)) wrap.classList.remove("drop-on");
+      });
+      wrap.addEventListener("drop", (event) => {
+        const dropped = state.dragSystemId;
+        if (!dropped) return;
+        event.preventDefault();
+        wrap.classList.remove("drop-on");
+        arrangeAsTree(dropped).catch((error) => toast(error.message, true));
+      });
+    }
     list.appendChild(wrap);
 
     // The same groups as a strip of icons, for when the rail is narrow.
@@ -2712,6 +3137,9 @@ function drawRail() {
     chip.dataset.group = group.id;
     strip.appendChild(chip);
   }
+  drawArchived(list);
+  // A project with no Simple section still needs the Terms entry.
+  if (!termsButton.isConnected) list.prepend(termsButton);
 }
 
 function newSystemDialog(preferType) {
@@ -2813,7 +3241,11 @@ function newSystemDialog(preferType) {
 }
 
 async function loadSystems() {
-  state.systems = await api("GET", "/v1/knowledge-based-systems");
+  // An archived list stays in the database. The editor keeps it apart, so
+  // no page shows it until someone restores it.
+  const all = await api("GET", "/v1/knowledge-based-systems");
+  state.systems = all.filter((s) => !s.archived);
+  state.archived = all.filter((s) => s.archived);
   drawRail();
 }
 
@@ -2983,7 +3415,7 @@ function drawTabs() {
   button.textContent = onAbout ? (typeOf(system.type).items ? "Terms" : "Items") : "About";
   button.title = onAbout
     ? "Back to the words in this list"
-    : "What this knowledge system is for, and its history";
+    : "What this " + kindWord(system) + " is for, and its history";
   button.onclick = () => (onAbout ? showList() : showAbout());
   tabs.appendChild(button);
 }
@@ -3022,7 +3454,7 @@ function drawSystemPage() {
   nameInput.id = "system-name-input";
   nameInput.className = "namebox";
   nameInput.value = system.knowledge_based_system_name;
-  nameInput.setAttribute("aria-label", "The name of this knowledge system");
+  nameInput.setAttribute("aria-label", "The name of this " + kindWord(system));
   cap(nameInput, "name");
   const nameSaved = document.createElement("span");
   nameSaved.className = "saved";
@@ -3042,7 +3474,7 @@ function drawSystemPage() {
   const type = document.createElement("span");
   type.className = "pill";
   type.textContent = typeOf(system.type).label;
-  type.title = "What kind of knowledge system this is";
+  type.title = "What kind of list this is";
   const language = document.createElement("span");
   language.className = "pill";
   language.textContent = system.supported_language.toUpperCase();
@@ -3406,7 +3838,7 @@ function changedFields(before, after) {
 }
 
 async function restoreSystemVersion(versionNumber) {
-  if (!confirm("Put this knowledge system back to version " + versionNumber + "?")) return;
+  if (!(await confirmPage("Put this " + kindWord(currentSystem()) + " back to version " + versionNumber + "?", "The " + kindWord(currentSystem()) + " gets a new version with the old content. No version is lost.", "Put it back"))) return;
   try {
     await api("POST", "/v1/objects/" + state.systemId + "/restore", { version_number: versionNumber });
     state.openVersion = null;
@@ -3671,15 +4103,15 @@ async function loadAllTerms() {
   });
 }
 
-/* One entry for each word, whatever its capital letters are. */
+/* One entry for each term record. The same word in two lists is two records,
+   so it is two entries. The key is the id of the record. */
 function wordsOfAllTerms() {
-  const words = new Map();
-  for (const entry of state.allTerms) {
-    const key = entry.term.word.trim().toLowerCase();
-    if (!words.has(key)) words.set(key, { key, word: entry.term.word, entries: [] });
-    words.get(key).entries.push(entry);
-  }
-  return [...words.values()].sort((a, b) => a.key.localeCompare(b.key));
+  return state.allTerms
+    .map((entry) => ({ key: entry.term.id, word: entry.term.word, entries: [entry] }))
+    .sort((a, b) =>
+      a.word.localeCompare(b.word, undefined, { sensitivity: "base" }) ||
+      a.entries[0].system.knowledge_based_system_name.localeCompare(b.entries[0].system.knowledge_based_system_name)
+    );
 }
 
 function matchesAllFilter(group) {
@@ -3695,7 +4127,7 @@ function matchesAllFilter(group) {
 async function showAllTerms(word, keepAddress) {
   state.view = "terms";
   state.termId = null;
-  state.allWord = word ? word.trim().toLowerCase() : null;
+  state.allWord = null;
   hidePanels();
   $("allterms-bar").hidden = false;
   $("allterms-page").hidden = false;
@@ -3705,13 +4137,123 @@ async function showAllTerms(word, keepAddress) {
   } catch (error) {
     toast(error.message, true);
   }
+  if (word) {
+    // The address holds the id of the record. An address of the first form
+    // holds the word, and opens the first record that has the word.
+    const ids = state.allTerms.map((entry) => entry.term.id);
+    const old = state.allTerms.find((entry) => sameWord(entry.term.word, word));
+    state.allWord = matchId(word, ids) || (old ? old.term.id : null);
+  }
   drawAllTerms();
   if (!keepAddress) pushAllTermsAddress();
+  else if (word) pushAllTermsAddress(true);
 }
 
-function pushAllTermsAddress() {
-  const path = state.allWord ? "/terms/" + encodeURIComponent(state.allWord) : "/terms";
-  if (location.pathname !== path) history.pushState({}, "", path);
+/* The text with each match of the search in a <mark>, so a person sees why a
+   row is in the result. */
+function marked(text, needle) {
+  const out = document.createDocumentFragment();
+  const find = needle.trim().toLowerCase();
+  if (!find) { out.append(text); return out; }
+  const lower = text.toLowerCase();
+  let at = 0;
+  for (let hit = lower.indexOf(find); hit !== -1; hit = lower.indexOf(find, at)) {
+    out.append(text.slice(at, hit), node("mark", "", text.slice(hit, hit + find.length)));
+    at = hit + find.length;
+  }
+  out.append(text.slice(at));
+  return out;
+}
+
+/* A definition is cut to one line. When the match is far in, start the line
+   near the match, so the mark is on the screen. */
+function snippet(text, needle) {
+  const find = needle.trim().toLowerCase();
+  const hit = find ? text.toLowerCase().indexOf(find) : -1;
+  if (hit < 50) return text;
+  const from = text.lastIndexOf(" ", hit - 24);
+  return "... " + text.slice(from < 0 ? 0 : from + 1);
+}
+
+/* Make a term on the Terms page. A term lives in a list, so the page asks
+   which list gets it. */
+function addTermDialog() {
+  // The simple lists come first: a glossary is the usual home of a new term.
+  const order = SYSTEM_TYPES.map((type) => type.id);
+  const holders = state.systems
+    .filter((system) => typeOf(system.type).items)
+    .sort((a, b) => order.indexOf(a.type) - order.indexOf(b.type));
+  if (!holders.length) {
+    toast("A term goes in a list. Make a glossary first.");
+    newSystemDialog("glossary");
+    return;
+  }
+  const wrap = node("div", "");
+
+  const wordField = node("div", "field");
+  const wordLabel = node("label", "", "Term");
+  const wordInput = document.createElement("input");
+  wordInput.placeholder = "Tire";
+  cap(wordInput, "word");
+  wordLabel.appendChild(counterFor(wordInput, "word"));
+  wordField.append(wordLabel, wordInput);
+
+  const meaningField = node("div", "field");
+  const meaningLabel = node("label", "", "Definition");
+  const meaningInput = document.createElement("textarea");
+  meaningInput.rows = 3;
+  meaningInput.style.width = "100%";
+  meaningInput.placeholder = "The rubber covering on a wheel that meets the road.";
+  cap(meaningInput, "definition");
+  meaningLabel.appendChild(counterFor(meaningInput, "definition"));
+  meaningField.append(meaningLabel, meaningInput);
+
+  const listField = node("div", "field");
+  const listLabel = node("label", "", "Put it in");
+  const listSelect = document.createElement("select");
+  for (const system of holders) {
+    const option = document.createElement("option");
+    option.value = system.id;
+    option.textContent = typeOf(system.type).label + ": " + system.knowledge_based_system_name;
+    listSelect.appendChild(option);
+  }
+  // Start with the list the person used last, if it can hold a term.
+  const last = localStorage.getItem("conexus.addTermList");
+  if (holders.some((system) => system.id === last)) listSelect.value = last;
+  listField.append(listLabel, listSelect);
+
+  wrap.append(wordField, meaningField, listField);
+  openModal("Add a term", wrap, "Add term", async () => {
+    const word = wordInput.value.trim();
+    const definition = meaningInput.value.trim();
+    if (!word) { toast("Type the term.", true); wordInput.focus(); return; }
+    if (!definition) { toast("Type the definition.", true); meaningInput.focus(); return; }
+    try {
+      const made = await api("POST", "/v1/knowledge-based-systems/" + listSelect.value + "/items", { word, definition });
+      localStorage.setItem("conexus.addTermList", listSelect.value);
+      closeModal();
+      await loadAllTerms();
+      state.allFilter = "";
+      $("allterms-search").value = "";
+      const fresh = state.allTerms.find((entry) => entry.system.id === listSelect.value && sameWord(entry.term.word, word));
+      state.allWord = (made && made.id) || (fresh ? fresh.term.id : null);
+      drawAllTerms();
+      pushAllTermsAddress();
+      const row = document.querySelector(".allterms .at-row.on");
+      if (row) row.scrollIntoView({ block: "center" });
+      toast("Added " + word);
+    } catch (error) {
+      toast(error.message, true);
+    }
+  });
+  wordInput.focus();
+}
+
+function pushAllTermsAddress(replace) {
+  const path = state.allWord
+    ? "/terms/" + shortId(state.allWord, state.allTerms.map((entry) => entry.term.id))
+    : "/terms";
+  if (location.pathname !== path) history[replace ? "replaceState" : "pushState"]({}, "", path);
 }
 
 function drawAllTerms() {
@@ -3722,30 +4264,60 @@ function drawAllTerms() {
     ? shown.length + " of " + all.length + " terms"
     : all.length + (all.length === 1 ? " term" : " terms");
 
+  const picked = all.find((group) => group.key === state.allWord);
+  $("allterms-page").classList.toggle("open", Boolean(picked));
+
   const list = $("allterms-list");
   list.innerHTML = "";
   if (!all.length) {
-    list.appendChild(node("div", "at-none", "No terms yet. Add a term to a list."));
+    list.appendChild(node("div", "at-none", "No terms yet. Click Add term to make the first one."));
   } else if (!shown.length) {
     list.appendChild(node("div", "at-none", "No term matches that search."));
+  } else {
+    const head = node("div", "at-head");
+    head.append(node("span", "", "Term"), node("span", "", "Definition"), node("span", "c3", "List"), node("span", "c4", "Status"));
+    list.appendChild(head);
   }
   for (const group of shown) {
     const row = node("button", "at-row" + (group.key === state.allWord ? " on" : ""));
-    const top = node("span", "w");
-    top.appendChild(node("span", "name", group.word));
-    const kinds = node("span", "kinds");
+    row.title = "Open " + group.word;
+    // How many lists hold the term, and the icon of each type. The names of
+    // the lists are in the panel, because one term can be in many lists.
+    const holders = node("span", "in");
+    const count = group.entries.length;
+    holders.title = group.entries
+      .map((entry) => typeOf(entry.system.type).label + ": " + entry.system.knowledge_based_system_name)
+      .join("\n");
     for (const type of SYSTEM_TYPES) {
-      const count = group.entries.filter((entry) => entry.system.type === type.id).length;
-      if (!count) continue;
-      const kind = node("span");
-      kind.title = type.label + ": " + count;
+      if (!group.entries.some((entry) => entry.system.type === type.id)) continue;
+      const kind = node("span", "kind");
       kind.innerHTML = icon(type.icon, 14);
-      kinds.appendChild(kind);
+      holders.appendChild(kind);
     }
-    top.appendChild(kinds);
-    row.append(top, node("span", "d", group.entries[0].term.definition));
+    holders.appendChild(node("span", "n", count === 1 ? group.entries[0].system.knowledge_based_system_name : count + " lists"));
+    const status = node("span", "st");
+    status.appendChild(statusPill(group.entries[0].term.lifecycle_status_id));
+    const needle = state.allFilter.trim();
+    const name = node("span", "name");
+    name.appendChild(marked(group.word, needle));
+    const meaning = node("span", "d");
+    // Show the entry that matches the search. A match in another name of the
+    // term is not in the word or the definition, so the row says the name.
+    const hit = (text) => needle && text.toLowerCase().includes(needle.toLowerCase());
+    const entry = group.entries.find(({ term }) => hit(term.definition)) || group.entries[0];
+    const otherName = !hit(group.word) && !hit(entry.term.definition)
+      ? group.entries.flatMap(({ term }) => term.alt_labels || []).find(hit)
+      : null;
+    if (otherName) {
+      meaning.append(node("b", "", "Other name: "), marked(otherName, needle), ". ");
+      meaning.append(entry.term.definition);
+    } else {
+      meaning.appendChild(marked(snippet(entry.term.definition, needle), needle));
+    }
+    row.append(name, meaning, holders, status);
     row.onclick = () => {
-      state.allWord = group.key;
+      // A second click on the open term closes its panel.
+      state.allWord = state.allWord === group.key ? null : group.key;
       drawAllTerms();
       pushAllTermsAddress();
     };
@@ -3769,13 +4341,16 @@ function parentsOf(term, siblings) {
 function drawAllTermsDetail(group) {
   const pane = $("allterms-detail");
   pane.innerHTML = "";
-  if (!group) {
-    pane.appendChild(node("p", "at-empty", "Click a term to see its definition and each list that holds it."));
-    return;
-  }
-  pane.appendChild(node("h2", "", group.word));
-  const count = group.entries.length;
-  pane.appendChild(node("p", "lede", "This term is in " + count + (count === 1 ? " list." : " lists.")));
+  pane.hidden = !group;
+  if (!group) return;
+  const top = node("div", "at-top");
+  const shut = node("button", "btn ghost", "Close");
+  shut.title = "Close this panel and show the full table";
+  shut.onclick = () => { state.allWord = null; drawAllTerms(); pushAllTermsAddress(); };
+  top.append(node("h2", "", group.word), shut);
+  pane.appendChild(top);
+  const home = group.entries[0].system;
+  pane.appendChild(node("p", "lede", "This term is in the " + kindWord(home) + " " + home.knowledge_based_system_name + "."));
 
   const fact = (label, value, asCode) => {
     const line = node("p", "fact");
@@ -3810,10 +4385,7 @@ function drawAllTermsDetail(group) {
       !sameWord(entry.term.word, group.word) &&
       (entry.term.alt_labels || []).some((name) => sameWord(name, group.word))
     );
-    if (!entries.length && !asOtherName.length) {
-      pane.appendChild(node("p", "at-empty", none[type.id] || "This term is not in a list of this type."));
-      continue;
-    }
+    if (!entries.length && !asOtherName.length) { head.remove(); continue; }
 
     for (const { term, system, siblings } of entries) {
       const card = node("div", "at-card");
@@ -3860,6 +4432,22 @@ function drawAllTermsDetail(group) {
       card.appendChild(fact("Another word for", term.word));
       card.appendChild(node("p", "", term.definition));
       pane.appendChild(card);
+    }
+  }
+
+  // The same word in another list is another record. Each one has a link.
+  const twins = state.allTerms.filter((entry) =>
+    entry.term.id !== group.key && sameWord(entry.term.word, group.word)
+  );
+  if (twins.length) {
+    pane.appendChild(node("h3", "", "The same word in other lists"));
+    for (const twin of twins) {
+      const line = node("p", "fact");
+      const link = node("a", "", typeOf(twin.system.type).label + ": " + twin.system.knowledge_based_system_name);
+      link.title = "Show this record";
+      link.onclick = () => { state.allWord = twin.term.id; drawAllTerms(); pushAllTermsAddress(); };
+      line.appendChild(link);
+      pane.appendChild(line);
     }
   }
 }
@@ -3998,7 +4586,7 @@ const CHARACTERS = [
     inConexus: "Not yet.",
     explain: () => explainTaxonomyPicture(),
     explainFile: "conexus-taxonomy-explainer.svg",
-    explainAbout: "The book opens. A taxonomy puts the terms in a tree: each term can have one parent term.",
+    explainAbout: "The book opens. A taxonomy puts the terms in a hierarchy: each term can have one parent term.",
   },
   {
     id: "thesaurus", name: "Thesaurus", kind: "thesaurus", file: "conexus-thesaurus.svg",
@@ -4094,7 +4682,7 @@ function explainTaxonomyPicture() {
     // the character, and the line that opens it
     '<g transform="translate(26 60) scale(1.25)">' + PIC_TAXONOMY + "</g>" +
     EXPLAIN_TEXT(126, 356, "Taxonomy", 24, 700, "#16202b", "middle") +
-    EXPLAIN_TEXT(126, 378, "terms in a tree", 13, 400, "#6b7785", "middle") +
+    EXPLAIN_TEXT(126, 378, "terms in a hierarchy", 13, 400, "#6b7785", "middle") +
     '<path d="M228 236 H276" stroke="#ff751f" stroke-width="6" stroke-linecap="round"/>' +
     '<path d="M262 220 L284 236 L262 252" fill="none" stroke="#ff751f" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>' +
     EXPLAIN_TEXT(254, 208, "inside", 13, 400, "#6b7785", "middle") +
@@ -4112,12 +4700,15 @@ function explainTaxonomyPicture() {
     EXPLAIN_NODE(2, 272, "Spark plug") +
     EXPLAIN_NODE(1, 322, "Wheel") +
     EXPLAIN_NODE(2, 368, "Tire") +
-    // the words for each part
-    EXPLAIN_CALLOUT(1, 70, "Name", "What people call the taxonomy.") +
-    EXPLAIN_CALLOUT(2, 134, "Top term", "The term at the top. It has no parent.") +
-    EXPLAIN_CALLOUT(3, 180, "Parent", "A term that has terms below it.") +
-    EXPLAIN_CALLOUT(4, 226, "Child", "A more exact term. It has one parent.") +
-    EXPLAIN_CALLOUT(5, 368, "Path", "Car, Wheel, Tire: the way from the top.") +
+    // a number next to each part, and the same number in the key on the right
+    EXPLAIN_BADGE(1, 470, 71) +
+    EXPLAIN_BADGE(2, 398, 134) +
+    EXPLAIN_BADGE(3, 464, 180) +
+    EXPLAIN_BADGE(4, 504, 226) +
+    EXPLAIN_KEY(1, 150, "Name", "The subject of the hierarchy.") +
+    EXPLAIN_KEY(2, 204, "Top term", "The term at the top. It has no parent.") +
+    EXPLAIN_KEY(3, 258, "Parent", "A term that has terms below it.") +
+    EXPLAIN_KEY(4, 312, "Child", "A more exact term. It has one parent.") +
     "</svg>"
   );
 }
@@ -4176,6 +4767,85 @@ function explainThesaurusPicture() {
     EXPLAIN_CALLOUT(6, 394, "Synonym", "People can search for it and find the term.") +
     "</svg>"
   );
+}
+
+/* "a taxonomy", "an ontology", "a SKOS list". */
+function aOrAn(label) {
+  const word = label === "SKOS" ? "SKOS list" : label.toLowerCase();
+  return (/^[aeio]/.test(word) ? "an " : "a ") + word;
+}
+
+/* The words of each explainer window, below the picture. Plain sentences
+   that say what the type is and how a person makes it. */
+const EXPLAIN_WORDS = {
+  "term": [
+    ["What it is", "A term is one word and its definition. The definition tells people what the word means in your project."],
+    ["Where it is", "Each term is in a list. The same word can be in more than one list."]
+  ],
+  "glossary": [
+    ["What it is", "A glossary is a flat list of terms. Each term has a word and a definition. No term is above another term."],
+    ["What comes next", "A glossary is the first list that you make. When you give a term a parent, the glossary becomes a taxonomy."]
+  ],
+  "taxonomy": [
+    ["What it is", "A taxonomy is a list of terms in a hierarchy. The general terms are at the top. The more exact terms are below them."],
+    ["How it works", "Each term can have one parent term. In the picture, Car is the parent of Engine, and Engine is the parent of Piston."],
+    ["How to make one", "Drag a term onto its parent. The first parent changes a glossary into a taxonomy."]
+  ],
+  "thesaurus": [
+    ["What it is", "A thesaurus is a taxonomy that also keeps the synonyms of each term. A synonym is a different word for the same thing."],
+    ["How it works", "Each term has one preferred word. In the picture, Car is the preferred word and Automobile is its synonym."],
+    ["Why it helps", "A person can search for a synonym and find the term."]
+  ],
+  "skos": [
+    ["What it is", "A SKOS list is a list where each term has a permanent name that software can use. SKOS is a web standard for lists of terms."],
+    ["How to make one", "A promotion makes a SKOS list from a glossary or a taxonomy. The words, the definitions and the hierarchy stay the same."]
+  ],
+  "ontology": [
+    ["What it is", "An ontology is a web of terms. Each term can link to each other term, and each link has a meaning, such as \"is a part of\"."],
+    ["Where it is", "An ontology is the last step of the family. You cannot make one in Conexus yet."]
+  ]
+};
+
+/* The explainer of one type, in a window over the page: the character, one
+   line that says what the type is, and the picture of what is inside. */
+function explainType(id) {
+  const c = CHARACTERS.find((each) => each.id === id);
+  if (!c) return;
+  closeExplain();
+  const veil = node("div", "explain-veil");
+  veil.id = "explain-veil";
+  const pop = node("div", "explain-pop");
+  pop.setAttribute("role", "dialog");
+  pop.setAttribute("aria-label", "What is " + aOrAn(c.name) + "?");
+
+  // The name, the picture of what is inside, and the words below it.
+  pop.appendChild(node("h3", "", c.name === "SKOS" ? "SKOS list" : c.name));
+  const inside = node("div", c.explain ? "inside" : "inside solo");
+  inside.innerHTML = c.explain ? c.explain() : promotePicture(c.kind);
+  pop.appendChild(inside);
+  const words = node("div", "explain-words");
+  for (const [head, line] of EXPLAIN_WORDS[c.id] || [["What it is", c.is]]) {
+    const block = node("div", "block");
+    block.append(node("h4", "", head), node("p", "", line));
+    words.appendChild(block);
+  }
+  pop.appendChild(words);
+
+  const foot = node("div", "foot");
+  const shut = node("button", "btn", "Close");
+  shut.onclick = closeExplain;
+  foot.append(shut);
+  pop.appendChild(foot);
+
+  veil.appendChild(pop);
+  veil.onclick = (event) => { if (event.target === veil) closeExplain(); };
+  document.body.appendChild(veil);
+  shut.focus();
+}
+
+function closeExplain() {
+  const veil = $("explain-veil");
+  if (veil) veil.remove();
 }
 
 /* The characters, each in one tile. A click on a tile opens the character. */
@@ -4258,6 +4928,17 @@ const EXPLAIN_CALLOUT = (n, y, name, about) =>
   EXPLAIN_TEXT(700, y - 2, name, 15, 700) +
   EXPLAIN_TEXT(700, y + 16, about, 12.5, 400, "#6b7785");
 
+// A number that sits next to the part it names.
+const EXPLAIN_BADGE = (n, x, y) =>
+  '<circle cx="' + x + '" cy="' + y + '" r="12" fill="#ff751f" stroke="#ffffff" stroke-width="2.5"/>' +
+  EXPLAIN_TEXT(x, y + 4.5, n, 13, 700, "#ffffff", "middle");
+
+// One line of the key: the same number, the name of the part, and what it is.
+const EXPLAIN_KEY = (n, y, name, about) =>
+  EXPLAIN_BADGE(n, 660, y) +
+  EXPLAIN_TEXT(684, y - 2, name, 15, 700) +
+  EXPLAIN_TEXT(684, y + 16, about, 12.5, 400, "#6b7785");
+
 const EXPLAIN_FIELD = (y, label, value) =>
   EXPLAIN_TEXT(322, y + 5, label, 12, 600, "#6b7785") +
   '<rect x="420" y="' + (y - 12) + '" width="' + (value.length * 8.4 + 22) + '" height="24" rx="12" fill="#e8f0f8"/>' +
@@ -4321,7 +5002,7 @@ const TOUR_FIXES = { "Spare-tire": "spare_tire_2", "4 wheel drive": "four_wheel_
 
 const tour = { on: false, at: 0, systemId: null, ring: null, card: null, timer: null, drawn: -1, held: false };
 
-const tourModal = () => document.querySelector(".modal.promote");
+const tourModal = () => document.querySelector("#form-page .modal.promote");
 const tourInput = (label) => {
   const modal = tourModal();
   return modal ? modal.querySelector('input[aria-label="' + label + '"]') : null;
@@ -4875,6 +5556,7 @@ function visibleTerms() {
      `state.depths` says how far in to draw it. A search shows a flat list,
      because a match can have a parent that does not match. */
   state.depths = new Map();
+  state.kids = new Map();
   if (needle || !state.terms.some((t) => t.parent_id)) return sorted;
   const ids = new Set(sorted.map((t) => t.id));
   const below = new Map();
@@ -4883,13 +5565,25 @@ function visibleTerms() {
     if (!below.has(parent)) below.set(parent, []);
     below.get(parent).push(term);
   }
+  // How many terms are below each term, at any depth.
+  const counted = new Set();
+  const count = (id) => {
+    if (counted.has(id)) return 0;
+    counted.add(id);
+    let total = 0;
+    for (const term of below.get(id) || []) total += 1 + count(term.id);
+    if (id) state.kids.set(id, total);
+    return total;
+  };
+  count("");
   const out = [];
   const walk = (parent, depth) => {
     for (const term of below.get(parent) || []) {
       if (state.depths.has(term.id)) continue;
       state.depths.set(term.id, depth);
       out.push(term);
-      walk(term.id, depth + 1);
+      // A closed branch keeps its terms off the screen.
+      if (!state.shutTerms.has(term.id)) walk(term.id, depth + 1);
     }
   };
   walk("", 0);
@@ -4953,7 +5647,7 @@ async function setParent(term, parentId, quiet) {
   }
 }
 
-/* The window that asks which term a term goes below. */
+/* The page that asks which term a term goes below. */
 function parentDialog(term) {
   const wrap = node("div", "");
   const field = node("div", "field");
@@ -4977,10 +5671,7 @@ function parentDialog(term) {
 
 /* The celebration: this glossary is a taxonomy now. Undo takes the parent off again. */
 function taxonomySurprise(term, parent) {
-  // The term may be open in its window. The celebration takes its place.
-  if (state.termWindow) closeTermWindow();
-  else closeModal();
-  const veil = node("div", "veil");
+  closeModal();
   const card = node("div", "modal surprise");
   card.setAttribute("role", "dialog");
   card.setAttribute("aria-label", "Your glossary is a taxonomy now");
@@ -5029,12 +5720,391 @@ function taxonomySurprise(term, parent) {
       dot.style.cssText = "background:" + colour + ";top:" + top + "%;left:" + left + "%;transform:rotate(" + turn + "deg)";
       card.appendChild(dot);
     });
-  veil.appendChild(card);
-  veil.onclick = (event) => { if (event.target === veil) closeModal(); };
-  veil.tabIndex = -1;
-  veil.addEventListener("keydown", (event) => { if (event.key === "Escape") closeModal(); });
-  document.body.appendChild(veil);
+  card.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") { event.stopPropagation(); closeModal(); }
+  });
+  openPage(card);
   see.focus();
+}
+
+/* ---------- drag a term onto a term ----------
+   A person drags a row onto another row to put the term below it. A place
+   above the table takes the parent off again. The server makes the rules: a
+   term cannot go below itself or below one of its own children. */
+
+/* The term that is dragged now, or null. */
+function draggedTerm() {
+  return state.dragTermId ? state.terms.find((t) => t.id === state.dragTermId) : null;
+}
+
+/* True when the dragged term can go below this one. */
+function canDropOn(target) {
+  const moved = draggedTerm();
+  if (!moved || moved.id === target.id || moved.parent_id === target.id) return false;
+  return !termsBelow(moved.id).has(target.id);
+}
+
+function dragTerm(tr, term) {
+  tr.draggable = true;
+  tr.addEventListener("dragstart", (event) => {
+    state.dragTermId = term.id;
+    event.dataTransfer.effectAllowed = "move";
+    event.dataTransfer.setData("text/plain", term.word);
+    tr.classList.add("dragging");
+    // A term that has a parent can go back to the top of the list.
+    if (term.parent_id) $("top-drop").hidden = false;
+  });
+  tr.addEventListener("dragend", () => {
+    state.dragTermId = null;
+    tr.classList.remove("dragging");
+    $("top-drop").hidden = true;
+    $("top-drop").classList.remove("drop-on");
+    document.querySelectorAll("tr.drop-on, .treemap .drop-on").forEach((row) => row.classList.remove("drop-on"));
+  });
+  tr.addEventListener("dragover", (event) => {
+    if (!canDropOn(term)) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = "move";
+    tr.classList.add("drop-on");
+  });
+  tr.addEventListener("dragleave", () => tr.classList.remove("drop-on"));
+  tr.addEventListener("drop", async (event) => {
+    const moved = draggedTerm();
+    if (!moved || !canDropOn(term)) return;
+    event.preventDefault();
+    tr.classList.remove("drop-on");
+    try {
+      await setParent(moved, term.id);
+    } catch (error) {
+      toast(error.message, true);
+    }
+  });
+}
+
+/* The place above the table: a drop here takes the parent off the term. */
+function wireTopDrop() {
+  const place = $("top-drop");
+  place.addEventListener("dragover", (event) => {
+    if (!draggedTerm()) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = "move";
+    place.classList.add("drop-on");
+  });
+  place.addEventListener("dragleave", () => place.classList.remove("drop-on"));
+  place.addEventListener("drop", async (event) => {
+    const moved = draggedTerm();
+    if (!moved) return;
+    event.preventDefault();
+    try {
+      await setParent(moved, "");
+    } catch (error) {
+      toast(error.message, true);
+    }
+  });
+  $("tree-hint-close").onclick = () => { state.treeHint = null; drawTerms(); };
+}
+
+/* ---------- drag a glossary onto Taxonomies ----------
+   A glossary is a taxonomy when one term has a parent. So the drop opens the
+   glossary with a hint, ready for the person to make the tree. */
+async function arrangeAsTree(systemId) {
+  const system = state.systems.find((s) => s.id === systemId);
+  if (!system) return;
+  state.treeHint = system.id;
+  await pickSystem(system.id);
+  if (!state.terms.length) {
+    state.treeHint = null;
+    toast("This glossary has no terms yet. Add two terms, then drag one onto the other.");
+  } else if (state.terms.length === 1) {
+    state.treeHint = null;
+    drawTerms();
+    toast("A tree needs two terms. Add one more term, then drag one onto the other.");
+  }
+}
+
+/* ---------- the two views of a tree: Outline and Map ----------
+   The Outline is the table, with one line for each term. The Map is a picture
+   of the same tree. A drag in one view changes the other view, because the
+   two views read the same terms. */
+
+const TREE_TYPES = ["glossary", "taxonomy", "thesaurus"];
+
+function saveShutTerms() {
+  localStorage.setItem("conexus.shutTerms", JSON.stringify([...state.shutTerms]));
+}
+
+function toggleBranch(termId) {
+  if (state.shutTerms.has(termId)) state.shutTerms.delete(termId);
+  else state.shutTerms.add(termId);
+  saveShutTerms();
+  drawTerms();
+}
+
+/* The terms of this list that have a term below them. */
+function parentTerms() {
+  const ids = new Set(state.terms.map((t) => t.id));
+  return new Set(state.terms.filter((t) => t.parent_id && ids.has(t.parent_id)).map((t) => t.parent_id));
+}
+
+function openOrCloseAll() {
+  const parents = [...parentTerms()];
+  const anyShut = parents.some((id) => state.shutTerms.has(id));
+  for (const id of parents) {
+    if (anyShut) state.shutTerms.delete(id);
+    else state.shutTerms.add(id);
+  }
+  saveShutTerms();
+  drawTerms();
+}
+
+/* True when the Map is the view to show now. A search, or a row that is open
+   to type in, goes back to the table. */
+function mapWanted() {
+  const system = currentSystem();
+  return Boolean(system && TREE_TYPES.includes(system.type) && state.terms.length > 1 && state.treeView === "map");
+}
+
+function mapOnScreen() {
+  return mapWanted() && listOnScreen() && !state.filter.trim() && !state.addingNew && !state.editingId;
+}
+
+function drawTreeTools() {
+  const system = currentSystem();
+  const canTree = Boolean(system && listOnScreen() && TREE_TYPES.includes(system.type) && state.terms.length > 1);
+  const parents = parentTerms();
+  $("tree-switch").hidden = !canTree;
+  $("tree-switch").querySelectorAll("button").forEach((button) => {
+    button.classList.toggle("on", button.dataset.view === state.treeView);
+  });
+  const all = $("tree-open-all");
+  all.hidden = !(canTree && parents.size > 0);
+  all.textContent = [...parents].some((id) => state.shutTerms.has(id)) ? "Open all" : "Close all";
+
+  const map = mapOnScreen();
+  $("map-view").hidden = !map;
+  if (map) {
+    $("table").hidden = true;
+    drawMap();
+  }
+}
+
+const MAP = { boxW: 150, boxH: 40, gapX: 18, gapY: 56, gapTree: 34 };
+
+/* The picture of the tree. Each term that is in the tree is a box. A line
+   joins each box to its parent. The terms that are not in the tree yet wait
+   in a tray below the picture. */
+function drawMap() {
+  const view = $("map-view");
+  const keepScroll = view.querySelector(".scroll");
+  const scrollAt = keepScroll ? [keepScroll.scrollLeft, keepScroll.scrollTop] : [0, 0];
+  view.innerHTML = "";
+
+  const terms = state.terms.slice().sort((a, b) => a.word.localeCompare(b.word, undefined, { sensitivity: "base" }));
+  const ids = new Set(terms.map((t) => t.id));
+  const below = new Map();
+  const roots = [];
+  for (const term of terms) {
+    if (term.parent_id && ids.has(term.parent_id)) {
+      if (!below.has(term.parent_id)) below.set(term.parent_id, []);
+      below.get(term.parent_id).push(term);
+    } else roots.push(term);
+  }
+  const trees = roots.filter((term) => below.has(term.id));
+  const loose = roots.filter((term) => !below.has(term.id));
+
+  // Put each box in its place: a parent sits above the middle of its children.
+  const places = [];
+  let cursor = 0;
+  let deepest = 0;
+  const seen = new Set();
+  const place = (term, depth, parentPlace) => {
+    seen.add(term.id);
+    deepest = Math.max(deepest, depth);
+    const at = { term, depth, x: 0, y: depth * (MAP.boxH + MAP.gapY), parent: parentPlace, kids: (below.get(term.id) || []).length };
+    places.push(at);
+    const children = state.shutTerms.has(term.id) ? [] : (below.get(term.id) || []).filter((child) => !seen.has(child.id));
+    if (!children.length) {
+      at.x = cursor;
+      cursor += MAP.boxW + MAP.gapX;
+    } else {
+      const xs = children.map((child) => place(child, depth + 1, at));
+      at.x = (xs[0] + xs[xs.length - 1]) / 2;
+    }
+    return at.x;
+  };
+  for (const root of trees) {
+    place(root, 0, null);
+    cursor += MAP.gapTree;
+  }
+  const width = Math.max(cursor - MAP.gapX - MAP.gapTree, MAP.boxW);
+  const height = (deepest + 1) * (MAP.boxH + MAP.gapY) - MAP.gapY;
+
+  if (trees.length) {
+    const scroll = node("div", "scroll");
+    const sizer = node("div", "");
+    const canvas = node("div", "canvas");
+    const zoom = state.mapZoom;
+    sizer.style.width = width * zoom + "px";
+    sizer.style.height = height * zoom + "px";
+    canvas.style.width = width + "px";
+    canvas.style.height = height + "px";
+    canvas.style.transform = "scale(" + zoom + ")";
+
+    let lines = "";
+    for (const at of places) {
+      if (!at.parent) continue;
+      const fromX = at.parent.x + MAP.boxW / 2;
+      const fromY = at.parent.y + MAP.boxH;
+      const toX = at.x + MAP.boxW / 2;
+      const midY = fromY + MAP.gapY / 2;
+      lines += '<path d="M' + fromX + " " + fromY + " V" + midY + " H" + toX + " V" + at.y + '"/>';
+    }
+    canvas.innerHTML =
+      '<svg width="' + width + '" height="' + height + '"><g fill="none" stroke="#9fb3c8" stroke-width="2" stroke-linejoin="round">' +
+      lines + "</g></svg>";
+
+    for (const at of places) {
+      const box = node("button", "mbox" + (at.depth === 0 ? " root" : at.kids ? " parent" : ""));
+      box.style.left = at.x + "px";
+      box.style.top = at.y + "px";
+      box.style.width = MAP.boxW + "px";
+      box.style.height = MAP.boxH + "px";
+      box.title = at.term.word + ". " + at.term.definition + " Click to change it.";
+      box.appendChild(node("span", "t", at.term.word));
+      if (at.kids) {
+        const shut = state.shutTerms.has(at.term.id);
+        const fold = node("span", "fold", shut ? "+" + (state.kids.get(at.term.id) || at.kids) : "-");
+        fold.title = shut ? "Open this branch" : "Close this branch";
+        fold.onclick = (event) => { event.stopPropagation(); toggleBranch(at.term.id); };
+        box.appendChild(fold);
+      }
+      box.onclick = () => mapEditDialog(at.term, box);
+      dragTerm(box, at.term);
+      canvas.appendChild(box);
+    }
+    sizer.appendChild(canvas);
+    scroll.appendChild(sizer);
+    view.appendChild(scroll);
+    scroll.scrollLeft = scrollAt[0];
+    scroll.scrollTop = scrollAt[1];
+
+    const tools = node("div", "zoom");
+    const step = (label, title, run) => {
+      const button = node("button", "", label);
+      button.title = title;
+      button.onclick = run;
+      return button;
+    };
+    const setZoom = (value) => {
+      state.mapZoom = Math.min(1.6, Math.max(0.3, Math.round(value * 10) / 10));
+      localStorage.setItem("conexus.mapZoom", String(state.mapZoom));
+      drawMap();
+    };
+    tools.append(
+      step("-", "Make the picture smaller", () => setZoom(state.mapZoom - 0.1)),
+      step(Math.round(zoom * 100) + "%", "Go back to the usual size", () => setZoom(1)),
+      step("+", "Make the picture larger", () => setZoom(state.mapZoom + 0.1)),
+      step("Fit", "Show the full tree", () => setZoom(Math.min(1, (scroll.clientWidth - 52) / width)))
+    );
+    view.appendChild(tools);
+  }
+
+  if (loose.length) {
+    const tray = node("div", "tray");
+    if (!trees.length) tray.style.marginTop = "26px";
+    tray.appendChild(node("h4", "", trees.length
+      ? "These terms are not in the tree. Drag one onto a box to put it below."
+      : "No term has a parent yet. Drag one term onto another term to start the tree."));
+    const chips = node("div", "chips");
+    for (const term of loose) {
+      const chip = node("button", "mchip", term.word);
+      chip.title = term.word + ". " + term.definition;
+      chip.onclick = () => mapEditDialog(term, chip);
+      dragTerm(chip, term);
+      chips.appendChild(chip);
+    }
+    tray.appendChild(chips);
+    view.appendChild(tray);
+  }
+}
+
+/* Change the word and the definition of a term, and stay in the Map. A small
+   card opens next to the box that was clicked. */
+function mapEditDialog(term, anchor) {
+  const view = $("map-view");
+  view.querySelectorAll(".map-edit").forEach((old) => old.remove());
+  const card = node("div", "map-edit");
+
+  const wordField = node("div", "field");
+  const wordLabel = node("label", "", "Term");
+  const wordInput = document.createElement("input");
+  wordInput.value = term.word;
+  cap(wordInput, "word");
+  wordLabel.appendChild(counterFor(wordInput, "word"));
+  wordField.append(wordLabel, wordInput);
+
+  const meaningField = node("div", "field");
+  const meaningLabel = node("label", "", "Definition");
+  const meaningInput = document.createElement("textarea");
+  meaningInput.rows = 4;
+  meaningInput.value = term.definition;
+  cap(meaningInput, "definition");
+  meaningLabel.appendChild(counterFor(meaningInput, "definition"));
+  meaningField.append(meaningLabel, meaningInput);
+
+  const close = () => card.remove();
+  const commit = async () => {
+    const word = wordInput.value.trim();
+    const definition = meaningInput.value.trim();
+    if (!word) { toast("Type the term.", true); wordInput.focus(); return; }
+    if (!definition) { toast("Type the definition.", true); meaningInput.focus(); return; }
+    if (word === term.word && definition === term.definition) { close(); return; }
+    try {
+      await api("PATCH", "/v1/knowledge-based-systems/" + state.systemId + "/items/" + term.id, { word, definition });
+      await loadTerms();
+      toast("Saved " + word);
+    } catch (error) {
+      toast(error.message, true);
+    }
+  };
+
+  const foot = node("div", "foot");
+  const more = node("button", "btn ghost sm", "Full page");
+  more.title = "Open the full page of this term";
+  more.onclick = () => openTermWindow(term.id);
+  const cancel = node("button", "btn ghost sm", "Cancel");
+  cancel.onclick = close;
+  const save = node("button", "btn sm", "Save");
+  save.onclick = commit;
+  foot.append(more, node("span", "spacer"), cancel, save);
+
+  card.append(wordField, meaningField, foot);
+  card.onkeydown = (event) => {
+    if (event.key === "Escape") { event.stopPropagation(); close(); }
+    if (event.key === "Enter" && event.target === wordInput) commit();
+  };
+  view.appendChild(card);
+
+  // Put the card below the box, and keep it inside the view.
+  const home = view.getBoundingClientRect();
+  const at = anchor.getBoundingClientRect();
+  const left = Math.max(12, Math.min(at.left - home.left, home.width - card.offsetWidth - 12));
+  card.style.left = left + "px";
+  card.style.top = at.bottom - home.top + 8 + "px";
+  wordInput.focus();
+  wordInput.select();
+}
+
+function setTreeView(name) {
+  state.treeView = name;
+  localStorage.setItem("conexus.treeView", name);
+  // The Map shows the full list, so the search is emptied.
+  if (name === "map" && state.filter.trim()) {
+    state.filter = "";
+    $("search").value = "";
+  }
+  drawTerms();
+  syncAddress(true);
 }
 
 function drawTerms() {
@@ -5054,10 +6124,17 @@ function drawTerms() {
     $("no-match").hidden = !(state.terms.length > 0 && rows.length === 0 && !state.addingNew);
   }
 
+  // The hint shows after a glossary is dropped on Taxonomies, until the list
+  // is a taxonomy or the person closes the hint.
+  const system = currentSystem();
+  if (state.treeHint && (!system || system.id !== state.treeHint || system.type !== "glossary")) state.treeHint = null;
+  $("tree-hint").hidden = !(state.treeHint && listOnScreen() && rows.length > 0);
+
   if (state.addingNew) body.appendChild(editRow(null));
   for (const term of rows) {
     body.appendChild(term.id === state.editingId ? editRow(term) : readRow(term));
   }
+  drawTreeTools();
 
   document.querySelectorAll("thead th.sortable").forEach((th) => {
     const on = th.dataset.key === state.sortKey;
@@ -5071,27 +6148,50 @@ function readRow(term) {
 
   const word = document.createElement("td");
   word.className = "w";
-  const depth = (state.depths && state.depths.get(term.id)) || 0;
-  if (depth > 0) {
-    word.classList.add("child");
-    word.style.paddingLeft = 14 + depth * 22 + "px";
-    const elbow = node("span", "elbow");
-    elbow.style.left = depth * 22 - 6 + "px";
-    word.appendChild(elbow);
+  // In a tree, the row is one line of an outline: a line for each level, a
+  // handle to drag, an arrow that opens and closes the branch, and a count.
+  const inTree = state.depths && state.depths.size > 0;
+  const depth = (inTree && state.depths.get(term.id)) || 0;
+  const below = (inTree && state.kids.get(term.id)) || 0;
+  let holder = word;
+  if (inTree) {
+    word.classList.add("tree");
+    word.style.paddingLeft = 10 + depth * 22 + "px";
+    for (let level = 0; level < depth; level += 1) {
+      const guide = node("span", "guide");
+      guide.style.left = 19 + level * 22 + "px";
+      word.appendChild(guide);
+    }
+    holder = node("div", "line");
+    const grip = node("span", "grip");
+    grip.title = "Drag this term onto another term";
+    grip.innerHTML = icon("grip", 14);
+    const twist = node("button", "twist" + (below ? "" : " none") + (state.shutTerms.has(term.id) ? " shut" : ""));
+    twist.innerHTML = icon("chevronDown", 14);
+    twist.title = state.shutTerms.has(term.id) ? "Open this branch" : "Close this branch";
+    twist.setAttribute("aria-label", twist.title);
+    twist.onclick = (event) => { event.stopPropagation(); toggleBranch(term.id); };
+    holder.append(grip, twist);
+    word.appendChild(holder);
   }
   const link = document.createElement("a");
   link.href = addressOf(state.systemId, term.id);
-  link.textContent = term.word;
-  link.title = "Open " + term.word + ". Right click to open its own page.";
-  // A plain click opens the word over the list. A middle click, a held key, or
-  // right click and open in a new tab all give the whole page, because this is
-  // a real link to a real address.
+  link.appendChild(marked(term.word, state.filter));
+  link.title = "Open the page of " + term.word;
+  // A click opens the page of the term. There is no window over the list:
+  // the rule is one page for one thing. A held key or a middle click opens
+  // the same page in a new tab, because this is a real link.
   link.onclick = (event) => {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
-    openTermWindow(term.id);
+    openTerm(term.id);
   };
-  word.appendChild(link);
+  holder.appendChild(link);
+  if (below) {
+    const kids = node("span", "kids", String(below));
+    kids.title = below === 1 ? "1 term is below this term" : below + " terms are below this term";
+    holder.appendChild(kids);
+  }
   // On a SKOS list, the name other software uses for the term.
   if (term.concept_id) {
     const fixed = node("code", "cid", term.notation || term.concept_id);
@@ -5103,7 +6203,7 @@ function readRow(term) {
   definition.className = "d";
   const clamped = document.createElement("div");
   clamped.className = "clamp";
-  clamped.textContent = term.definition;
+  clamped.appendChild(marked(term.definition, state.filter));
   clamped.title = term.definition.length > 200 ? "Open the word to read all of it" : "";
   definition.appendChild(clamped);
 
@@ -5127,11 +6227,12 @@ function readRow(term) {
   actions.append(place, remove);
 
   tr.append(word, definition, status, actions);
+  dragTerm(tr, term);
   // Anywhere in the row opens the word, the way a row of tickets works.
   tr.className = "pick";
   tr.onclick = (event) => {
     if (event.target.closest("a, button")) return;
-    openTermWindow(term.id);
+    openTerm(term.id);
   };
   return tr;
 }
@@ -5226,7 +6327,7 @@ function editRow(term) {
 }
 
 async function deleteTerm(term) {
-  if (!confirm('Delete the term "' + term.word + '"?')) return false;
+  if (!(await confirmPage('Delete the term "' + term.word + '"?', "The term goes out of this " + kindWord(currentSystem()) + ".", "Delete the term", true))) return false;
   try {
     await api("DELETE", "/v1/knowledge-based-systems/" + state.systemId + "/items/" + term.id);
     const wasOpen = state.view === "term" && state.termId === term.id;
@@ -5280,9 +6381,8 @@ function whenText(stamp) {
   });
 }
 
-/* One term, built fresh each time it is shown. The same thing is used twice:
-   in a window over the list, and as a whole page at its own address. Nothing
-   about the term knows which frame it is in. */
+/* One term, built fresh each time it is shown, as a whole page at its own
+   address. */
 function termDetail(term, system, frame) {
   const box = document.createElement("div");
   box.className = "term";
@@ -5479,7 +6579,7 @@ function redrawTerm(frame) {
   const term = currentTerm();
   const system = currentSystem();
   if (!term || !system) return;
-  const holder = frame === "window" ? state.termWindow : $("term-page");
+  const holder = $("term-page");
   if (!holder) return;
   holder.innerHTML = "";
   holder.appendChild(termDetail(term, system, frame));
@@ -5496,90 +6596,6 @@ function drawTerm() {
   page.appendChild(termDetail(term, system, "page"));
 }
 
-/* ---------- a term in a window over the list ----------
-   Clicking a row opens the word here, so the list never goes away. The word is
-   still a link, so right click and open in a new tab gives you the whole page
-   at its own address, the way a ticket works. */
-
-async function openTermWindow(termId) {
-  state.termId = termId;
-  state.versions = [];
-  state.openVersion = null;
-  const term = currentTerm();
-  const system = currentSystem();
-  if (!term || !system) return;
-
-  const body = document.createElement("div");
-  body.className = "termwin";
-  state.termWindow = body;
-  body.appendChild(termDetail(term, system, "window"));
-
-  const veil = document.createElement("div");
-  veil.className = "veil";
-  veil.onclick = (event) => { if (event.target === veil) closeTermWindow(); };
-
-  const window_ = document.createElement("div");
-  window_.className = "modal wide";
-
-  const head = document.createElement("div");
-  head.className = "winhead";
-  const where = document.createElement("span");
-  where.className = "in";
-  where.textContent = system.knowledge_based_system_name;
-  const spacer = document.createElement("span");
-  spacer.className = "spacer";
-
-  const own = document.createElement("a");
-  own.className = "btn ghost sm";
-  own.href = addressOf(system.id, term.id);
-  own.textContent = "Open its own page";
-  own.title = "This word has an address of its own";
-  own.onclick = (event) => {
-    if (event.metaKey || event.ctrlKey || event.shiftKey) return;
-    event.preventDefault();
-    closeTermWindow(true);
-    openTerm(term.id);
-  };
-
-  const remove = document.createElement("button");
-  remove.className = "icon danger";
-  remove.title = "Delete this term";
-  remove.innerHTML = icon("trash", 15);
-  remove.onclick = async () => {
-    const gone = await deleteTerm(term);
-    if (gone) closeTermWindow();
-  };
-
-  const shut = document.createElement("button");
-  shut.className = "icon";
-  shut.title = "Close";
-  shut.innerHTML = icon("x", 15);
-  shut.onclick = () => closeTermWindow();
-
-  head.append(where, spacer, own, remove, shut);
-  window_.append(head, body);
-  veil.appendChild(window_);
-  document.body.appendChild(veil);
-  veil.tabIndex = -1;
-  veil.addEventListener("keydown", (event) => {
-    if (event.key === "Escape") closeTermWindow();
-  });
-  veil.focus();
-
-  try {
-    state.versions = await api("GET", "/v1/objects/" + termId + "/versions");
-    if (state.termId === termId) drawHistory();
-  } catch (error) {
-    state.versions = [];
-  }
-}
-
-function closeTermWindow(keepTerm) {
-  closeModal();
-  state.termWindow = null;
-  if (!keepTerm) state.termId = null;
-  drawTerms();
-}
 
 /* Which word this page is, and one way out: back to all of them. */
 function drawWhere() {
@@ -5807,7 +6823,7 @@ function changedTermFields(before, after) {
 }
 
 async function restoreVersion(versionNumber) {
-  if (!confirm("Put this term back to version " + versionNumber + "?")) return;
+  if (!(await confirmPage("Put this term back to version " + versionNumber + "?", "The term gets a new version with the old content. No version is lost.", "Put it back"))) return;
   try {
     await api("POST", "/v1/objects/" + state.termId + "/restore", { version_number: versionNumber });
     state.openVersion = null;
@@ -6490,6 +7506,15 @@ $("tools-button").onclick = () => showTools(state.toolId);
 $("reports-button").onclick = () => showReport(null, null);
 $("brand-button").onclick = () => showDocs("brand-kit");
 $("terms-button").onclick = () => showAllTerms(null);
+wireTopDrop();
+$("terms-help").onclick = (event) => { event.stopPropagation(); explainType("term"); };
+$("terms-button").addEventListener("contextmenu", (event) => { event.preventDefault(); explainType("term"); });
+document.addEventListener("keydown", (event) => { if (event.key === "Escape") closeExplain(); });
+$("tree-switch").querySelectorAll("button").forEach((button) => {
+  button.onclick = () => setTreeView(button.dataset.view);
+});
+$("tree-open-all").onclick = () => openOrCloseAll();
+$("allterms-add").onclick = () => addTermDialog();
 $("allterms-search").oninput = (event) => {
   state.allFilter = event.target.value;
   drawAllTerms();
@@ -6552,30 +7577,15 @@ $("system-menu").onclick = (event) => {
   event.stopPropagation();
   const system = currentSystem();
   openMenu(event.currentTarget, [
-    ...(canPromote(system)
-      ? [{ text: "Promote to SKOS", run: () => promoteDialog() }]
-      : []),
     ...(isVocabulary(system)
       ? [{ text: "Export as SKOS (Turtle)", run: () => window.open(exportAddress(system), "_blank") }]
       : []),
     { text: "Read a document into this list", run: () => readInto(system.id) },
     { text: "Open report", run: () => showReport("terms", system.id) },
     { text: "Rename", run: () => showAbout().then(focusName) },
+    { text: "Archive", run: () => archiveSystem(system) },
     { sep: true },
-    {
-      text: "Delete this system",
-      danger: true,
-      run: async () => {
-        if (!confirm('Delete "' + system.knowledge_based_system_name + '" and everything in it?')) return;
-        try {
-          await api("DELETE", "/v1/knowledge-based-systems/" + system.id);
-          await loadSystems();
-          if (state.systems.length) await pickSystem(state.systems[0].id);
-          else { showBlank(); history.pushState({}, "", "/"); }
-          toast("Deleted the system");
-        } catch (error) { toast(error.message, true); }
-      },
-    },
+    { text: "Delete this " + kindWord(system), danger: true, run: () => deleteSystem(system) },
   ]);
 };
 
@@ -6588,11 +7598,11 @@ document.addEventListener("keydown", (event) => {
     if (state.view === "term") showList();
     $("search").focus();
   }
-  if (event.key === "Escape" && state.view === "term" && !typing && !document.querySelector(".veil")) {
+  if (event.key === "Escape" && state.view === "term" && !typing && !pageOpen()) {
     showList();
   }
   // Escape walks back out of a report: one report, every report, then the words.
-  if (event.key === "Escape" && state.view === "report" && !document.querySelector(".veil")) {
+  if (event.key === "Escape" && state.view === "report" && !pageOpen()) {
     if (state.reportId) showReport(null, null);
     else if (state.systemId) showList();
   }

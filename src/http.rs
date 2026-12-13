@@ -340,6 +340,20 @@ pub const ENDPOINTS: &[Endpoint] = &[
         body: "{\n  \"to\": \"skos\",\n  \"namespace\": \"https://example.com/vocab/workshop/\",\n  \"prefix\": \"workshop\",\n  \"dry_run\": true\n}",
     },
     Endpoint {
+        method: "POST",
+        path: "/v1/knowledge-based-systems/{id}/archive",
+        group: "Knowledge systems",
+        summary: "Archive a list. The list keeps its terms and its history. Nothing is deleted. The answer is the list, with archived true.",
+        body: "",
+    },
+    Endpoint {
+        method: "POST",
+        path: "/v1/knowledge-based-systems/{id}/restore",
+        group: "Knowledge systems",
+        summary: "Restore an archived list. The answer is the list, with archived false.",
+        body: "",
+    },
+    Endpoint {
         method: "GET",
         path: "/v1/knowledge-based-systems/{id}/export?format=turtle",
         group: "Knowledge systems",
@@ -447,7 +461,7 @@ pub const ENDPOINTS: &[Endpoint] = &[
 ];
 
 pub fn router(state: AppState) -> Router {
-    Router::new()
+    let mut router = Router::new()
         .route("/", get(editor))
         .route("/logo.png", get(logo))
         .route("/tutorial.md", get(tutorial_words))
@@ -490,6 +504,15 @@ pub fn router(state: AppState) -> Router {
         .route(
             "/v1/knowledge-based-systems/{system_id}/export",
             get(export_system),
+        )
+        // Put a list away without deleting it, and bring it back.
+        .route(
+            "/v1/knowledge-based-systems/{system_id}/archive",
+            post(archive_system),
+        )
+        .route(
+            "/v1/knowledge-based-systems/{system_id}/restore",
+            post(restore_system),
         )
         // Tools. The extract tool reads a document and says what it defines.
         // Its setup lives on this machine and never leaves it.
@@ -534,7 +557,20 @@ pub fn router(state: AppState) -> Router {
         .route("/k/{system_id}/t/{term_id}", get(editor))
         .route("/k/{system_id}/about", get(editor))
         .route("/k/{system_id}/r/{report_id}", get(editor))
-        .with_state(state)
+        .route("/reports", get(editor))
+        .route("/reports/{report_id}", get(editor));
+
+    // The address of a list starts with the type of the list:
+    // /taxonomies/<list>, /taxonomies/<list>/terms/<term>, and so on.
+    for kind in ["glossaries", "taxonomies", "thesauri", "skos", "ontologies"] {
+        router = router
+            .route(&format!("/{kind}/{{system_id}}"), get(editor))
+            .route(&format!("/{kind}/{{system_id}}/terms/{{term_id}}"), get(editor))
+            .route(&format!("/{kind}/{{system_id}}/about"), get(editor))
+            .route(&format!("/{kind}/{{system_id}}/import"), get(editor))
+            .route(&format!("/{kind}/{{system_id}}/reports/{{report_id}}"), get(editor));
+    }
+    router.with_state(state)
 }
 
 async fn editor() -> impl IntoResponse {
@@ -777,6 +813,27 @@ async fn promote_system(
     }
     let system = db.promote_to_skos(&system_id, &request, author.as_deref())?;
     Ok(Json(system).into_response())
+}
+
+/// Put a list away. It keeps its terms and its history, and `restore` brings
+/// it back.
+async fn archive_system(
+    State(state): State<AppState>,
+    Path(system_id): Path<String>,
+    author: Author,
+) -> Result<Json<crate::models::KnowledgeBasedSystem>, ConexusError> {
+    let db = state.db.lock().expect("db lock");
+    Ok(Json(db.set_system_archived(&system_id, true, author.as_deref())?))
+}
+
+/// Bring an archived list back.
+async fn restore_system(
+    State(state): State<AppState>,
+    Path(system_id): Path<String>,
+    author: Author,
+) -> Result<Json<crate::models::KnowledgeBasedSystem>, ConexusError> {
+    let db = state.db.lock().expect("db lock");
+    Ok(Json(db.set_system_archived(&system_id, false, author.as_deref())?))
 }
 
 /// A SKOS list as a file. Turtle is the one format, and it is

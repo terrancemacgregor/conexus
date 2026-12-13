@@ -69,7 +69,7 @@ pub(crate) fn optional(field: &'static str, value: &str, limit: usize) -> Result
 /// The columns a knowledge system is read from, in the order
 /// `system_from_row` expects.
 const SYSTEM_COLUMNS: &str = "id, knowledge_based_system_name, description, long_description, \
-     type, supported_language, lifecycle_status_id, namespace, prefix";
+     type, supported_language, lifecycle_status_id, namespace, prefix, archived";
 
 fn system_from_row(row: &rusqlite::Row) -> rusqlite::Result<KnowledgeBasedSystem> {
     Ok(KnowledgeBasedSystem {
@@ -82,6 +82,7 @@ fn system_from_row(row: &rusqlite::Row) -> rusqlite::Result<KnowledgeBasedSystem
         lifecycle_status_id: row.get(6)?,
         namespace: row.get(7)?,
         prefix: row.get(8)?,
+        archived: row.get(9)?,
     })
 }
 
@@ -304,6 +305,18 @@ UPDATE version
             )?;
             self.conn
                 .execute("INSERT INTO schema_migrations (version) VALUES (9)", [])?;
+            current = 9;
+        }
+        if current < 10 {
+            // Archive. A person can put a list away without deleting it. No
+            // list is archived yet, so nothing that exists changes.
+            self.conn.execute_batch(
+                r#"
+ALTER TABLE knowledge_based_system ADD COLUMN archived INTEGER NOT NULL DEFAULT 0;
+"#,
+            )?;
+            self.conn
+                .execute("INSERT INTO schema_migrations (version) VALUES (10)", [])?;
         }
         Ok(())
     }
@@ -612,6 +625,33 @@ FROM knowledge_based_system_version
                 lifecycle_status_id,
                 id
             ],
+        )?;
+        let system = self.get_system(id)?;
+        self.record_version(
+            &system.id,
+            OBJECT_KNOWLEDGE_BASED_SYSTEM,
+            serde_json::to_string(&system)?,
+            user_id,
+        )?;
+        Ok(system)
+    }
+
+    /// Put a list away, or bring it back. An archived list keeps its terms
+    /// and its history: nothing is deleted. The change is a version, so the
+    /// history says who archived the list and who restored it.
+    pub fn set_system_archived(
+        &self,
+        id: &str,
+        archived: bool,
+        user_id: Option<&str>,
+    ) -> Result<KnowledgeBasedSystem> {
+        let current = self.get_system(id)?;
+        if current.archived == archived {
+            return Ok(current);
+        }
+        self.conn.execute(
+            "UPDATE knowledge_based_system SET archived = ?1 WHERE id = ?2",
+            params![archived, id],
         )?;
         let system = self.get_system(id)?;
         self.record_version(
