@@ -22,7 +22,11 @@ inside one list.
 
 The second type is a **SKOS list**. A glossary is promoted to one.
 It is still a flat list, but the list has a namespace and each term has a fixed
-concept id. Taxonomy, thesaurus and ontology come after it and are not built.
+concept id.
+
+A **taxonomy** is a tree over the terms of one glossary. It has one plain
+sentence that says the rule its terms are grouped by, the taxonomy hierarchy
+strategy. One glossary can have many taxonomies. The ontology is not built.
 
 The plan defines a term. It does not define the container, so the wording above
 is the one this project uses for the list itself. Keep it consistent everywhere:
