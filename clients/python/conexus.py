@@ -25,7 +25,7 @@ class ConexusClient:
     def list_systems(self):
         return self._req("GET", "/v1/knowledge-based-systems")
 
-    def create_system(self, name, type="terms-list"):
+    def create_system(self, name, type="glossary"):
         return self._req("POST", "/v1/knowledge-based-systems", {"name": name, "type": type})
 
     def lookup(self, system_id, word):

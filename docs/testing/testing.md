@@ -37,8 +37,8 @@ the answer came back as a Rust enum or a status code:
 | Fault | Library | REST |
 |---|---|---|
 | `NotFound` | `ConexusError::NotFound` | 404 |
-| `Conflict` | not a terms list, duplicate word | 409 |
-| `Refused` | blank field, field too long | 400 |
+| `Conflict` | does not hold terms, duplicate word, promotion blocked or already done, concept id used | 409 |
+| `Refused` | blank field, field too long, characters a field may not have | 400 |
 | `Other` | anything else | any other failure |
 
 ## The framework

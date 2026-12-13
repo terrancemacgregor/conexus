@@ -106,7 +106,7 @@ pub const REPORTS: &[ReportInfo] = &[
     },
     ReportInfo {
         id: "terms",
-        title: "Terms list",
+        title: "Glossary",
         blurb: "Every word in one knowledge system and the meaning the team agreed on.",
         scope: ReportScope::System,
         icon: "bookOpen",
@@ -168,7 +168,7 @@ impl Conexus {
             about,
             rows
         );
-        Ok(output.wrap("Terms list", &inner))
+        Ok(output.wrap("Glossary", &inner))
     }
 
     pub fn overview_report_html(&self, output: &impl ReportOutput) -> Result<String> {

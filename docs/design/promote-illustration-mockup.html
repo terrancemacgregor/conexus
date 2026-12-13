@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mockup: a glossary gets promoted</title>
+<style>
+  :root { --brand: #0a4c86; --brand-soft: #e8f0f8; --accent: #ff751f; --text: #16202b; --muted: #6b7785; --edge: #e3e7ec; }
+  body { margin: 0; background: #f6f7f9; color: var(--text); font: 15px/1.5 -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; }
+  main { max-width: 980px; margin: 0 auto; padding: 36px 24px 60px; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  h2 { font-size: 12px; letter-spacing: 0.7px; text-transform: uppercase; color: var(--muted); margin: 40px 0 12px; }
+  p.note { color: var(--muted); margin: 0 0 8px; }
+  .panel { background: #fff; border: 1px solid var(--edge); border-radius: 12px; padding: 24px; }
+  .row { display: flex; gap: 24px; align-items: flex-start; flex-wrap: wrap; }
+  .card {
+    width: 340px; background: #fff; border: 1px solid var(--edge); border-top: 3px solid var(--accent);
+    border-radius: 9px; box-shadow: 0 12px 34px rgba(16, 32, 48, 0.2); padding: 14px 16px 12px; font-size: 13px;
+  }
+  .card .step { font-size: 11px; font-weight: 700; letter-spacing: 0.6px; text-transform: uppercase; color: var(--muted); }
+  .card h4 { margin: 4px 0 6px; font-size: 15px; }
+  .card p { margin: 0 0 8px; color: #3a4757; }
+  .card .foot { display: flex; margin-top: 10px; }
+  .card .foot span { flex: 1; }
+  .btn { font: inherit; font-size: 12px; padding: 5px 10px; border-radius: 6px; border: 0; background: var(--brand); color: #fff; }
+  .btn.ghost { background: #fff; color: var(--text); border: 1px solid var(--edge); }
+  svg text { font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; }
+  svg .mono { font-family: ui-monospace, Menlo, Consolas, monospace; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Mockup: a glossary gets promoted</h1>
+  <p class="note">A picture for the tutorial and the help page. The same little character is in both halves. On the left he is a simple glossary. On the right he is promoted: he has a crown, and each of his terms has a fixed name.</p>
+
+  <svg width="0" height="0" style="position:absolute">
+    <defs>
+      <!-- The character: a small glossary book. Drawn in a 160 x 200 box. -->
+      <g id="book">
+        <!-- legs and feet -->
+        <path d="M62 168 v20 M98 168 v20" stroke="#0a4c86" stroke-width="5" stroke-linecap="round"/>
+        <path d="M52 190 h14 M94 190 h14" stroke="#0a4c86" stroke-width="5" stroke-linecap="round"/>
+        <!-- body: a book with a spine -->
+        <rect x="30" y="40" width="100" height="130" rx="12" fill="#ffffff" stroke="#0a4c86" stroke-width="5"/>
+        <path d="M30 52 a12 12 0 0 1 12 -12 h8 v130 h-8 a12 12 0 0 1 -12 -12 z" fill="#0a4c86"/>
+        <!-- face -->
+        <circle cx="76" cy="84" r="5.5" fill="#16202b"/>
+        <circle cx="106" cy="84" r="5.5" fill="#16202b"/>
+        <circle cx="78" cy="82" r="1.8" fill="#fff"/>
+        <circle cx="108" cy="82" r="1.8" fill="#fff"/>
+        <circle cx="66" cy="98" r="6" fill="#ff751f" opacity="0.28"/>
+        <circle cx="116" cy="98" r="6" fill="#ff751f" opacity="0.28"/>
+        <path d="M78 98 q13 13 26 0" fill="none" stroke="#16202b" stroke-width="4" stroke-linecap="round"/>
+      </g>
+      <!-- Glossary lines: a word and what it means. -->
+      <g id="lines">
+        <path d="M62 124 h22" stroke="#16202b" stroke-width="4" stroke-linecap="round"/>
+        <path d="M90 124 h28" stroke="#c9d1da" stroke-width="4" stroke-linecap="round"/>
+        <path d="M62 138 h16" stroke="#16202b" stroke-width="4" stroke-linecap="round"/>
+        <path d="M84 138 h34" stroke="#c9d1da" stroke-width="4" stroke-linecap="round"/>
+        <path d="M62 152 h26" stroke="#16202b" stroke-width="4" stroke-linecap="round"/>
+        <path d="M94 152 h24" stroke="#c9d1da" stroke-width="4" stroke-linecap="round"/>
+      </g>
+      <g id="crown">
+        <path d="M52 40 l-6 -30 l20 14 l14 -22 l14 22 l20 -14 l-6 30 z" fill="#f5b301" stroke="#b97f00" stroke-width="3" stroke-linejoin="round"/>
+        <circle cx="46" cy="10" r="4" fill="#ff751f"/>
+        <circle cx="80" cy="2" r="4.5" fill="#ff751f"/>
+        <circle cx="114" cy="10" r="4" fill="#ff751f"/>
+      </g>
+      <g id="spark">
+        <path d="M0 -9 L2.4 -2.4 L9 0 L2.4 2.4 L0 9 L-2.4 2.4 L-9 0 L-2.4 -2.4 Z" fill="#ff751f"/>
+      </g>
+    </defs>
+  </svg>
+
+  <h2>The picture</h2>
+  <div class="panel">
+    <svg viewBox="0 0 900 330" width="100%" role="img" aria-label="A glossary character on the left. An arrow that says Promote. The same character on the right with a crown.">
+      <!-- left: the simple glossary -->
+      <g transform="translate(110 40)">
+        <use href="#book"/>
+        <use href="#lines"/>
+        <!-- arms down, a small wave -->
+        <path d="M30 110 q-16 8 -18 24" fill="none" stroke="#0a4c86" stroke-width="5" stroke-linecap="round"/>
+        <path d="M130 110 q16 8 18 24" fill="none" stroke="#0a4c86" stroke-width="5" stroke-linecap="round"/>
+      </g>
+      <text x="190" y="270" text-anchor="middle" font-size="19" font-weight="700" fill="#16202b">Terms list</text>
+      <text x="190" y="294" text-anchor="middle" font-size="14" fill="#6b7785">A simple glossary.</text>
+      <text x="190" y="313" text-anchor="middle" font-size="14" fill="#6b7785">A word and what it means.</text>
+
+      <!-- the arrow -->
+      <g>
+        <path d="M330 140 H540" stroke="#ff751f" stroke-width="6" stroke-linecap="round"/>
+        <path d="M522 122 L546 140 L522 158" fill="none" stroke="#ff751f" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+        <rect x="383" y="92" width="110" height="32" rx="16" fill="#0a4c86"/>
+        <text x="438" y="113" text-anchor="middle" font-size="15" font-weight="700" fill="#fff">Promote</text>
+        <text x="438" y="180" text-anchor="middle" font-size="13" fill="#6b7785">one step up</text>
+      </g>
+
+      <!-- right: promoted -->
+      <g transform="translate(630 40)">
+        <use href="#book"/>
+        <use href="#crown" transform="rotate(-6 80 40)"/>
+        <!-- arms up: happy -->
+        <path d="M30 104 q-18 -10 -22 -30" fill="none" stroke="#0a4c86" stroke-width="5" stroke-linecap="round"/>
+        <path d="M130 104 q18 -10 22 -30" fill="none" stroke="#0a4c86" stroke-width="5" stroke-linecap="round"/>
+        <!-- each term now has a fixed name -->
+        <rect x="58" y="114" width="64" height="15" rx="7.5" fill="#e8f0f8"/>
+        <text x="90" y="125" text-anchor="middle" font-size="9.5" class="mono" fill="#0a4c86">car.engine</text>
+        <rect x="58" y="133" width="54" height="15" rx="7.5" fill="#e8f0f8"/>
+        <text x="85" y="144" text-anchor="middle" font-size="9.5" class="mono" fill="#0a4c86">car.tire</text>
+        <rect x="58" y="152" width="48" height="13" rx="6.5" fill="#e8f0f8"/>
+        <text x="82" y="162" text-anchor="middle" font-size="9" class="mono" fill="#0a4c86">car.car</text>
+        <use href="#spark" transform="translate(-14 30)"/>
+        <use href="#spark" transform="translate(176 44) scale(0.7)"/>
+        <use href="#spark" transform="translate(168 -6) scale(0.55)"/>
+      </g>
+      <text x="710" y="270" text-anchor="middle" font-size="19" font-weight="700" fill="#16202b">SKOS</text>
+      <text x="710" y="294" text-anchor="middle" font-size="14" fill="#6b7785">The same list, promoted.</text>
+      <text x="710" y="313" text-anchor="middle" font-size="14" fill="#6b7785">Each term has a fixed name for software.</text>
+    </svg>
+  </div>
+
+  <h2>How it looks in the tutorial</h2>
+  <div class="row">
+    <div class="card">
+      <svg viewBox="60 20 780 200" width="100%" aria-hidden="true">
+        <g transform="translate(110 40) scale(0.9)"><use href="#book"/><use href="#lines"/>
+          <path d="M30 110 q-16 8 -18 24" fill="none" stroke="#0a4c86" stroke-width="5" stroke-linecap="round"/>
+          <path d="M130 110 q16 8 18 24" fill="none" stroke="#0a4c86" stroke-width="5" stroke-linecap="round"/></g>
+        <path d="M330 130 H560" stroke="#ff751f" stroke-width="8" stroke-linecap="round"/>
+        <path d="M540 108 L568 130 L540 152" fill="none" stroke="#ff751f" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+        <g transform="translate(630 40) scale(0.9)"><use href="#book"/><use href="#crown" transform="rotate(-6 80 40)"/>
+          <path d="M30 104 q-18 -10 -22 -30" fill="none" stroke="#0a4c86" stroke-width="5" stroke-linecap="round"/>
+          <path d="M130 104 q18 -10 22 -30" fill="none" stroke="#0a4c86" stroke-width="5" stroke-linecap="round"/>
+          <rect x="58" y="114" width="64" height="15" rx="7.5" fill="#e8f0f8"/>
+          <rect x="58" y="133" width="54" height="15" rx="7.5" fill="#e8f0f8"/>
+          <rect x="58" y="152" width="48" height="13" rx="6.5" fill="#e8f0f8"/></g>
+      </svg>
+      <div class="step">Step 1 of 11</div>
+      <h4>A terms list is a simple glossary</h4>
+      <p>A terms list is a simple glossary. Each term is a word and what your project means by it.</p>
+      <p>When you want more from a list, you promote it. Promotion moves the list one step up: from a terms list to a SKOS list.</p>
+      <div class="foot"><button class="btn ghost">End</button><span></span><button class="btn">Next</button></div>
+    </div>
+    <div class="card">
+      <svg viewBox="560 0 320 250" width="60%" style="display:block;margin:0 auto" aria-hidden="true">
+        <g transform="translate(630 40)"><use href="#book"/><use href="#crown" transform="rotate(-6 80 40)"/>
+          <path d="M30 104 q-18 -10 -22 -30" fill="none" stroke="#0a4c86" stroke-width="5" stroke-linecap="round"/>
+          <path d="M130 104 q18 -10 22 -30" fill="none" stroke="#0a4c86" stroke-width="5" stroke-linecap="round"/>
+          <rect x="58" y="114" width="64" height="15" rx="7.5" fill="#e8f0f8"/>
+          <text x="90" y="125" text-anchor="middle" font-size="9.5" class="mono" fill="#0a4c86">car.engine</text>
+          <rect x="58" y="133" width="54" height="15" rx="7.5" fill="#e8f0f8"/>
+          <text x="85" y="144" text-anchor="middle" font-size="9.5" class="mono" fill="#0a4c86">car.tire</text>
+          <rect x="58" y="152" width="48" height="13" rx="6.5" fill="#e8f0f8"/>
+          <text x="82" y="162" text-anchor="middle" font-size="9" class="mono" fill="#0a4c86">car.car</text>
+          <use href="#spark" transform="translate(-14 30)"/>
+          <use href="#spark" transform="translate(176 44) scale(0.7)"/></g>
+      </svg>
+      <div class="step">Step 9 of 11</div>
+      <h4>It is a SKOS list now</h4>
+      <p>The list moved to SKOS lists in the left rail. Each term shows its fixed name below the word.</p>
+      <div class="foot"><button class="btn ghost">End</button><span></span><button class="btn">Next</button></div>
+    </div>
+  </div>
+</main>
+</body>
+</html>

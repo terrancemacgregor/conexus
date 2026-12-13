@@ -10,7 +10,7 @@
 //!    prose and says which words the document defines. This finds the ones that
 //!    are buried in a sentence, and it can be wrong.
 //!
-//! Nothing here writes to a terms list. It returns candidates, marked with the
+//! Nothing here writes to a glossary. It returns candidates, marked with the
 //! pass that found them, and a person decides. That split is the whole point:
 //! the machine reads, the person agrees.
 

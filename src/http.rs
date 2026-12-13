@@ -11,9 +11,11 @@ use serde::{Deserialize, Serialize};
 use crate::error::ConexusError;
 use crate::extract;
 use crate::models::{
-    LIFECYCLE_DRAFT_ID, LIMIT_API_KEY, LIMIT_BASE_URL, LIMIT_DEFINITION, LIMIT_DESCRIPTION,
-    LIMIT_DOCUMENT, LIMIT_LANGUAGE, LIMIT_LONG_DESCRIPTION, LIMIT_MODEL, LIMIT_NAME, LIMIT_USER,
-    LIMIT_WORD,
+    NewTerm, PromotionRequest, TermPatch, LIFECYCLE_DRAFT_ID, LIMIT_ALT_LABEL, LIMIT_ALT_LABELS,
+    LIMIT_API_KEY, LIMIT_BASE_URL, LIMIT_CONCEPT_ID, LIMIT_DEFINITION, LIMIT_DESCRIPTION,
+    LIMIT_DOCUMENT, LIMIT_LANGUAGE, LIMIT_LONG_DESCRIPTION, LIMIT_MODEL, LIMIT_NAME,
+    LIMIT_NAMESPACE, LIMIT_NOTATION, LIMIT_PREFIX, LIMIT_USER, LIMIT_WORD,
+    TYPE_SKOS,
 };
 use crate::report::{ReportFragment, ReportHeader, REPORTS};
 use crate::store::Conexus;
@@ -54,12 +56,33 @@ impl<S: Send + Sync> FromRequestParts<S> for Author {
 
 impl IntoResponse for ConexusError {
     fn into_response(self) -> Response {
+        // A blocked promotion answers with the whole preview, so the caller
+        // reads every problem by name and not only one line about them.
+        if let ConexusError::PromotionBlocked(preview) = &self {
+            let mut body = serde_json::to_value(preview.as_ref()).unwrap_or_default();
+            if let Some(fields) = body.as_object_mut() {
+                fields.insert("error".into(), self.to_string().into());
+            }
+            return (StatusCode::CONFLICT, Json(body)).into_response();
+        }
         let status = match self {
             ConexusError::NotFound => StatusCode::NOT_FOUND,
-            ConexusError::NotTermsList | ConexusError::DuplicateWord => StatusCode::CONFLICT,
+            ConexusError::NotGlossary | ConexusError::DuplicateWord => StatusCode::CONFLICT,
+            // The request made sense, and the list as it stands will not take
+            // it: it is already promoted, or not promoted yet, or the name is
+            // in use.
+            ConexusError::NotSkos
+            | ConexusError::AlreadyPromoted
+            | ConexusError::ConceptIdTaken(_)
+            | ConexusError::ConceptIdFixed
+            | ConexusError::LabelTaken(_) => StatusCode::CONFLICT,
             // The caller sent something the server will not hold: blank where a
-            // word is needed, or more text than the field takes.
-            ConexusError::Blank(_) | ConexusError::TooLong(_, _) => StatusCode::BAD_REQUEST,
+            // word is needed, more text than the field takes, or a value in
+            // the wrong form.
+            ConexusError::Blank(_)
+            | ConexusError::TooLong(_, _)
+            | ConexusError::TooMany(_, _)
+            | ConexusError::Invalid(_, _) => StatusCode::BAD_REQUEST,
             // Nothing is wrong with the request. This machine is not set up to
             // call a model yet, so the caller is told to go and set one up.
             ConexusError::NoProvider => StatusCode::CONFLICT,
@@ -92,18 +115,32 @@ pub struct SystemPatch {
     pub lifecycle_status_id: Option<String>,
 }
 
+/// The body of a new term and of a change to a term are the same shapes the
+/// library takes, so the two surfaces cannot drift apart.
+pub type ItemCreate = NewTerm;
+pub type ItemPatch = TermPatch;
+
+/// Promote a list to the next knowledge type. `to` says which type. Today
+/// there is one answer: `skos`.
 #[derive(Deserialize)]
-pub struct ItemCreate {
-    pub word: String,
-    pub definition: String,
-    pub lifecycle_status_id: Option<String>,
+pub struct PromoteBody {
+    pub to: String,
+    #[serde(default)]
+    pub namespace: String,
+    #[serde(default)]
+    pub prefix: String,
+    /// A concept id for a term, in place of the one made from its word. The
+    /// key is the id of the term.
+    #[serde(default)]
+    pub concept_ids: std::collections::BTreeMap<String, String>,
+    /// True asks what the promotion would do. Nothing changes.
+    #[serde(default)]
+    pub dry_run: bool,
 }
 
 #[derive(Deserialize)]
-pub struct ItemPatch {
-    pub word: Option<String>,
-    pub definition: Option<String>,
-    pub lifecycle_status_id: Option<String>,
+pub struct ExportQuery {
+    pub format: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -118,7 +155,7 @@ pub struct RestoreBody {
 
 /* ---------- the extract tool ----------
    Set up which model this machine calls, read a document with it, and load what
-   it found onto a terms list. The key stays in the local database and is never
+   it found onto a glossary. The key stays in the local database and is never
    sent back out of the server. */
 
 #[derive(Deserialize)]
@@ -205,6 +242,9 @@ const ASSET_CACHE: &str = "public, max-age=86400";
 /// The full API contract, served from the binary so a reader never has to go
 /// looking for the file in the source tree.
 const OPENAPI_YAML: &str = include_str!("../api/conexus-openapi.yaml");
+/// The words of the tutorial in the editor. They are in a file of their own so
+/// a person can rewrite them and change no code.
+const TUTORIAL_MD: &str = include_str!("ui/tutorial.md");
 
 /// One address this server answers.
 #[derive(Serialize)]
@@ -234,7 +274,7 @@ pub const ENDPOINTS: &[Endpoint] = &[
         path: "/v1/knowledge-based-systems",
         group: "Knowledge systems",
         summary: "Make one. Body: name, type, and optional description, supported_language, lifecycle_status_id.",
-        body: "{\n  \"name\": \"Workshop glossary\",\n  \"description\": \"The words the parts desk uses with customers.\",\n  \"type\": \"terms-list\"\n}",
+        body: "{\n  \"name\": \"Workshop glossary\",\n  \"description\": \"The words the parts desk uses with customers.\",\n  \"type\": \"glossary\"\n}",
     },
     Endpoint {
         method: "GET",
@@ -268,7 +308,7 @@ pub const ENDPOINTS: &[Endpoint] = &[
         method: "POST",
         path: "/v1/knowledge-based-systems/{id}/items",
         group: "Terms",
-        summary: "Add a term. Body: word, definition, and optional lifecycle_status_id.",
+        summary: "Add a term. Body: word, definition, and optional lifecycle_status_id. On a SKOS list also optional concept_id, notation and alt_labels. With no concept_id, one is made from the word.",
         body: "{\n  \"word\": \"Tire\",\n  \"definition\": \"The rubber covering on a wheel that meets the road.\"\n}",
     },
     Endpoint {
@@ -282,7 +322,7 @@ pub const ENDPOINTS: &[Endpoint] = &[
         method: "PATCH",
         path: "/v1/knowledge-based-systems/{id}/items/{itemId}",
         group: "Terms",
-        summary: "Change the word, the definition, or the status.",
+        summary: "Change the word, the definition, or the status. On a SKOS list also the notation and alt_labels. The concept id cannot change.",
         body: "{\n  \"definition\": \"A rubber cover on a wheel.\"\n}",
     },
     Endpoint {
@@ -290,6 +330,20 @@ pub const ENDPOINTS: &[Endpoint] = &[
         path: "/v1/knowledge-based-systems/{id}/items/{itemId}",
         group: "Terms",
         summary: "Delete one term.",
+        body: "",
+    },
+    Endpoint {
+        method: "POST",
+        path: "/v1/knowledge-based-systems/{id}/promote",
+        group: "Knowledge systems",
+        summary: "Promote a glossary to a SKOS list. Send dry_run true first: it changes nothing and answers with the concept id of every term and every problem that blocks the promotion. Body: to, namespace, prefix, and optional concept_ids and dry_run.",
+        body: "{\n  \"to\": \"skos\",\n  \"namespace\": \"https://example.com/vocab/workshop/\",\n  \"prefix\": \"workshop\",\n  \"dry_run\": true\n}",
+    },
+    Endpoint {
+        method: "GET",
+        path: "/v1/knowledge-based-systems/{id}/export?format=turtle",
+        group: "Knowledge systems",
+        summary: "A SKOS list as a SKOS file in Turtle.",
         body: "",
     },
     Endpoint {
@@ -396,6 +450,7 @@ pub fn router(state: AppState) -> Router {
     Router::new()
         .route("/", get(editor))
         .route("/logo.png", get(logo))
+        .route("/tutorial.md", get(tutorial_words))
         .route("/favicon.svg", get(favicon_svg))
         .route("/favicon.ico", get(favicon_ico))
         .route("/favicon-32.png", get(favicon_png))
@@ -426,6 +481,16 @@ pub fn router(state: AppState) -> Router {
             "/v1/knowledge-based-systems/{system_id}/import",
             post(import_terms),
         )
+        // The step up from a glossary to a SKOS list, and the
+        // SKOS file a SKOS list can be read as.
+        .route(
+            "/v1/knowledge-based-systems/{system_id}/promote",
+            post(promote_system),
+        )
+        .route(
+            "/v1/knowledge-based-systems/{system_id}/export",
+            get(export_system),
+        )
         // Tools. The extract tool reads a document and says what it defines.
         // Its setup lives on this machine and never leaves it.
         .route("/v1/tools", get(list_tools))
@@ -455,6 +520,8 @@ pub fn router(state: AppState) -> Router {
         .route("/docs", get(editor))
         .route("/docs/{topic}", get(editor))
         .route("/api/{group}", get(editor))
+        .route("/terms", get(editor))
+        .route("/terms/{word}", get(editor))
         .route("/tools", get(editor))
         .route("/tools/{tool}", get(editor))
         .route("/k/{system_id}/import", get(editor))
@@ -516,6 +583,12 @@ async fn limits() -> impl IntoResponse {
         "language": LIMIT_LANGUAGE,
         "word": LIMIT_WORD,
         "definition": LIMIT_DEFINITION,
+        "namespace": LIMIT_NAMESPACE,
+        "prefix": LIMIT_PREFIX,
+        "concept_id": LIMIT_CONCEPT_ID,
+        "notation": LIMIT_NOTATION,
+        "alt_label": LIMIT_ALT_LABEL,
+        "alt_labels": LIMIT_ALT_LABELS,
         "user": LIMIT_USER,
         "document": LIMIT_DOCUMENT,
         "base_url": LIMIT_BASE_URL,
@@ -526,6 +599,19 @@ async fn limits() -> impl IntoResponse {
 
 async fn list_endpoints() -> impl IntoResponse {
     Json(ENDPOINTS)
+}
+
+/// The words of the tutorial. A build made from source for development reads
+/// the file each time, so a change to the words shows after the page is loaded
+/// again, with no new build. Every other build sends the words it was built
+/// with.
+async fn tutorial_words() -> impl IntoResponse {
+    #[cfg(debug_assertions)]
+    let words = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/src/ui/tutorial.md"))
+        .unwrap_or_else(|_| TUTORIAL_MD.to_string());
+    #[cfg(not(debug_assertions))]
+    let words = TUTORIAL_MD.to_string();
+    ([(header::CONTENT_TYPE, "text/markdown; charset=utf-8")], words)
 }
 
 async fn openapi() -> impl IntoResponse {
@@ -620,15 +706,7 @@ async fn create_item(
     Json(body): Json<ItemCreate>,
 ) -> Result<impl IntoResponse, ConexusError> {
     let db = state.db.lock().expect("db lock");
-    let term = db.create_term(
-        &system_id,
-        &body.word,
-        &body.definition,
-        body.lifecycle_status_id
-            .as_deref()
-            .unwrap_or(LIFECYCLE_DRAFT_ID),
-        author.as_deref(),
-    )?;
+    let term = db.create_term_with(&system_id, &body, author.as_deref())?;
     Ok((StatusCode::CREATED, Json(term)))
 }
 
@@ -647,12 +725,10 @@ async fn patch_item(
     Json(body): Json<ItemPatch>,
 ) -> Result<impl IntoResponse, ConexusError> {
     let db = state.db.lock().expect("db lock");
-    Ok(Json(db.update_term(
+    Ok(Json(db.update_term_with(
         &system_id,
         &item_id,
-        body.word.as_deref(),
-        body.definition.as_deref(),
-        body.lifecycle_status_id.as_deref(),
+        &body,
         author.as_deref(),
     )?))
 }
@@ -665,6 +741,66 @@ async fn delete_item(
     let db = state.db.lock().expect("db lock");
     db.delete_term(&system_id, &item_id, author.as_deref())?;
     Ok(StatusCode::NO_CONTENT)
+}
+
+/* ---------- promotion and export ---------- */
+
+/// Promote a glossary to a SKOS list, or say what that would do.
+///
+/// A dry run answers 200 with the preview, problems and all, and changes
+/// nothing. A real promotion answers 200 with the promoted list. It answers
+/// 409 when the list is already promoted, and 409 with the preview when a
+/// problem blocks it.
+async fn promote_system(
+    State(state): State<AppState>,
+    Path(system_id): Path<String>,
+    author: Author,
+    Json(body): Json<PromoteBody>,
+) -> Result<Response, ConexusError> {
+    let db = state.db.lock().expect("db lock");
+    // An unknown list is not found, whatever else the body says.
+    db.get_system(&system_id)?;
+    // The old id of the type, controlled-vocabulary, is still accepted.
+    if crate::models::current_type_id(&body.to) != TYPE_SKOS {
+        return Err(ConexusError::Invalid(
+            "to",
+            format!("a list can be promoted to {TYPE_SKOS} and to nothing else yet"),
+        ));
+    }
+    let request = PromotionRequest {
+        namespace: body.namespace,
+        prefix: body.prefix,
+        concept_ids: body.concept_ids,
+    };
+    if body.dry_run {
+        return Ok(Json(db.preview_promotion(&system_id, &request)?).into_response());
+    }
+    let system = db.promote_to_skos(&system_id, &request, author.as_deref())?;
+    Ok(Json(system).into_response())
+}
+
+/// A SKOS list as a file. Turtle is the one format, and it is
+/// what you get when no format is named.
+async fn export_system(
+    State(state): State<AppState>,
+    Path(system_id): Path<String>,
+    Query(query): Query<ExportQuery>,
+) -> Result<impl IntoResponse, ConexusError> {
+    let db = state.db.lock().expect("db lock");
+    db.get_system(&system_id)?;
+    match query.format.as_deref() {
+        None | Some("turtle") | Some("ttl") => {}
+        Some(other) => {
+            return Err(ConexusError::Invalid(
+                "format",
+                format!("there is no {other} export. The one format is turtle"),
+            ))
+        }
+    }
+    Ok((
+        [(header::CONTENT_TYPE, "text/turtle; charset=utf-8")],
+        db.export_turtle(&system_id)?,
+    ))
 }
 
 async fn list_reports() -> impl IntoResponse {

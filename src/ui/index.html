@@ -56,8 +56,23 @@
     display: flex;
     flex-direction: column;
     transition: width 0.14s ease;
+    position: relative;
   }
   .rail.tight { width: 64px; }
+  /* The right edge of the bar. Drag it to make the bar wider or narrower. */
+  .rail-grip {
+    position: absolute; top: 0; bottom: 0; right: -4px; width: 8px;
+    cursor: col-resize; z-index: 5; touch-action: none;
+  }
+  .rail-grip::after {
+    content: ""; position: absolute; top: 0; bottom: 0; left: 3px; width: 2px;
+    background: transparent; transition: background 0.12s ease;
+  }
+  .rail-grip:hover::after, .rail-grip:focus-visible::after, .rail.sizing .rail-grip::after { background: var(--brand); }
+  .rail-grip:focus-visible { outline: none; }
+  .rail.sizing { transition: none; }
+  .rail.tight .rail-grip { display: none; }
+  body.sizing { cursor: col-resize; user-select: none; }
   .rail-top {
     height: var(--bar);
     flex: none;
@@ -88,6 +103,64 @@
     text-transform: uppercase; color: var(--muted);
   }
   .rail-list { flex: 1; overflow-y: auto; padding: 0 6px 6px; }
+  .rail-all {
+    flex: none; display: flex; align-items: center; gap: 8px;
+    margin: 8px 7px 2px; padding: 7px 9px; border: 0; border-radius: 6px;
+    background: transparent; color: var(--text); font-weight: 600; text-align: left;
+  }
+  .rail-all:hover { background: var(--edge-soft); }
+  .rail-all.on { background: var(--brand-soft); color: var(--brand); }
+  .rail-all .t { flex: 1; }
+  .rail-all .tally { font-size: 11px; color: var(--muted); font-weight: 600; }
+  .rail.tight .rail-all { justify-content: center; margin: 8px 4px 2px; padding: 7px 0; }
+  .rail.tight .rail-all .t, .rail.tight .rail-all .tally { display: none; }
+
+  /* Every term in the project: the list on the left, one term on the right. */
+  .allterms { display: grid; grid-template-columns: minmax(260px, 36%) 1fr; min-height: 100%; }
+  .allterms .at-list { border-right: 1px solid var(--edge); background: var(--panel); }
+  .allterms .at-row {
+    display: block; width: 100%; text-align: left; border: 0; background: transparent;
+    padding: 9px 14px; border-bottom: 1px solid var(--edge-soft); color: var(--text);
+  }
+  .allterms .at-row:hover { background: var(--edge-soft); }
+  .allterms .at-row.on { background: var(--brand-soft); }
+  .allterms .at-row .w { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+  .allterms .at-row .w .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .allterms .at-row .kinds { display: flex; gap: 5px; color: var(--muted); }
+  .allterms .at-row .kinds span { display: inline-flex; }
+  .allterms .at-row .d {
+    display: block; font-size: 12.5px; color: var(--muted); margin-top: 2px;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .allterms .at-none { padding: 26px 14px; color: var(--muted); font-size: 13px; }
+  .allterms .at-detail {
+    position: sticky; top: 0; align-self: start; padding: 20px 24px 40px;
+    max-height: calc(100vh - 2 * var(--bar)); overflow: auto;
+  }
+  .allterms .at-detail h2 { margin: 0 0 2px; font-size: 22px; }
+  .allterms .at-detail .lede { margin: 0 0 16px; color: var(--muted); font-size: 13px; }
+  .allterms .at-detail h3 {
+    display: flex; align-items: center; gap: 7px; margin: 20px 0 8px;
+    font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted);
+  }
+  .allterms .at-card {
+    background: var(--panel); border: 1px solid var(--edge); border-radius: 10px;
+    padding: 12px 14px; margin-bottom: 8px;
+  }
+  .allterms .at-card .top { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+  .allterms .at-card .top a { font-weight: 600; color: var(--brand); text-decoration: none; cursor: pointer; }
+  .allterms .at-card .top a:hover { text-decoration: underline; }
+  .allterms .at-card .top .spacer { flex: 1; }
+  .allterms .at-card p { margin: 0 0 6px; line-height: 1.5; }
+  .allterms .at-card .fact { font-size: 12.5px; color: var(--muted); margin: 4px 0 0; }
+  .allterms .at-card .fact b { color: var(--text); font-weight: 600; }
+  .allterms .at-card .fact code { font-size: 12px; }
+  .allterms .at-chip {
+    display: inline-block; font-size: 12px; padding: 1px 8px; margin: 0 4px 2px 0;
+    border-radius: 999px; background: var(--brand-soft); color: var(--brand);
+  }
+  .allterms .at-empty { font-size: 13px; color: var(--muted); margin: 0 0 4px; }
+
   .rail-list button.sys {
     display: block; width: 100%; text-align: left;
     background: transparent; border: 0; border-radius: 6px;
@@ -109,6 +182,20 @@
   .foot-link:hover { background: var(--edge-soft); color: var(--text); }
   .foot-link .glyph { width: 15px; text-align: center; flex: none; opacity: 0.8; }
   .foot-link .who { color: var(--text); font-weight: 600; }
+  .foot-link .more { margin-left: auto; opacity: 0.6; display: flex; }
+  /* The links live in a menu that opens from the name button, so the list of
+     knowledge systems keeps the space. While the menu is shut, only a running
+     tutorial shows, so a person can always get back to it. */
+  .foot-menu .foot-link { display: none; }
+  .foot-menu .foot-link.touring { display: flex; }
+  .foot-menu.open {
+    position: fixed; z-index: 60; min-width: 220px;
+    background: var(--panel); border: 1px solid var(--edge); border-radius: 10px;
+    padding: 5px; box-shadow: 0 10px 30px rgba(22, 32, 43, 0.18);
+  }
+  .foot-menu.open .foot-link { display: flex; width: 100%; padding: 7px 9px; justify-content: flex-start; }
+  .foot-menu.open .foot-link span:not(.glyph) { display: inline; }
+  #who-button[aria-expanded="true"] { background: var(--edge-soft); color: var(--text); }
 
   /* ---- word rail ---- */
   .words {
@@ -145,6 +232,21 @@
   .ic-inline { display: inline-block; vertical-align: -2px; }
 
   /* ---- grouped rail ---- */
+  .rail-section {
+    margin: 12px 0 4px; padding: 6px 9px 0; border-top: 1px solid var(--edge-soft);
+    font-size: 10.5px; font-weight: 700; letter-spacing: 0.8px; text-transform: uppercase; color: var(--brand);
+  }
+  .rail-section:first-child { margin-top: 0; border-top: 0; padding-top: 0; }
+  .group-body .soon {
+    display: flex; align-items: center; gap: 8px; width: 100%; text-align: left;
+    padding: 4px 9px; border: 0; background: none; border-radius: 6px; cursor: pointer;
+    font-size: 12px; color: var(--muted); font-style: italic;
+  }
+  .group-body .soon:hover { background: var(--edge-soft); color: var(--text); }
+  .group-body .soon .art { flex: none; width: 44px; height: 48px; }
+  .group-body .soon .art svg { width: 100%; height: 100%; }
+  .docs .pic-one { max-width: 260px; }
+  .docs .pic-one svg { width: 100%; height: auto; }
   .group { margin-bottom: 2px; }
   .group-head {
     display: flex; align-items: center; gap: 6px; width: 100%;
@@ -554,6 +656,11 @@
   tbody td { padding: 6px 12px; border-bottom: 1px solid var(--edge-soft); vertical-align: top; }
   tbody tr:hover { background: #fbfcfd; }
   td.w { width: 20%; font-weight: 600; overflow-wrap: break-word; }
+  td.w.child { position: relative; }
+  td.w.child .elbow {
+    position: absolute; top: 0; height: 50%; width: 12px;
+    border-left: 2px solid var(--brand); border-bottom: 2px solid var(--brand); border-bottom-left-radius: 6px;
+  }
   td.w a { color: var(--text); text-decoration: none; }
   td.w a:hover { color: var(--brand); text-decoration: underline; }
   td.d { color: #33414f; overflow-wrap: anywhere; }
@@ -708,6 +815,17 @@
   .modal { background: var(--panel); border-radius: 12px; width: 440px; max-width: calc(100vw - 32px); box-shadow: 0 20px 50px rgba(16, 32, 48, 0.25); }
 
   /* One word, opened over the list it belongs to. */
+  .modal.surprise {
+    width: 470px; border-top: 4px solid #ff751f; padding: 8px 28px 22px; text-align: center;
+    position: relative; overflow: hidden;
+  }
+  .modal.surprise .art svg { width: 100%; height: 190px; }
+  .modal.surprise .small { font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #ff751f; }
+  .modal.surprise > h3 { border: 0; padding: 0; margin: 6px 0 10px; font-size: 21px; }
+  .modal.surprise p { font-size: 14px; line-height: 1.5; color: var(--muted); margin: 0 0 10px; }
+  .modal.surprise p b { color: var(--text); }
+  .modal.surprise .foot { border: 0; padding: 8px 0 0; justify-content: center; }
+  .modal.surprise .dot { position: absolute; width: 8px; height: 8px; border-radius: 2px; opacity: 0.8; pointer-events: none; }
   .modal.wide { width: 880px; max-height: 88vh; display: flex; flex-direction: column; }
   .winhead {
     display: flex; align-items: center; gap: 8px; flex: none;
@@ -732,6 +850,35 @@
   .modal .note { font-size: 12px; color: var(--muted); margin: 10px 0 0; }
   .modal .two { display: flex; gap: 12px; }
   .modal .two .field { flex: 1; }
+  /* The promotion dialog: two boxes for the list, then one row for each term. */
+  .modal.promote { width: 760px; max-height: 88vh; display: flex; flex-direction: column; }
+  .modal.promote .body { overflow: auto; }
+  .promote .lede { margin: 0 0 14px; font-size: 13px; color: var(--muted); line-height: 1.5; }
+  .promote .two .field:first-child { flex: 2; }
+  .promote table { width: 100%; border-collapse: collapse; margin-top: 4px; }
+  .promote th {
+    position: static; text-align: left; font-size: 11px; font-weight: 700; letter-spacing: 0.6px;
+    text-transform: uppercase; color: var(--muted); padding: 6px 8px 6px 0; border-bottom: 1px solid var(--edge);
+  }
+  .promote td { padding: 8px 8px 2px 0; vertical-align: top; font-size: 13px; border-bottom: 1px solid var(--edge-soft); }
+  .promote td.pw { width: 30%; font-weight: 600; overflow-wrap: anywhere; padding-top: 16px; }
+  .promote td.pn { width: 34%; padding-top: 16px; overflow-wrap: anywhere; }
+  .promote td .meta { margin: 3px 0 4px; }
+  .promote code, td.w .cid, .page .tags code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px;
+  }
+  .promote tr.bad input { border-color: var(--danger); }
+  .promote .problems { margin: 14px 0 0; padding: 0; list-style: none; font-size: 13px; }
+  .promote .problems li { color: var(--danger); margin: 0 0 5px; }
+  .promote .problems li.fine { color: var(--ok); }
+  .promote .none { font-size: 13px; color: var(--muted); padding: 10px 0; }
+  .btn[disabled] { opacity: 0.5; cursor: not-allowed; }
+  a.btn { text-decoration: none; display: inline-block; }
+  /* The fixed name of a term, under its word in the table. */
+  td.w .cid { display: block; font-weight: 400; color: var(--muted); margin-top: 2px; overflow-wrap: anywhere; }
+  tr.edit td.w .cidbox { margin-top: 6px; }
+  .page .tags code { color: var(--text); }
+  .page .tags .fixed { font-size: 13px; color: var(--muted); display: inline-flex; gap: 5px; align-items: baseline; margin-right: 12px; overflow-wrap: anywhere; }
   .types { display: grid; gap: 8px; }
   .type {
     display: flex; gap: 10px; align-items: flex-start; text-align: left;
@@ -755,6 +902,65 @@
     font-size: 13px; z-index: 60; opacity: 0; transition: opacity 0.18s; pointer-events: none;
   }
   .toast.show { opacity: 1; }
+
+  /* The walkthrough. A ring goes round the part the step is about, and a card
+     next to it says what to do. Neither one takes a click, so the person uses
+     the real controls. */
+  .tour-ring {
+    position: fixed; z-index: 70; pointer-events: none; border-radius: 8px;
+    border: 2px solid var(--accent); box-shadow: 0 0 0 9999px rgba(16, 32, 48, 0.42);
+    transition: left 0.15s, top 0.15s, width 0.15s, height 0.15s;
+  }
+  .tour-card {
+    position: fixed; z-index: 71; width: 340px; background: var(--panel);
+    border: 1px solid var(--edge); border-top: 3px solid var(--accent); border-radius: 9px;
+    box-shadow: 0 12px 34px rgba(16, 32, 48, 0.28); padding: 14px 16px 12px; font-size: 13px;
+  }
+  .tour-card .art { margin: 0 0 8px; }
+  .tour-card .art svg, .promote .art svg { display: block; width: 100%; height: auto; }
+  .tour-card .art.after svg, .tour-card .art.before svg { width: 46%; margin: 0 auto; }
+  .docs .pic-wide { background: var(--panel); border: 1px solid var(--edge); border-radius: 10px; padding: 14px 18px 6px; margin: 0 0 18px; }
+  .docs .pic-wide.explain svg { max-width: 920px; }
+  .docs .pic-wide.wait { color: var(--muted); font-size: 13px; text-align: center; padding: 40px 18px; border-style: dashed; }
+  .docs .kit button.tile { font: inherit; color: inherit; text-align: left; cursor: pointer; }
+  .docs .kit button.tile:hover { border-color: var(--brand); box-shadow: 0 2px 10px rgba(10, 76, 134, 0.12); }
+  .docs .kit button.tile em { font-style: normal; font-size: 12px; font-weight: 600; color: var(--brand); }
+  .docs .character { display: grid; grid-template-columns: 260px 1fr; gap: 18px; align-items: start; margin: 0 0 18px; }
+  .docs .character .portrait {
+    background: var(--panel); border: 1px solid var(--edge); border-radius: 10px; padding: 14px;
+    display: flex; flex-direction: column; align-items: center; gap: 8px;
+  }
+  .docs .character .portrait svg { width: 100%; height: 230px; }
+  .docs .character .portrait .btn { font-size: 12px; padding: 5px 10px; }
+  .docs .steps { display: flex; gap: 8px; }
+  .docs .pic-wide svg { display: block; width: 100%; height: auto; max-width: 760px; margin: 0 auto; }
+  .tour-card .step { font-size: 11px; font-weight: 700; letter-spacing: 0.6px; text-transform: uppercase; color: var(--muted); }
+  .tour-card h4 { margin: 4px 0 6px; font-size: 15px; color: var(--text); }
+  .tour-card p { margin: 0 0 8px; line-height: 1.5; color: #3a4757; }
+  .tour-card p.do { color: var(--brand); font-weight: 600; }
+  .tour-card code { background: var(--edge-soft); padding: 1px 4px; border-radius: 4px; font-size: 12px; }
+  .tour-card .foot { display: flex; gap: 8px; align-items: center; margin-top: 10px; }
+  .tour-card .foot .grow { flex: 1; }
+  .tour-card .foot button { font-size: 12px; padding: 5px 10px; }
+  .foot-link.touring { color: var(--accent); font-weight: 600; }
+  .docs .kit { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 14px; margin: 0 0 6px; }
+  .docs .kit .tile {
+    background: var(--panel); border: 1px solid var(--edge); border-radius: 10px; padding: 14px;
+    display: flex; flex-direction: column; gap: 6px;
+  }
+  .docs .kit .tile .show { height: 170px; display: flex; align-items: center; justify-content: center; }
+  .docs .kit .tile .show svg { height: 100%; width: auto; max-width: 100%; }
+  .docs .kit .tile .show img { max-width: 80%; max-height: 80%; }
+  .docs .kit .tile .show.wait { color: var(--muted); font-size: 12px; border: 1px dashed var(--edge); border-radius: 8px; }
+  .docs .kit .tile b { font-size: 14px; }
+  .docs .kit .tile span { font-size: 12.5px; color: var(--muted); line-height: 1.45; flex: 1; }
+  .docs .kit .tile .btn { align-self: flex-start; font-size: 12px; padding: 5px 10px; text-decoration: none; }
+  .docs .kit .chip { height: 64px; border-radius: 8px; border: 1px solid var(--edge); }
+  .docs .tour-start {
+    display: flex; gap: 14px; align-items: center; margin: 0 0 26px; padding: 14px 16px;
+    border: 1px solid var(--edge); border-left: 3px solid var(--accent); border-radius: 8px; background: var(--panel);
+  }
+  .docs .tour-start p { margin: 0; flex: 1; }
   .toast.bad { background: var(--danger); }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 </style>
@@ -768,6 +974,9 @@
       <span class="name">Con<em>e</em>xus</span>
       <button class="icon" id="rail-toggle" title="Hide this bar" aria-label="Hide this bar"></button>
     </div>
+    <button class="rail-all" id="terms-button" title="Every term in every list, with a search">
+      <span class="glyph" data-icon="list"></span><span class="t">Terms</span><span class="tally" id="terms-tally"></span>
+    </button>
     <div class="rail-head">
       <h2>Knowledge systems</h2>
       <button class="icon" id="new-system" title="New knowledge system" aria-label="New knowledge system"></button>
@@ -775,22 +984,36 @@
     <div class="rail-list" id="rail-list"></div>
     <div class="strip" id="rail-strip"></div>
     <div class="rail-foot">
-      <button class="foot-link" id="docs-button" title="What all this is, and how to call it">
-        <span class="glyph" data-icon="book"></span><span>Documentation</span>
-      </button>
-      <button class="foot-link" id="api-button" title="Every address this server answers, and a way to try each one">
-        <span class="glyph" data-icon="code"></span><span>API</span>
-      </button>
-      <button class="foot-link" id="tools-button" title="Read a document into a list, and set up the model that reads it">
-        <span class="glyph" data-icon="sparkles"></span><span>Tools</span>
-      </button>
-      <button class="foot-link" id="reports-button" title="Reports built from what is in here">
-        <span class="glyph" data-icon="report"></span><span>Reports</span>
-      </button>
-      <button class="foot-link" id="who-button" title="Change who you are">
+      <div class="foot-menu" id="foot-menu" role="menu" aria-label="Help, tools and your name">
+        <button class="foot-link" id="tutorial-button" title="A guided walkthrough on a practice list. Click again at any time to go back to it">
+          <span class="glyph" data-icon="help"></span><span id="tutorial-label">Tutorial</span>
+        </button>
+        <button class="foot-link" id="docs-button" title="What all this is, and how to call it">
+          <span class="glyph" data-icon="book"></span><span>Documentation</span>
+        </button>
+        <button class="foot-link" id="api-button" title="Every address this server answers, and a way to try each one">
+          <span class="glyph" data-icon="code"></span><span>API</span>
+        </button>
+        <button class="foot-link" id="tools-button" title="Read a document into a list, and set up the model that reads it">
+          <span class="glyph" data-icon="sparkles"></span><span>Tools</span>
+        </button>
+        <button class="foot-link" id="brand-button" title="The Conexus characters, colours and logo, with files to download">
+          <span class="glyph" data-icon="crown"></span><span>Brand kit</span>
+        </button>
+        <button class="foot-link" id="reports-button" title="Reports built from what is in here">
+          <span class="glyph" data-icon="report"></span><span>Reports</span>
+        </button>
+        <button class="foot-link" id="name-button" title="Change the name that Conexus records with your changes">
+          <span class="glyph" data-icon="user"></span><span>Change your name</span>
+        </button>
+      </div>
+      <button class="foot-link" id="who-button" title="Open the menu: tutorial, documentation, API, tools, brand kit, reports" aria-haspopup="menu" aria-expanded="false">
         <span class="glyph" data-icon="user"></span><span>Signed as <span class="who" id="who-name"></span></span>
+        <span class="more" data-icon="chevronUp"></span>
       </button>
     </div>
+    <div class="rail-grip" id="rail-grip" role="separator" aria-orientation="vertical" tabindex="0"
+         aria-label="Width of the side bar" title="Drag to change the width. Double-click to go back to the usual width."></div>
   </nav>
 
   <aside class="words" id="docs-rail" hidden>
@@ -841,6 +1064,16 @@
       <button class="icon danger" id="term-delete" title="Delete this term" aria-label="Delete this term"></button>
     </div>
 
+    <div class="tools" id="allterms-bar" hidden>
+      <div class="search">
+        <svg class="mag" width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+          <circle cx="7" cy="7" r="4.5"></circle><path d="M10.5 10.5 14 14"></path>
+        </svg>
+        <input id="allterms-search" type="search" placeholder="Search all terms" title="Search the words, the definitions and the other names" aria-label="Search all terms" style="width: 300px">
+      </div>
+      <span class="count" id="allterms-count"></span>
+    </div>
+
     <div class="tools" id="tools" hidden>
       <div class="search">
         <svg class="mag" width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
@@ -850,6 +1083,8 @@
       </div>
       <span class="count" id="count"></span>
       <span class="spacer"></span>
+      <button class="btn ghost" id="promote" hidden title="Promote this glossary to a SKOS list: give it a namespace, and give every term a fixed concept id">Promote</button>
+      <a class="btn ghost" id="export-ttl" hidden title="This SKOS list as a SKOS file in Turtle">Export SKOS</a>
       <button class="btn ghost" id="read-doc" title="Find the terms a document defines and put them on this list">Read a document</button>
       <button class="btn" id="add-term">Add term</button>
     </div>
@@ -881,7 +1116,12 @@
       </div>
       <div class="blank" id="no-items" hidden>
         <h3>This type does not hold terms</h3>
-        <p>Only a terms list holds words and definitions.</p>
+        <p>Only a glossary and a SKOS list hold words and definitions.</p>
+      </div>
+
+      <div class="allterms" id="allterms-page" hidden>
+        <div class="at-list" id="allterms-list"></div>
+        <div class="at-detail" id="allterms-detail"></div>
       </div>
 
       <div class="docs" id="docs-page" hidden></div>
@@ -908,21 +1148,81 @@
    `items` says whether the type holds items, which is what the API enforces with a 409. */
 const SYSTEM_TYPES = [
   {
-    id: "terms-list",
-    label: "Terms list",
+    id: "glossary",
+    label: "Glossary",
     blurb: "A flat set of agreed terms, with nothing above or below anything else. Each term in it is one official word plus the one definition this project agreed on, the way a glossary works.",
-    plural: "Terms lists",
+    plural: "Glossaries",
     example: { word: "Tire", definition: "The rubber covering on a wheel that meets the road." },
     icon: "bookOpen",
     items: true,
+    creatable: true,
+    section: "simple",
+  },
+  {
+    /* Never made directly. A glossary becomes one when the first term gets a
+       parent, and goes back when the last parent is taken off. */
+    id: "taxonomy",
+    label: "Taxonomy",
+    blurb: "A glossary with a tree. At least one term sits below another term, its parent. A glossary becomes a taxonomy when you give the first term a parent, and it is a glossary again when no term has a parent.",
+    plural: "Taxonomies",
+    icon: "tree",
+    items: true,
+    creatable: false,
+    section: "simple",
+  },
+  {
+    /* Its own artifact. A person makes one from the "+" dialog. */
+    id: "thesaurus",
+    label: "Thesaurus",
+    blurb: "A list of terms that also knows the other words people use. Each term has one correct word, and the thesaurus tells you which word that is. A thesaurus can have a tree, as a taxonomy has.",
+    plural: "Thesauri",
+    example: { word: "Tire", definition: "The rubber covering on a wheel that meets the road. People also say tyre." },
+    icon: "glasses",
+    items: true,
+    creatable: true,
+    section: "skos",
+  },
+  {
+    /* Never made directly. A glossary is promoted to one, so `creatable` is
+       false and the "+" dialog leaves it out. */
+    id: "skos",
+    label: "SKOS",
+    blurb: "A glossary or a taxonomy that was promoted. The list has a namespace and every term has a fixed concept id, so other software can name a term and not only read it. A tree stays a tree.",
+    plural: "SKOS lists",
+    icon: "tag",
+    items: true,
+    creatable: false,
+    section: "skos",
+  },
+  {
+    id: "ontology",
+    label: "Ontology",
+    blurb: "The top of the family. An ontology adds formal classes, properties and rules to the terms, so software can reason with them. It is not in Conexus yet.",
+    plural: "Ontologies",
+    icon: "crown",
+    items: false,
+    creatable: false,
+    soon: true,
+    section: "ontology",
   },
 ];
+
+/* The left bar has three sections. Each knowledge type sits in one of them. */
+const RAIL_SECTIONS = [
+  { id: "simple", label: "Simple", about: "Lists of words for people: glossaries and their terms" },
+  { id: "skos", label: "SKOS", about: "Lists with fixed names for software" },
+  { id: "ontology", label: "Ontologies", about: "Classes, properties and rules" },
+];
+
+/* The types a person can make from the "+" dialog. */
+const creatableTypes = () => SYSTEM_TYPES.filter((type) => type.creatable);
 
 
 /* Icons from Lucide (lucide.dev, ISC licence), inlined so the editor needs no
    asset folder and no build step. Every one is drawn on a 24 unit grid. */
 const ICONS = {
   bookOpen: '<path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/>',
+  chevronUp: '<path d="m18 15-6-6-6 6"/>',
   chevronDown: '<path d="m6 9 6 6 6-6"/>',
   chevronRight: '<path d="m9 18 6-6-6-6"/>',
   chevronLeft: '<path d="m15 18-6-6 6-6"/>',
@@ -939,6 +1239,9 @@ const ICONS = {
   book: '<path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20"/>',
   check: '<path d="M20 6 9 17l-5-5"/>',
   pencil: '<path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/>',
+  glasses: '<circle cx="6" cy="15" r="4"/><circle cx="18" cy="15" r="4"/><path d="M14 15a2 2 0 0 0-2-2 2 2 0 0 0-2 2"/><path d="M2.5 13 5 7c.7-1.3 1.4-2 3-2"/><path d="M21.5 13 19 7c-.7-1.3-1.5-2-3-2"/>',
+  list: '<path d="M3 5h.01"/><path d="M3 12h.01"/><path d="M3 19h.01"/><path d="M8 5h13"/><path d="M8 12h13"/><path d="M8 19h13"/>',
+  tree: '<rect x="9" y="2" width="6" height="6" rx="1"/><rect x="2" y="16" width="6" height="6" rx="1"/><rect x="16" y="16" width="6" height="6" rx="1"/><path d="M5 16v-3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3"/><path d="M12 12V8"/>',
   trash: '<path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>',
   x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
   more: '<circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/>',
@@ -946,6 +1249,7 @@ const ICONS = {
   sortUp: '<path d="m5 12 7-7 7 7"/><path d="M12 19V5"/>',
   sortDown: '<path d="M12 5v14"/><path d="m19 12-7 7-7-7"/>',
   restore: '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>',
+  crown: '<path d="M3 18h18"/><path d="M4 15 2.5 6.5 8 10l4-6 4 6 5.5-3.5L20 15z"/>',
   tag: '<path d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z"/><circle cx="7.5" cy="7.5" r=".5" fill="currentColor"/>',
   clock: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
   link: '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>',
@@ -998,6 +1302,9 @@ const state = {
   toolConfig: null,   // how this machine is set up to call a model
   providers: [],      // the services the server knows how to call
   read: null,         // the last document that was read, and what it found
+  allTerms: [],       // every term in every list, for the Terms page
+  allFilter: "",      // what the search box on the Terms page holds
+  allWord: null,      // the word that is open on the Terms page, in lower case
 };
 
 /* ---------- who is making the change ----------
@@ -1108,7 +1415,7 @@ function reportAddress(reportId, systemId) {
 }
 
 function syncAddress(replace) {
-  if (state.view === "docs" || state.view === "api" || state.view === "tools") return;
+  if (state.view === "docs" || state.view === "api" || state.view === "tools" || state.view === "terms") return;
   let path;
   if (state.view === "report") path = reportAddress(state.reportId, state.reportSystemId);
   else if (state.view === "about") path = addressOf(state.systemId, null) + "/about";
@@ -1122,6 +1429,7 @@ async function applyAddress() {
   // /help was the old name for the documentation. It still works.
   if (parts[0] === "help" || parts[0] === "docs") { showDocs(parts[1], parts[0] === "docs"); return; }
   if (parts[0] === "api") { showApi(parts[1], true); return; }
+  if (parts[0] === "terms") { await showAllTerms(parts[1] ? decodeURIComponent(parts[1]) : null, true); return; }
   if (parts[0] === "tools") { await showTools(parts[1], true); return; }
   if (parts[0] === "r") { await showReport(parts[1] || null, null, true); return; }
   const systemPart = parts[0] === "k" ? parts[1] : null;
@@ -1231,6 +1539,7 @@ function openModal(title, bodyNode, confirmText, onConfirm) {
   });
   const first = body.querySelector("input, select");
   if (first) first.focus();
+  return { modal, confirm };
 }
 
 
@@ -1256,10 +1565,24 @@ function docTopics() {
   }
   topics.push({ id: "reading-a-document", label: "Reading a document", draw: docReading });
   topics.push({ id: "addresses", label: "Addresses", draw: docAddresses });
+  topics.push({ id: "brand-kit", label: "Brand kit", draw: docBrandKit });
+  topics.push({ id: "brand-characters", label: "Characters", parent: "brand-kit", draw: docBrandCharacters });
+  // One page for each character. A person opens it from the Characters page.
+  for (const character of CHARACTERS) {
+    topics.push({
+      id: "character-" + character.id,
+      label: character.name,
+      parent: "brand-characters",
+      draw: () => docCharacter(character),
+    });
+  }
   return topics;
 }
 
-const docById = (id) => docTopics().find((t) => t.id === id);
+// The glossary page was at /docs/terms-list before the type was renamed. A
+// link to the old address still opens it.
+const DOC_OLD_IDS = { "terms-list": "glossary", "controlled-vocabulary": "skos", "brand-explainers": "brand-characters" };
+const docById = (id) => docTopics().find((t) => t.id === (DOC_OLD_IDS[id] || id));
 
 /* Every word on these pages comes from docs/architecture/fullplan.md. When the
    plan changes, change these with it. Do not write a new definition here. */
@@ -1274,7 +1597,9 @@ function docConexus() {
     "<section><h3>What it holds</h3>" +
     "<p>A <b>knowledge type</b> is a way of organizing and structuring information for the " +
     "semantic web. There are many knowledge types. The first one Conexus implements is a " +
-    "<b>terms list</b>. A term is an official word plus a definition, similar to a glossary.</p>" +
+    "<b>glossary</b>. A term is an official word plus a definition. " +
+    "A glossary can be promoted to the second type, a <b>SKOS list</b>, which " +
+    "gives every term a fixed name that other software can use.</p>" +
     "<p>Conexus also has a reporting engine that turns what you have written into branded " +
     "output, such as training material and glossaries.</p></section>" +
 
@@ -1292,7 +1617,7 @@ function docConexus() {
     "<section><h3>Who uses it</h3>" +
     "<p>Team members, training teams, software teams, marketers, agents, and other Conexus " +
     "knowledge-based systems. A project embeds a version of the library and builds its own " +
-    "local terms list against it.</p></section>" +
+    "local glossary against it.</p></section>" +
 
     "<section><h3>Where it runs</h3>" +
     "<p>One project, on the local machine, written in Rust, stored in one SQLite file. The " +
@@ -1325,7 +1650,8 @@ function docKnowledgeSystems() {
     "list of words at one end to an ontology with rules and logic at the other. SKOS is a simple " +
     "way to publish several of them on the web, and ISO 25964 is the rulebook for the thesaurus " +
     "end of it. Conexus implements one type at a time, and each type it implements gets a page " +
-    "here.</p>" +
+    "here. The types form a ladder: a glossary is promoted to a SKOS list, and the " +
+    "steps after that are a taxonomy, a thesaurus and an ontology.</p>" +
     '<ul class="sources">' +
     "<li>The whole family, with an example of each: <code>docs/standards/knowledge-based-systems.md</code></li>" +
     '<li><a href="https://www.niso.org/schemas/iso25964" target="_blank" rel="noreferrer">ISO 25964</a>, the thesaurus standard</li>' +
@@ -1339,18 +1665,101 @@ function docKnowledgeSystems() {
   );
 }
 
+function docSkos() {
+  return (
+    "<h2>SKOS</h2>" +
+    '<p class="lede">A glossary is a word and a definition. That is enough for people, but not ' +
+    "for software. When another project uses your words, it needs a fixed, unique name for each " +
+    "one, such as <code>quickbooks.account</code>, not just \"Account\". A SKOS list " +
+    "adds that name. If the list has a tree, it keeps the tree.</p>" +
+
+    '<div class="pic-wide">' + promotePicture("wide") + "</div>" +
+
+    '<div class="tour-start"><p><b>See it done.</b> The tutorial makes a practice list and ' +
+    "takes you through a promotion, one click at a time. It does not touch your own lists.</p>" +
+    '<button class="btn" data-tour="promote">Start the tutorial</button></div>' +
+
+    "<section><h3>The ladder of knowledge types</h3>" +
+    "<p>Each type adds one thing to the type before it. A glossary and a taxonomy change into " +
+    "each other when you add or remove parents. A promotion to SKOS never moves down.</p>" +
+    "<table><tbody>" +
+    "<tr><td>1. Glossary</td><td>A word plus a definition.</td></tr>" +
+    "<tr><td>2. Taxonomy</td><td>Adds a tree. A term can sit below another term, its parent.</td></tr>" +
+    "<tr><td>3. Thesaurus</td><td>Adds links between related terms. Not in Conexus yet.</td></tr>" +
+    "<tr><td>4. <b>SKOS</b></td><td>Adds a namespace, and a fixed id for each term, so software can use the list.</td></tr>" +
+    "<tr><td>5. Ontology</td><td>Adds formal classes and properties. Not in Conexus yet.</td></tr>" +
+    "</tbody></table></section>" +
+
+    "<section><h3>Promotion</h3>" +
+    "<p>A SKOS list is not made directly. Open a glossary and click <b>Promote</b>. " +
+    "The dialog is a preview: it shows the concept id each term will get and every problem that " +
+    "blocks the promotion, and it changes nothing until you click Promote in it.</p>" +
+    "<p>Promotion changes the list in place. The list keeps its id and every term keeps its id, " +
+    "so links to them do not break. No status changes: a draft term stays a draft. Promotion is " +
+    "a saved change, so the history of the list and of each term shows it, with your name.</p>" +
+    "<p>Promotion only goes up. There is no way back to a glossary.</p></section>" +
+
+    "<section><h3>What the list gets</h3>" +
+    "<table><tbody>" +
+    "<tr><td>Namespace</td><td>A web address, such as <code>https://example.com/vocab/quickbooks/</code>. " +
+    "It is the address of the list, and the address of every term starts with it. It must start with " +
+    "<code>http://</code> or <code>https://</code> and end in <code>/</code> or <code>#</code>. " +
+    "It cannot change after promotion.</td></tr>" +
+    "<tr><td>Prefix</td><td>A short name that stands for the namespace, such as <code>quickbooks</code>. " +
+    "Lowercase letters, digits and underscores, starting with a letter.</td></tr>" +
+    "</tbody></table></section>" +
+
+    "<section><h3>What each term gets</h3>" +
+    "<table><tbody>" +
+    "<tr><td>Concept id</td><td>The fixed id of the term, such as <code>bank_transaction</code>. " +
+    "Lowercase letters, digits and underscores, starting with a letter, and unique in the list. " +
+    "It comes from the word, and you can change it in the preview. After promotion it never " +
+    "changes, and it is never given to another term, even after its term is deleted. The address " +
+    "of the term is the namespace plus the concept id.</td></tr>" +
+    "<tr><td>Notation</td><td>A short code for the term. It starts as the prefix, a dot, and the " +
+    "concept id: <code>quickbooks.bank_transaction</code>. It can be changed.</td></tr>" +
+    "<tr><td>Other names</td><td>Names people also use for the term, such as \"Bank feed line\". " +
+    "One may not repeat the word of its own term, or the word of another term in the list.</td></tr>" +
+    "</tbody></table>" +
+    "<p>A term added after promotion must have a concept id. Leave the box empty and Conexus " +
+    "makes one from the word.</p></section>" +
+
+    "<section><h3>The SKOS file</h3>" +
+    "<p>A SKOS list follows " +
+    '<a href="https://www.w3.org/TR/skos-reference/" target="_blank" rel="noreferrer">W3C SKOS</a>. ' +
+    "<b>Export SKOS</b> gives the list as a Turtle file that other tools can read. The list is a " +
+    "<code>skos:ConceptScheme</code> and each term is a <code>skos:Concept</code>. Every term is a " +
+    "top concept, because the list is flat.</p>" +
+    "<table><tbody>" +
+    "<tr><td>Name of the list, and the word of a term</td><td><code>skos:prefLabel</code></td></tr>" +
+    "<tr><td>Short description, and the definition of a term</td><td><code>skos:definition</code></td></tr>" +
+    "<tr><td>Other names</td><td><code>skos:altLabel</code></td></tr>" +
+    "<tr><td>Notation</td><td><code>skos:notation</code></td></tr>" +
+    "</tbody></table>" +
+    "<p>Labels and definitions carry the language of the list.</p></section>" +
+
+    "<section><h3>From the command line</h3>" +
+    "<p><code>conexus promote &lt;list&gt; --namespace URL --prefix NAME --dry-run</code> shows " +
+    "what a promotion would do. The same command without <code>--dry-run</code> promotes. " +
+    "<code>conexus export &lt;list&gt; --format turtle</code> prints the SKOS file.</p></section>"
+  );
+}
+
 function docSystemType(type) {
-  /* The terms list is the one type Conexus implements, so it carries the full
-     reference. Any type added later falls back to its own one line. */
-  if (type.id !== "terms-list") {
+  if (type.id === "skos") return docSkos();
+  /* The glossary and the SKOS list carry a full reference. Any
+     type added later falls back to its own one line. */
+  if (type.id !== "glossary") {
+    const drawn = ["taxonomy", "thesaurus", "ontology"].includes(type.id);
     return (
       "<h2>" + escapeText(type.label) + "</h2>" +
-      '<p class="lede">' + escapeText(type.blurb) + "</p>"
+      '<p class="lede">' + escapeText(type.blurb) + "</p>" +
+      (drawn ? '<div class="pic-one">' + promotePicture(type.id) + "</div>" : "")
     );
   }
 
   return (
-    "<h2>Terms list</h2>" +
+    "<h2>Glossary</h2>" +
     '<p class="lede">A flat list of allowed words. A glossary or a pick list. There is no tree ' +
     'in it, and no way to say "this word is broader than that one."</p>' +
 
@@ -1372,10 +1781,12 @@ function docSystemType(type) {
     "ISO 3166 country codes</a>.</p></section>" +
 
     "<section><h3>What it does not do</h3>" +
-    "<p>A terms list holds no relationships. It cannot say that one word is broader than another, " +
+    "<p>A glossary holds no relationships. It cannot say that one word is broader than another, " +
     "that two words mean the same thing, or that a word belongs under a category. The types that " +
     "carry those links, such as taxonomies and thesauri, are separate knowledge types, and " +
-    "Conexus does not hold them yet.</p></section>" +
+    "Conexus does not hold them yet.</p>" +
+    "<p>A glossary also gives its terms no fixed name for software to use. For that, promote " +
+    "it to a SKOS list.</p></section>" +
 
     "<section><h3>Where the definition comes from</h3>" +
     '<ul class="sources">' +
@@ -1478,6 +1889,7 @@ const PANELS = [
   "docs-rail", "api-rail", "tools-rail",
   "table", "blank", "no-terms", "no-match", "no-items",
   "docs-page", "term-page", "report-page", "system-page", "api-page", "tools-page",
+  "allterms-bar", "allterms-page",
 ];
 
 function hidePanels() {
@@ -1499,6 +1911,17 @@ function showDocs(topicId, keepAddress) {
   // Anything on the page that points at another page opens it here.
   page.querySelectorAll("[data-doc]").forEach((el) => {
     el.onclick = () => showDocs(el.dataset.doc);
+  });
+  page.querySelectorAll("[data-tour]").forEach((el) => {
+    el.onclick = () => startPromoteTour();
+  });
+  // A button on the brand kit page that saves one picture as an SVG file.
+  page.querySelectorAll("[data-pic]").forEach((el) => {
+    el.onclick = () => savePicture(el.dataset.pic, el.dataset.file);
+  });
+  page.querySelectorAll("[data-explain]").forEach((el) => {
+    const character = CHARACTERS.find((c) => c.id === el.dataset.explain);
+    el.onclick = () => saveSvg(character.explain(), el.dataset.file);
   });
   drawDocsRail();
   drawDocsBar(topic);
@@ -1546,7 +1969,10 @@ function drawDocsRail() {
 
 function docsRailButton(topic, nested) {
   const button = document.createElement("button");
-  button.className = (nested ? "kid" : "") + (topic.id === state.docId ? " on" : "");
+  // A page that is not in this list, such as one character, marks its parent.
+  const open = docById(state.docId);
+  const on = topic.id === state.docId || (open && open.parent === topic.id && nested);
+  button.className = (nested ? "kid" : "") + (on ? " on" : "");
   button.textContent = topic.label;
   button.title = topic.label;
   button.onclick = () => showDocs(topic.id);
@@ -1881,6 +2307,12 @@ async function loadReports() {
 async function loadLimits() {
   try {
     state.limits = await api("GET", "/v1/limits");
+    // The box for other names holds one name on each line, so its room is
+    // every name at full length plus the line breaks between them.
+    const names = state.limits.alt_labels || 0;
+    if (names && state.limits.alt_label) {
+      state.limits.alt_labels_text = names * state.limits.alt_label + (names - 1);
+    }
   } catch (error) {
     state.limits = {};
   }
@@ -2097,6 +2529,57 @@ function setRail(tight) {
   $("rail").title = tight ? "Click anywhere here to open the side bar" : "";
 }
 
+/* The width of the side bar. A person drags the right edge of the bar, and
+   the browser keeps the width for the next visit. */
+const RAIL_WIDTH = { usual: 236, least: 180, most: 560 };
+
+function setRailWidth(width, keep) {
+  const most = Math.min(RAIL_WIDTH.most, Math.round(window.innerWidth * 0.6));
+  const px = Math.max(RAIL_WIDTH.least, Math.min(most, Math.round(width)));
+  document.documentElement.style.setProperty("--rail", px + "px");
+  $("rail-grip").setAttribute("aria-valuenow", String(px));
+  if (keep) localStorage.setItem("conexus.railWidth", String(px));
+  return px;
+}
+
+function wireRailGrip() {
+  const grip = $("rail-grip");
+  const rail = $("rail");
+  grip.setAttribute("aria-valuemin", String(RAIL_WIDTH.least));
+  grip.setAttribute("aria-valuemax", String(RAIL_WIDTH.most));
+  setRailWidth(Number(localStorage.getItem("conexus.railWidth")) || RAIL_WIDTH.usual, false);
+
+  grip.onpointerdown = (event) => {
+    event.preventDefault();
+    grip.setPointerCapture(event.pointerId);
+    rail.classList.add("sizing");
+    document.body.classList.add("sizing");
+    const left = rail.getBoundingClientRect().left;
+    grip.onpointermove = (move) => setRailWidth(move.clientX - left, false);
+    const stop = () => {
+      grip.onpointermove = null;
+      grip.onpointerup = null;
+      grip.onpointercancel = null;
+      rail.classList.remove("sizing");
+      document.body.classList.remove("sizing");
+      setRailWidth(rail.getBoundingClientRect().width, true);
+    };
+    grip.onpointerup = stop;
+    grip.onpointercancel = stop;
+  };
+  // A click on the edge must not open or close the bar.
+  grip.onclick = (event) => event.stopPropagation();
+  grip.ondblclick = () => setRailWidth(RAIL_WIDTH.usual, true);
+  grip.onkeydown = (event) => {
+    const now = rail.getBoundingClientRect().width;
+    if (event.key === "ArrowLeft") setRailWidth(now - 16, true);
+    else if (event.key === "ArrowRight") setRailWidth(now + 16, true);
+    else if (event.key === "Home") setRailWidth(RAIL_WIDTH.usual, true);
+    else return;
+    event.preventDefault();
+  };
+}
+
 /* ---------- knowledge systems ---------- */
 
 function groupsOfSystems() {
@@ -2108,6 +2591,9 @@ function groupsOfSystems() {
     label: type.plural || type.label,
     icon: type.icon || "layers",
     known: true,
+    creatable: type.creatable,
+    soon: !!type.soon,
+    section: type.section || "other",
     systems: state.systems.filter((s) => s.type === type.id),
   }));
   const known = new Set(SYSTEM_TYPES.map((t) => t.id));
@@ -2115,7 +2601,7 @@ function groupsOfSystems() {
     if (known.has(system.type)) continue;
     let group = groups.find((g) => g.id === system.type);
     if (!group) {
-      group = { id: system.type, label: system.type, icon: "layers", known: false, systems: [] };
+      group = { id: system.type, label: system.type, icon: "layers", known: false, section: "other", systems: [] };
       groups.push(group);
     }
     group.systems.push(system);
@@ -2131,13 +2617,28 @@ function toggleGroup(id) {
 }
 
 function drawRail() {
+  $("terms-button").classList.toggle("on", state.view === "terms");
   const list = $("rail-list");
   const strip = $("rail-strip");
   list.innerHTML = "";
   strip.innerHTML = "";
 
-  for (const group of groupsOfSystems()) {
+  const groups = groupsOfSystems();
+  const sections = RAIL_SECTIONS.concat(
+    groups.some((g) => g.section === "other") ? [{ id: "other", label: "Other", about: "" }] : []
+  );
+  const ordered = sections.flatMap((section) => groups.filter((g) => g.section === section.id));
+  let lastSection = "";
+  for (const group of ordered) {
     const shut = state.shutGroups.has(group.id);
+
+    if (group.section !== lastSection) {
+      lastSection = group.section;
+      const section = sections.find((sec) => sec.id === group.section);
+      const title = node("div", "rail-section", section.label);
+      title.title = section.about;
+      list.appendChild(title);
+    }
 
     const wrap = document.createElement("div");
     wrap.className = "group";
@@ -2154,10 +2655,11 @@ function drawRail() {
     head.querySelector(".tally").textContent = group.systems.length || "";
     head.onclick = () => toggleGroup(group.id);
 
-    if (group.known) {
+    // A type that is only reached by promotion has no "+" of its own.
+    if (group.known && group.creatable) {
       const add = document.createElement("span");
       add.className = "add";
-      add.title = "New " + group.label.toLowerCase().replace(/s$/, "");
+      add.title = "New " + typeOf(group.id).label.toLowerCase();
       add.innerHTML = icon("plus", 14);
       add.onclick = (event) => { event.stopPropagation(); newSystemDialog(group.id); };
       head.appendChild(add);
@@ -2167,10 +2669,23 @@ function drawRail() {
     const body = document.createElement("div");
     body.className = "group-body";
     body.hidden = shut;
-    if (!group.systems.length) {
+    if (!group.systems.length && group.soon) {
+      // A type that is not built yet: its character and one line, and a way
+      // to read what it will be.
+      const soon = document.createElement("button");
+      soon.className = "soon";
+      soon.title = "Read what " + typeOf(group.id).label.toLowerCase() + " means";
+      soon.innerHTML = '<span class="art">' + promotePicture(group.id) + "</span>";
+      soon.appendChild(node("span", "", "Not in Conexus yet. Read what it will be."));
+      soon.onclick = () => showDocs(group.id);
+      body.appendChild(soon);
+    } else if (!group.systems.length) {
       const empty = document.createElement("div");
       empty.className = "empty";
-      empty.textContent = "None yet";
+      empty.textContent =
+        group.id === "taxonomy"
+          ? "None yet. Put one term below another."
+          : group.creatable === false ? "None yet. Promote a glossary." : "None yet";
       body.appendChild(empty);
     }
     for (const system of group.systems) {
@@ -2208,8 +2723,9 @@ function newSystemDialog(preferType) {
   typeLabel.textContent = "Type";
   const types = document.createElement("div");
   types.className = "types";
-  let chosenType = SYSTEM_TYPES.some((t) => t.id === preferType) ? preferType : SYSTEM_TYPES[0].id;
-  for (const type of SYSTEM_TYPES) {
+  const makeable = creatableTypes();
+  let chosenType = makeable.some((t) => t.id === preferType) ? preferType : makeable[0].id;
+  for (const type of makeable) {
     const card = document.createElement("button");
     card.type = "button";
     card.className = "type" + (type.id === chosenType ? " on" : "");
@@ -2559,6 +3075,36 @@ function drawSystemPage() {
   );
   page.append(title, tags);
 
+  // What promotion set. These are fixed, so they are shown and never boxes.
+  if (isVocabulary(system)) {
+    const fixed = document.createElement("div");
+    fixed.className = "tags";
+    const fact = (label, value, title) => {
+      const cell = node("span", "fixed");
+      cell.title = title;
+      cell.append(node("b", "", label), node("code", "", value));
+      return cell;
+    };
+    fixed.appendChild(
+      fact(
+        "Namespace",
+        system.namespace || "",
+        "The address of this list, and the start of the address of every term. It cannot change."
+      )
+    );
+    fixed.appendChild(
+      fact("Prefix", system.prefix || "", "The short name that stands for the namespace")
+    );
+    const file = document.createElement("a");
+    file.className = "btn ghost sm";
+    file.href = exportAddress(system);
+    file.download = exportFileName(system);
+    file.textContent = "Export SKOS";
+    file.title = "This SKOS list as a SKOS file in Turtle";
+    fixed.appendChild(file);
+    page.appendChild(fixed);
+  }
+
   page.appendChild(
     writingBlock({
       kind: "description",
@@ -2834,6 +3380,16 @@ function comparePanel(spec) {
    of text side by side. */
 function changedFields(before, after) {
   if (!before) return "Made";
+  // Promotion is one change with a name of its own.
+  if (before.type !== after.type && after.type === "skos") {
+    return "Promoted to a SKOS list";
+  }
+  if (before.type !== after.type && after.type === "taxonomy") {
+    return "Became a taxonomy: a term got a parent";
+  }
+  if (before.type === "taxonomy" && after.type === "glossary") {
+    return "Became a glossary again: no term has a parent";
+  }
   const fields = [
     ["knowledge_based_system_name", "name"],
     ["description", "short description"],
@@ -2876,6 +3432,1402 @@ async function saveSystem(patch) {
    term after every save. */
 const listOnScreen = () => state.view === "list";
 
+/* ---------- the SKOS list ----------
+   A glossary is promoted to one. After that the list has a namespace and a
+   prefix, and every term has a concept id that never changes. */
+
+const isVocabulary = (system) => !!system && system.type === "skos";
+/* A glossary can be promoted, and so can a taxonomy: it is a glossary with a tree. */
+const canPromote = (system) => !!system && (system.type === "glossary" || system.type === "taxonomy");
+const exportAddress = (system) =>
+  "/v1/knowledge-based-systems/" + system.id + "/export?format=turtle";
+const exportFileName = (system) => (system.prefix || "vocabulary") + ".ttl";
+
+/* A first guess at a prefix, from the name of the list. The server holds the
+   rule and checks whatever is sent, so this only saves some typing. */
+function prefixGuess(name) {
+  const plain = name.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
+  const limit = state.limits.prefix || 32;
+  return /^[a-z]/.test(plain) ? plain.slice(0, limit).replace(/_+$/, "") : "";
+}
+
+/* Promote the open glossary. The dialog is a dry run that is kept up to
+   date: every change to a box asks the server again what the promotion would
+   do, and the Promote button only works when nothing blocks it. */
+/* ---------- the promotion picture ----------
+   One small character: a glossary book. Before promotion it holds words and
+   meanings. After promotion it wears a crown and each term has a fixed name.
+   The tutorial and the help page both draw it from here. */
+
+const PIC_BOOK =
+  '<path d="M62 168 v20 M98 168 v20 M52 190 h14 M94 190 h14" stroke="#0a4c86" stroke-width="5" stroke-linecap="round" fill="none"/>' +
+  '<rect x="30" y="40" width="100" height="130" rx="12" fill="#ffffff" stroke="#0a4c86" stroke-width="5"/>' +
+  '<path d="M30 52 a12 12 0 0 1 12 -12 h8 v130 h-8 a12 12 0 0 1 -12 -12 z" fill="#0a4c86"/>' +
+  '<circle cx="76" cy="84" r="5.5" fill="#16202b"/><circle cx="106" cy="84" r="5.5" fill="#16202b"/>' +
+  '<circle cx="78" cy="82" r="1.8" fill="#fff"/><circle cx="108" cy="82" r="1.8" fill="#fff"/>' +
+  '<circle cx="66" cy="98" r="6" fill="#ff751f" opacity="0.28"/><circle cx="116" cy="98" r="6" fill="#ff751f" opacity="0.28"/>' +
+  '<path d="M78 98 q13 13 26 0" fill="none" stroke="#16202b" stroke-width="4" stroke-linecap="round"/>';
+
+const PIC_SPARK = (x, y, k) =>
+  '<path transform="translate(' + x + " " + y + ") scale(" + k + ')" ' +
+  'd="M0 -9 L2.4 -2.4 L9 0 L2.4 2.4 L0 9 L-2.4 2.4 L-9 0 L-2.4 -2.4 Z" fill="#ff751f"/>';
+
+/* The crown of a prince: small and plain, with one jewel. SKOS is a step up
+   from a glossary, but it is not the top of the ladder. The large crown of a
+   king is kept for the ontology, when Conexus has that type. */
+const PIC_PRINCE =
+  '<g transform="rotate(-6 80 40)">' +
+  '<path d="M57 39 l-4 -17 l12 9 l15 -15 l15 15 l12 -9 l-4 17 z" fill="#f5b301" stroke="#b97f00" stroke-width="3" stroke-linejoin="round"/>' +
+  '<circle cx="80" cy="14" r="3.5" fill="#ff751f"/></g>';
+
+// The glossary: a word in dark, what it means in grey, and the arms down.
+const PIC_BEFORE =
+  PIC_BOOK +
+  '<path d="M62 124 h22 M62 138 h16 M62 152 h26" stroke="#16202b" stroke-width="4" stroke-linecap="round"/>' +
+  '<path d="M90 124 h28 M84 138 h34 M94 152 h24" stroke="#c9d1da" stroke-width="4" stroke-linecap="round"/>' +
+  '<path d="M30 110 q-16 8 -18 24 M130 110 q16 8 18 24" fill="none" stroke="#0a4c86" stroke-width="5" stroke-linecap="round"/>';
+
+// The sceptre that SKOS holds in its hand. It is the one thing that SKOS has
+// and the taxonomy does not.
+const PIC_SCEPTRE =
+  '<path d="M16 122 L3 58" stroke="#b97f00" stroke-width="7" stroke-linecap="round"/>' +
+  '<path d="M16 122 L3 58" stroke="#f5b301" stroke-width="3.5" stroke-linecap="round"/>' +
+  '<circle cx="2" cy="50" r="8.5" fill="#f5b301" stroke="#b97f00" stroke-width="3"/>' +
+  '<circle cx="2" cy="50" r="3" fill="#ff751f"/>';
+
+// A term: one small card. The blue band at the top holds the word.
+const PIC_TERM =
+  '<path d="M66 168 v18 M94 168 v18 M57 188 h13 M90 188 h13" stroke="#0a4c86" stroke-width="5" stroke-linecap="round" fill="none"/>' +
+  '<path d="M34 136 q-14 4 -16 18 M126 136 q14 4 16 18" stroke="#0a4c86" stroke-width="5" stroke-linecap="round" fill="none"/>' +
+  '<rect x="34" y="84" width="92" height="86" rx="12" fill="#ffffff" stroke="#0a4c86" stroke-width="5"/>' +
+  '<path d="M34 96 a12 12 0 0 1 12 -12 h68 a12 12 0 0 1 12 12 v12 h-92 z" fill="#0a4c86"/>' +
+  '<rect x="48" y="92" width="46" height="7" rx="3.5" fill="#ffffff"/>' +
+  '<circle cx="65" cy="130" r="5" fill="#16202b"/><circle cx="95" cy="130" r="5" fill="#16202b"/>' +
+  '<circle cx="66.8" cy="128.2" r="1.6" fill="#fff"/><circle cx="96.8" cy="128.2" r="1.6" fill="#fff"/>' +
+  '<circle cx="55" cy="143" r="5.5" fill="#ff751f" opacity="0.28"/><circle cx="105" cy="143" r="5.5" fill="#ff751f" opacity="0.28"/>' +
+  '<path d="M68 142 q12 11 24 0" fill="none" stroke="#16202b" stroke-width="4" stroke-linecap="round"/>';
+
+// A taxonomy: the same book with a small crown. The page shows a tree: one
+// parent term at the top and its children below.
+const PIC_NODE = (x, y, w, root) =>
+  '<rect x="' + (x - w / 2) + '" y="' + y + '" width="' + w + '" height="13" rx="6.5" fill="' +
+  (root ? "#0a4c86" : "#e8f0f8") + '" stroke="#0a4c86" stroke-width="2.5"/>';
+const PIC_TAXONOMY =
+  PIC_BOOK +
+  '<g transform="translate(80 40) scale(0.72) translate(-80 -40)">' + PIC_PRINCE + "</g>" +
+  '<path d="M30 108 q-20 -2 -26 -18 M130 108 q20 -2 26 -18" fill="none" stroke="#0a4c86" stroke-width="5" stroke-linecap="round"/>' +
+  '<path d="M90 126 v10 M64 148 v-12 h52 v12 M90 136 v12" fill="none" stroke="#0a4c86" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>' +
+  PIC_NODE(90, 113, 38, true) + PIC_NODE(64, 148, 22, false) + PIC_NODE(90, 148, 22, false) + PIC_NODE(116, 148, 22, false) +
+  PIC_SPARK(176, 44, 0.7);
+
+// A thesaurus: a second artifact, built on the taxonomy. The same book, crown
+// and tree, with a link between two terms that are related. It is the nerd of
+// the family: round glasses, a bow tie and a pencil.
+const PIC_THESAURUS =
+  PIC_BOOK +
+  '<g transform="translate(80 40) scale(0.72) translate(-80 -40)">' + PIC_PRINCE + "</g>" +
+  // round glasses
+  '<circle cx="76" cy="84" r="10.5" fill="none" stroke="#16202b" stroke-width="3.5"/>' +
+  '<circle cx="106" cy="84" r="10.5" fill="none" stroke="#16202b" stroke-width="3.5"/>' +
+  '<path d="M86.5 82 q4.5 -3 9 0 M65.5 82 L55 79 M116.5 82 L127 79" fill="none" stroke="#16202b" stroke-width="3.5" stroke-linecap="round"/>' +
+  // bow tie
+  '<path d="M91 116 l-10 -6 v12 z M91 116 l10 -6 v12 z" fill="#ff751f" stroke="#ff751f" stroke-width="2" stroke-linejoin="round"/>' +
+  '<circle cx="91" cy="116" r="3" fill="#b34a0c"/>' +
+  // arms: one on the hip, one up with a pencil
+  '<path d="M30 110 q-16 8 -18 24 M130 104 q18 -8 22 -26" fill="none" stroke="#0a4c86" stroke-width="5" stroke-linecap="round"/>' +
+  '<g transform="rotate(14 152 62)"><rect x="148" y="34" width="8" height="34" rx="2" fill="#f5b301" stroke="#b97f00" stroke-width="2.5"/>' +
+  '<path d="M148 34 l4 -9 l4 9 z" fill="#fff" stroke="#b97f00" stroke-width="2.5" stroke-linejoin="round"/>' +
+  '<rect x="148" y="64" width="8" height="6" rx="2" fill="#ff751f"/></g>' +
+  // the tree of the taxonomy, with a link between two terms that are related
+  '<path d="M91 141 v5 M68 152 v-6 h46 v6" fill="none" stroke="#0a4c86" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>' +
+  PIC_NODE(91, 128, 34, true) + PIC_NODE(68, 152, 24, false) + PIC_NODE(114, 152, 24, false) +
+  '<path d="M83 158.5 h16" stroke="#ff751f" stroke-width="3.5" stroke-linecap="round"/>' +
+  '<path d="M86 155 l-4 3.5 l4 3.5 M96 155 l4 3.5 l-4 3.5" fill="none" stroke="#ff751f" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>' +
+  PIC_SPARK(-14, 36, 0.8);
+
+// An ontology: the king, the top of the family. The same book with the large
+// crown, a cape with a white fur edge, a sceptre and an orb. The page shows a
+// web of terms: each term can link to each other term.
+const PIC_FUR = (x) => '<path d="M' + x + ' 180 v6" stroke="#16202b" stroke-width="3" stroke-linecap="round"/>';
+const PIC_ONTOLOGY =
+  // the cape, behind the book, with a white fur edge
+  '<path d="M26 62 Q-10 120 -4 176 H164 Q170 120 134 62 Z" fill="#ff751f" stroke="#c9521a" stroke-width="3" stroke-linejoin="round"/>' +
+  '<rect x="-8" y="173" width="176" height="19" rx="9.5" fill="#fff" stroke="#c9d1da" stroke-width="3"/>' +
+  PIC_FUR(8) + PIC_FUR(30) + PIC_FUR(130) + PIC_FUR(152) +
+  PIC_BOOK +
+  // the large crown of the king
+  '<path d="M46 38 L40 4 L60 20 L80 -10 L100 20 L120 4 L114 38 Z" fill="#f5b301" stroke="#b97f00" stroke-width="3" stroke-linejoin="round"/>' +
+  '<rect x="44" y="28" width="72" height="14" rx="4" fill="#f5b301" stroke="#b97f00" stroke-width="3"/>' +
+  '<circle cx="60" cy="35" r="3.5" fill="#ff751f"/><circle cx="80" cy="35" r="4" fill="#0a4c86"/><circle cx="100" cy="35" r="3.5" fill="#ff751f"/>' +
+  '<circle cx="40" cy="3" r="4.5" fill="#f5b301" stroke="#b97f00" stroke-width="2.5"/><circle cx="120" cy="3" r="4.5" fill="#f5b301" stroke="#b97f00" stroke-width="2.5"/>' +
+  '<circle cx="80" cy="-12" r="5.5" fill="#ff751f" stroke="#b97f00" stroke-width="2.5"/>' +
+  // arms: the sceptre on one side, the orb on the other
+  '<path d="M30 104 q-18 -10 -22 -30 M130 108 q16 0 24 10" fill="none" stroke="#0a4c86" stroke-width="5" stroke-linecap="round"/>' +
+  PIC_SCEPTRE +
+  '<path d="M158 104 v-12 M153 97 h10" stroke="#b97f00" stroke-width="3.5" stroke-linecap="round"/>' +
+  '<circle cx="158" cy="118" r="13" fill="#f5b301" stroke="#b97f00" stroke-width="3"/>' +
+  '<path d="M145.5 118 h25 M158 105.5 v12.5" stroke="#b97f00" stroke-width="2.5"/>' +
+  // the page: a web of terms. Each term can link to each other term.
+  '<path d="M90 124 L66 154 M90 124 L116 154 M90 124 V140" fill="none" stroke="#0a4c86" stroke-width="3" stroke-linecap="round"/>' +
+  '<path d="M66 154 H116 M66 154 L91 141 L116 154" fill="none" stroke="#ff751f" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>' +
+  '<circle cx="90" cy="122" r="7.5" fill="#0a4c86"/>' +
+  '<circle cx="66" cy="154" r="7" fill="#e8f0f8" stroke="#0a4c86" stroke-width="2.5"/><circle cx="116" cy="154" r="7" fill="#e8f0f8" stroke="#0a4c86" stroke-width="2.5"/>' +
+  '<circle cx="91" cy="141" r="5.5" fill="#fff" stroke="#ff751f" stroke-width="2.5"/>' +
+  PIC_SPARK(-26, 14, 1) + PIC_SPARK(188, 60, 0.8) + PIC_SPARK(170, -8, 0.6) + PIC_SPARK(-30, 150, 0.55);
+
+// Promoted: the crown of a prince, a sceptre, the arms up, and a fixed name on each term.
+const PIC_AFTER =
+  PIC_BOOK +
+  PIC_PRINCE +
+  PIC_SCEPTRE +
+  '<path d="M30 104 q-18 -10 -22 -30 M130 104 q18 -10 22 -30" fill="none" stroke="#0a4c86" stroke-width="5" stroke-linecap="round"/>' +
+  '<rect x="58" y="114" width="64" height="15" rx="7.5" fill="#e8f0f8"/>' +
+  '<text x="90" y="125" text-anchor="middle" font-size="9.5" font-family="ui-monospace, Menlo, Consolas, monospace" fill="#0a4c86">car.engine</text>' +
+  '<rect x="58" y="133" width="54" height="15" rx="7.5" fill="#e8f0f8"/>' +
+  '<text x="85" y="144" text-anchor="middle" font-size="9.5" font-family="ui-monospace, Menlo, Consolas, monospace" fill="#0a4c86">car.tire</text>' +
+  '<rect x="58" y="152" width="48" height="13" rx="6.5" fill="#e8f0f8"/>' +
+  '<text x="82" y="162" text-anchor="middle" font-size="9" font-family="ui-monospace, Menlo, Consolas, monospace" fill="#0a4c86">car.car</text>' +
+  PIC_SPARK(-14, 30, 1) + PIC_SPARK(176, 44, 0.7) + PIC_SPARK(168, -6, 0.55);
+
+/* "before" is the glossary alone.
+   "both" is the two side by side with the Promote arrow, for a card.
+   "wide" is the same with a caption under each, for the help page.
+   "after" is the promoted one alone. */
+const PIC_NAME = (x, y, name) =>
+  '<text x="' + x + '" y="' + y + '" text-anchor="middle" font-size="26" font-weight="700" fill="#16202b">' + name + "</text>";
+
+function promotePicture(kind) {
+  if (kind === "term") {
+    return '<svg class="pic" viewBox="-40 30 240 212" role="img" aria-label="A term: a small card with one word at the top.">' +
+      PIC_TERM + PIC_NAME(80, 232, "Term") + "</svg>";
+  }
+  if (kind === "taxonomy") {
+    return '<svg class="pic" viewBox="-40 -20 240 262" role="img" aria-label="A taxonomy: the book with a small crown. The page shows a tree of terms.">' +
+      PIC_TAXONOMY + PIC_NAME(80, 232, "Taxonomy") + "</svg>";
+  }
+  if (kind === "ontology") {
+    return '<svg class="pic" viewBox="-55 -40 270 290" role="img" aria-label="An ontology: the book as a king, with a large crown, a cape, a sceptre and an orb. The page shows a web of linked terms.">' +
+      PIC_ONTOLOGY + PIC_NAME(80, 236, "Ontology") + "</svg>";
+  }
+  if (kind === "thesaurus") {
+    return '<svg class="pic" viewBox="-40 -20 240 262" role="img" aria-label="A thesaurus: the taxonomy book with round glasses, a bow tie and a pencil. The page shows a tree and a link between two related terms.">' +
+      PIC_THESAURUS + PIC_NAME(80, 232, "Thesaurus") + "</svg>";
+  }
+  if (kind === "before") {
+    return '<svg class="pic" viewBox="-40 -20 240 262" role="img" aria-label="A glossary: a small book with words and what they mean.">' +
+      PIC_BEFORE + PIC_NAME(80, 232, "Glossary") + "</svg>";
+  }
+  if (kind === "after") {
+    return '<svg class="pic" viewBox="-40 -20 240 262" role="img" aria-label="The glossary character with a crown and a sceptre. It is SKOS now: each term has a fixed name.">' +
+      PIC_AFTER + PIC_NAME(80, 232, "SKOS") + "</svg>";
+  }
+  const wide = kind === "wide";
+  // On a card the two stand close together, so each one stays big enough to read.
+  const left = wide ? 110 : 10;
+  const right = wide ? 630 : 390;
+  const from = wide ? left + 220 : left + 195;
+  const to = right - 90;
+  const mid = (from + to) / 2;
+  const arrow =
+    '<path d="M' + from + " 140 H" + to + '" stroke="#ff751f" stroke-width="6" stroke-linecap="round"/>' +
+    '<path d="M' + (to - 18) + " 122 L" + (to + 6) + " 140 L" + (to - 18) + ' 158" fill="none" stroke="#ff751f" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>' +
+    '<rect x="' + (mid - 55) + '" y="92" width="110" height="32" rx="16" fill="#0a4c86"/>' +
+    '<text x="' + mid + '" y="113" text-anchor="middle" font-size="15" font-weight="700" fill="#fff">Promote</text>';
+  const label = (x, title, one, two) =>
+    '<text x="' + x + '" y="270" text-anchor="middle" font-size="19" font-weight="700" fill="#16202b">' + title + "</text>" +
+    '<text x="' + x + '" y="294" text-anchor="middle" font-size="14" fill="#6b7785">' + one + "</text>" +
+    '<text x="' + x + '" y="313" text-anchor="middle" font-size="14" fill="#6b7785">' + two + "</text>";
+  return (
+    '<svg class="pic" viewBox="' + (wide ? "0 0 900 330" : "0 10 580 272") + '" role="img" ' +
+    'aria-label="A glossary on the left. An arrow that says Promote. The same character on the right with a crown: it is SKOS now.">' +
+    '<g transform="translate(' + left + ' 40)">' + PIC_BEFORE + "</g>" + arrow +
+    '<g transform="translate(' + right + ' 40)">' + PIC_AFTER + "</g>" +
+    (wide
+      ? '<text x="' + mid + '" y="180" text-anchor="middle" font-size="13" fill="#6b7785">one step up</text>' +
+        label(190, "Glossary", "A list of simple terms.", "A word and what it means.") +
+        label(710, "SKOS", "A SKOS list.", "Each term has a fixed name for software.")
+      : PIC_NAME(left + 80, 268, "Glossary") + PIC_NAME(right + 80, 268, "SKOS")) +
+    "</svg>"
+  );
+}
+
+/* ---------- every term in the project ----------
+   The Terms page. The left side lists each word one time, with a search that
+   filters the list while you type. The right side shows one word: its
+   definition, and each glossary, taxonomy, thesaurus and SKOS list that holds
+   it. One word can be in many lists. */
+
+const sameWord = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
+
+async function loadAllTerms() {
+  await loadSystems();
+  const holders = state.systems.filter((system) => typeOf(system.type).items);
+  const lists = await Promise.all(
+    holders.map((system) => api("GET", "/v1/knowledge-based-systems/" + system.id + "/items"))
+  );
+  state.allTerms = [];
+  holders.forEach((system, index) => {
+    for (const term of lists[index]) state.allTerms.push({ term, system, siblings: lists[index] });
+  });
+}
+
+/* One entry for each word, whatever its capital letters are. */
+function wordsOfAllTerms() {
+  const words = new Map();
+  for (const entry of state.allTerms) {
+    const key = entry.term.word.trim().toLowerCase();
+    if (!words.has(key)) words.set(key, { key, word: entry.term.word, entries: [] });
+    words.get(key).entries.push(entry);
+  }
+  return [...words.values()].sort((a, b) => a.key.localeCompare(b.key));
+}
+
+function matchesAllFilter(group) {
+  const filter = state.allFilter.trim().toLowerCase();
+  if (!filter) return true;
+  return group.entries.some(({ term }) =>
+    term.word.toLowerCase().includes(filter) ||
+    term.definition.toLowerCase().includes(filter) ||
+    (term.alt_labels || []).some((name) => name.toLowerCase().includes(filter))
+  );
+}
+
+async function showAllTerms(word, keepAddress) {
+  state.view = "terms";
+  state.termId = null;
+  state.allWord = word ? word.trim().toLowerCase() : null;
+  hidePanels();
+  $("allterms-bar").hidden = false;
+  $("allterms-page").hidden = false;
+  drawRail();
+  try {
+    await loadAllTerms();
+  } catch (error) {
+    toast(error.message, true);
+  }
+  drawAllTerms();
+  if (!keepAddress) pushAllTermsAddress();
+}
+
+function pushAllTermsAddress() {
+  const path = state.allWord ? "/terms/" + encodeURIComponent(state.allWord) : "/terms";
+  if (location.pathname !== path) history.pushState({}, "", path);
+}
+
+function drawAllTerms() {
+  const all = wordsOfAllTerms();
+  const shown = all.filter(matchesAllFilter);
+  $("terms-tally").textContent = all.length || "";
+  $("allterms-count").textContent = state.allFilter.trim()
+    ? shown.length + " of " + all.length + " terms"
+    : all.length + (all.length === 1 ? " term" : " terms");
+
+  const list = $("allterms-list");
+  list.innerHTML = "";
+  if (!all.length) {
+    list.appendChild(node("div", "at-none", "No terms yet. Add a term to a list."));
+  } else if (!shown.length) {
+    list.appendChild(node("div", "at-none", "No term matches that search."));
+  }
+  for (const group of shown) {
+    const row = node("button", "at-row" + (group.key === state.allWord ? " on" : ""));
+    const top = node("span", "w");
+    top.appendChild(node("span", "name", group.word));
+    const kinds = node("span", "kinds");
+    for (const type of SYSTEM_TYPES) {
+      const count = group.entries.filter((entry) => entry.system.type === type.id).length;
+      if (!count) continue;
+      const kind = node("span");
+      kind.title = type.label + ": " + count;
+      kind.innerHTML = icon(type.icon, 14);
+      kinds.appendChild(kind);
+    }
+    top.appendChild(kinds);
+    row.append(top, node("span", "d", group.entries[0].term.definition));
+    row.onclick = () => {
+      state.allWord = group.key;
+      drawAllTerms();
+      pushAllTermsAddress();
+    };
+    list.appendChild(row);
+  }
+  drawAllTermsDetail(all.find((group) => group.key === state.allWord));
+}
+
+/* The words above a term in its tree, from the top down. */
+function parentsOf(term, siblings) {
+  const path = [];
+  let current = term;
+  for (let guard = 0; current.parent_id && guard < 50; guard += 1) {
+    current = siblings.find((other) => other.id === current.parent_id);
+    if (!current) break;
+    path.unshift(current.word);
+  }
+  return path;
+}
+
+function drawAllTermsDetail(group) {
+  const pane = $("allterms-detail");
+  pane.innerHTML = "";
+  if (!group) {
+    pane.appendChild(node("p", "at-empty", "Click a term to see its definition and each list that holds it."));
+    return;
+  }
+  pane.appendChild(node("h2", "", group.word));
+  const count = group.entries.length;
+  pane.appendChild(node("p", "lede", "This term is in " + count + (count === 1 ? " list." : " lists.")));
+
+  const fact = (label, value, asCode) => {
+    const line = node("p", "fact");
+    line.appendChild(node("b", "", label + ": "));
+    line.appendChild(node(asCode ? "code" : "span", "", value));
+    return line;
+  };
+  const chips = (label, names) => {
+    const line = node("p", "fact");
+    line.appendChild(node("b", "", label + ": "));
+    for (const name of names) line.appendChild(node("span", "at-chip", name));
+    return line;
+  };
+  const none = {
+    glossary: "This term is not in a glossary.",
+    taxonomy: "This term is not in a taxonomy.",
+    thesaurus: "This term is not in a thesaurus.",
+    skos: "This term is not in a SKOS list.",
+  };
+
+  // Only the types that hold terms. A type that is not in Conexus yet has no section.
+  for (const type of SYSTEM_TYPES.filter((each) => each.items)) {
+    const head = node("h3");
+    head.innerHTML = icon(type.icon, 14);
+    head.appendChild(node("span", "", type.label));
+    pane.appendChild(head);
+
+    const entries = group.entries.filter((entry) => entry.system.type === type.id);
+    // A thesaurus or a SKOS list can also hold this word as another name for a different term.
+    const asOtherName = state.allTerms.filter((entry) =>
+      entry.system.type === type.id &&
+      !sameWord(entry.term.word, group.word) &&
+      (entry.term.alt_labels || []).some((name) => sameWord(name, group.word))
+    );
+    if (!entries.length && !asOtherName.length) {
+      pane.appendChild(node("p", "at-empty", none[type.id] || "This term is not in a list of this type."));
+      continue;
+    }
+
+    for (const { term, system, siblings } of entries) {
+      const card = node("div", "at-card");
+      const top = node("div", "top");
+      const link = node("a", "", system.knowledge_based_system_name);
+      link.title = "Open this term in " + system.knowledge_based_system_name;
+      link.onclick = async () => {
+        await pickSystem(system.id, true);
+        await openTerm(term.id);
+      };
+      top.append(link, node("span", "spacer"), statusPill(term.lifecycle_status_id));
+      card.appendChild(top);
+      card.appendChild(node("p", "", term.definition));
+
+      const parents = parentsOf(term, siblings);
+      if (parents.length) card.appendChild(fact("Sits under", parents.join(" > ")));
+      else if (type.id === "taxonomy") card.appendChild(fact("Sits under", "nothing. It is at the top of the tree."));
+      const children = siblings.filter((other) => other.parent_id === term.id).map((other) => other.word);
+      if (children.length) card.appendChild(chips("Has below it", children));
+
+      if (type.id === "thesaurus" || type.id === "skos") {
+        const names = term.alt_labels || [];
+        if (names.length) card.appendChild(chips(type.id === "thesaurus" ? "Synonyms" : "Other names", names));
+        else if (type.id === "thesaurus") card.appendChild(fact("Synonyms", "none yet."));
+      }
+      if (type.id === "skos") {
+        if (term.concept_id) card.appendChild(fact("Concept id", term.concept_id, true));
+        if (term.notation) card.appendChild(fact("Code", term.notation, true));
+        if (system.namespace && term.concept_id) card.appendChild(fact("Address", system.namespace + term.concept_id, true));
+      }
+      pane.appendChild(card);
+    }
+
+    for (const { term, system } of asOtherName) {
+      const card = node("div", "at-card");
+      const top = node("div", "top");
+      const link = node("a", "", system.knowledge_based_system_name);
+      link.onclick = async () => {
+        await pickSystem(system.id, true);
+        await openTerm(term.id);
+      };
+      top.append(link);
+      card.appendChild(top);
+      card.appendChild(fact("Another word for", term.word));
+      card.appendChild(node("p", "", term.definition));
+      pane.appendChild(card);
+    }
+  }
+}
+
+/* ---------- the brand kit ----------
+   One page that shows how Conexus looks: the logo, the characters, the
+   colours and the type. Each picture has a button that saves it as a file.
+   The agent in docs/agents/conexus-character-designer.md keeps this page. */
+
+const BRAND_COLOURS = [
+  ["Brand blue", "#0a4c86", "Outlines, the spine of a character, the main buttons."],
+  ["Soft blue", "#e8f0f8", "The background of a name tag and of a selected row."],
+  ["Accent orange", "#ff751f", "Arrows, sparks, jewels, and the line on a tutorial card."],
+  ["Crown gold", "#f5b301", "Crowns only. The outline is #b97f00."],
+  ["Ink", "#16202b", "Text, and the eyes and smile of a character."],
+  ["Muted", "#6b7785", "Captions and small labels."],
+];
+
+/* A picture as a file a person can keep: the same drawing, with the
+   namespace an SVG file needs. */
+function savePicture(kind, fileName) {
+  saveSvg(promotePicture(kind), fileName);
+}
+
+function saveSvg(picture, fileName) {
+  const svg = picture.replace("<svg ", '<svg xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, Segoe UI, sans-serif" ');
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
+  link.download = fileName;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+}
+
+function docBrandKit() {
+  const tile = (show, name, about, button) =>
+    '<div class="tile">' + show + "<b>" + name + "</b><span>" + about + "</span>" + (button || "") + "</div>";
+  const picture = (kind) => '<div class="show">' + promotePicture(kind) + "</div>";
+  const save = (kind, file) =>
+    '<button class="btn ghost" data-pic="' + kind + '" data-file="' + file + '">Download SVG</button>';
+  const wait = '<div class="show wait">Not drawn yet</div>';
+
+  return (
+    "<h2>Brand kit</h2>" +
+    '<p class="lede">This page shows how Conexus looks: the logo, the characters, the colours and ' +
+    "the type. Use these parts when you make a page, a picture or a document for Conexus.</p>" +
+
+    "<section><h3>Logo</h3>" +
+    '<div class="kit">' +
+    tile('<div class="show"><img src="/logo.png" alt="The Conexus logo"></div>', "Conexus logo",
+      "The mark and the name. Keep clear space around it. Do not change its colours.",
+      '<a class="btn ghost" href="/logo.png" download="conexus-logo.png">Download PNG</a>') +
+    tile('<div class="show"><img src="/favicon.svg" alt="The Conexus mark" style="width:96px"></div>', "Conexus mark",
+      "The mark alone. Use it where the space is small, such as a browser tab.",
+      '<a class="btn ghost" href="/favicon.svg" download="conexus-mark.svg">Download SVG</a>') +
+    "</div>" +
+    "<p>The line below the name is: <b>The edge hiding in plain sight: your connected terms.</b></p></section>" +
+
+    "<section><h3>In this kit</h3>" +
+    '<div class="kit">' +
+    '<div class="tile"><div class="show">' + promotePicture("before") + "</div><b>Characters</b>" +
+    "<span>One character for each knowledge type. Click a character to see its parts and what is inside.</span>" +
+    '<button class="btn ghost" data-doc="brand-characters">Open Characters</button></div>' +
+    "</div></section>" +
+
+    "<section><h3>Colours</h3>" +
+    '<div class="kit">' +
+    BRAND_COLOURS.map(([name, value, use]) =>
+      tile('<div class="chip" style="background:' + value + '"></div>', name + " <code>" + value + "</code>", use)
+    ).join("") +
+    "</div></section>" +
+
+    "<section><h3>Type</h3>" +
+    "<table><tbody>" +
+    "<tr><td>Text</td><td>The system font of the computer: San Francisco on a Mac, Segoe UI on Windows. Conexus loads no font files.</td></tr>" +
+    "<tr><td>Codes and ids</td><td>The system monospace font, such as <code>car.engine</code>.</td></tr>" +
+    "<tr><td>Small labels</td><td>Capital letters, 11 pixels, bold, with wide spacing.</td></tr>" +
+    "</tbody></table></section>" +
+
+    "<section><h3>Words</h3>" +
+    "<table><tbody>" +
+    "<tr><td>Style</td><td>ASD-STE100, Simplified Technical English. Short sentences, the active voice, one instruction in one sentence.</td></tr>" +
+    "<tr><td>Names</td><td>Say <b>glossary</b>, not terms list. Say <b>promote</b> for the step from a glossary to SKOS.</td></tr>" +
+    "<tr><td>Characters not to use</td><td>No long dashes, no curly quotes, and no single-character ellipsis.</td></tr>" +
+    "</tbody></table></section>" +
+
+    "<section><h3>Who keeps this</h3>" +
+    "<p>Two agents keep the look and the words correct. Their instructions are in the project, in " +
+    "<code>docs/agents</code>.</p>" +
+    "<table><tbody>" +
+    "<tr><td>conexus-character-designer</td><td>Draws the characters, the icons and the logo marks, and keeps this page correct.</td></tr>" +
+    "<tr><td>conexus-tutorial-writer</td><td>Writes and reviews the words of the tutorials. The words are in <code>src/ui/tutorial.md</code>.</td></tr>" +
+    "</tbody></table></section>"
+  );
+}
+
+/* The characters alone: one for each knowledge type. */
+/* Each character, with the parts that make it. The Characters page and the
+   page of one character are both made from this list. */
+const CHARACTERS = [
+  {
+    id: "term", name: "Term", kind: "term", file: "conexus-term.svg",
+    about: "One small card. The blue band at the top holds the word. A term is the child of the family.",
+    is: "One word and its meaning.",
+    place: "First. All the other characters are made of terms.",
+    body: "A small card, smaller than the book.",
+    wears: "Nothing.", holds: "Nothing.", arms: "Down.",
+    shows: "A blue band at the top with the word.",
+    inConexus: "Yes.",
+    explain: () => explainTermPicture(),
+    explainFile: "conexus-term-explainer.svg",
+    explainAbout: "The card opens. Each part of a term has a number and one line of words.",
+  },
+  {
+    id: "glossary", name: "Glossary", kind: "before", file: "conexus-glossary.svg",
+    about: "The plain book. The page shows words and their meanings. The arms are down.",
+    is: "A list of terms.",
+    place: "Second. A glossary is made of terms.",
+    body: "The book, with a blue spine on the left.",
+    wears: "Nothing.", holds: "Nothing.", arms: "Down.",
+    shows: "Three words in dark lines, each with its meaning in grey.",
+    inConexus: "Yes.",
+    explain: () => explainGlossaryPicture(),
+    explainFile: "conexus-glossary-explainer.svg",
+    explainAbout: "The book opens. A glossary has a name, a description and a list of terms.",
+  },
+  {
+    id: "taxonomy", name: "Taxonomy", kind: "taxonomy", file: "conexus-taxonomy.svg",
+    about: "The same book with a small crown. The page shows a tree: one parent term and its children.",
+    is: "A glossary where each term can have a parent term.",
+    place: "Third. A taxonomy comes from a glossary.",
+    body: "The book, with a blue spine on the left.",
+    wears: "A small crown.", holds: "Nothing.", arms: "Wide.",
+    shows: "A tree: one parent term at the top and three child terms below.",
+    inConexus: "Not yet.",
+    explain: () => explainTaxonomyPicture(),
+    explainFile: "conexus-taxonomy-explainer.svg",
+    explainAbout: "The book opens. A taxonomy puts the terms in a tree: each term can have one parent term.",
+  },
+  {
+    id: "thesaurus", name: "Thesaurus", kind: "thesaurus", file: "conexus-thesaurus.svg",
+    about: "A second artifact, built on the taxonomy. The nerd of the family: glasses, a bow tie and a pencil.",
+    is: "A taxonomy that also knows the synonyms of each term, and tells you which word is the correct one.",
+    place: "Fourth. A thesaurus is built on a taxonomy. The two are different artifacts.",
+    body: "The book, with a blue spine on the left.",
+    wears: "A small crown, round glasses and a bow tie.", holds: "A pencil.", arms: "One down, one up.",
+    shows: "The tree of the taxonomy, with an orange link between two words that mean the same thing.",
+    inConexus: "Not yet.",
+    explain: () => explainThesaurusPicture(),
+    explainFile: "conexus-thesaurus-explainer.svg",
+    explainAbout: "The book opens. People use many words for one thing: engine, motor, drivetrain. These words are synonyms. A thesaurus keeps all the synonyms and tells you which one is the preferred word.",
+  },
+  {
+    id: "skos", name: "SKOS", kind: "after", file: "conexus-skos.svg",
+    about: "One step higher. The crown is larger, the book holds a sceptre, and each term has a fixed name.",
+    is: "A SKOS list. Each term has a permanent name for software.",
+    place: "Fifth. A promotion makes it.",
+    body: "The book, with a blue spine on the left.",
+    wears: "The crown of a prince, with one jewel.", holds: "A sceptre.", arms: "Up.",
+    shows: "Three codes, such as car.engine.",
+    inConexus: "Yes.",
+  },
+  {
+    id: "ontology", name: "Ontology", kind: "ontology", file: "conexus-ontology.svg",
+    about: "The king, the top of the family. The large crown, a cape, a sceptre and an orb.",
+    is: "A web of terms. Each term can link to each other term, and each link has a meaning.",
+    place: "Sixth and last. An ontology is the top of the family.",
+    body: "The book, with a blue spine on the left.",
+    wears: "The large crown of a king, with three jewels, and an orange cape with a white fur edge.",
+    holds: "A sceptre and an orb.", arms: "One up, one out.",
+    shows: "A web: four terms with links between them.",
+    inConexus: "Not yet.",
+  },
+];
+
+// One term in the list of a glossary: the word, its meaning, and its status.
+const EXPLAIN_ROW = (y, word, meaning) =>
+  '<rect x="316" y="' + y + '" width="292" height="48" rx="10" fill="#f7f9fb" stroke="#dde3ea" stroke-width="1.5"/>' +
+  EXPLAIN_TEXT(330, y + 20, word, 15, 700) +
+  EXPLAIN_TEXT(330, y + 38, meaning, 12, 400, "#6b7785") +
+  '<rect x="550" y="' + (y + 7) + '" width="48" height="19" rx="9.5" fill="#ffffff" stroke="#c9d1da" stroke-width="1.5"/>' +
+  EXPLAIN_TEXT(574, y + 20.5, "draft", 11, 600, "#6b7785", "middle");
+
+function explainGlossaryPicture() {
+  return (
+    '<svg class="pic" viewBox="0 0 960 440" role="img" aria-label="Inside a glossary. The glossary character on the left. On the right, a large page with five parts: the name, the description, the terms, the status of each term, and the Promote button.">' +
+    // the character, and the line that opens it
+    '<g transform="translate(26 60) scale(1.25)">' + PIC_BEFORE + "</g>" +
+    EXPLAIN_TEXT(126, 356, "Glossary", 24, 700, "#16202b", "middle") +
+    EXPLAIN_TEXT(126, 378, "a list of terms", 13, 400, "#6b7785", "middle") +
+    '<path d="M222 236 H276" stroke="#ff751f" stroke-width="6" stroke-linecap="round"/>' +
+    '<path d="M262 220 L284 236 L262 252" fill="none" stroke="#ff751f" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>' +
+    EXPLAIN_TEXT(250, 208, "inside", 13, 400, "#6b7785", "middle") +
+    // the page, opened
+    '<rect x="300" y="30" width="324" height="386" rx="18" fill="#ffffff" stroke="#0a4c86" stroke-width="5"/>' +
+    '<path d="M300 48 a18 18 0 0 1 18 -18 h288 a18 18 0 0 1 18 18 v46 h-324 z" fill="#0a4c86"/>' +
+    EXPLAIN_TEXT(322, 52, "GLOSSARY", 10, 700, "#b9d0e6") +
+    EXPLAIN_TEXT(322, 80, "Car parts", 26, 700, "#ffffff") +
+    EXPLAIN_TEXT(322, 124, "The words a car workshop uses.", 14, 400, "#16202b") +
+    EXPLAIN_ROW(144, "Car", "A road vehicle with four wheels.") +
+    EXPLAIN_ROW(200, "Engine", "The machine that gives a car its power.") +
+    EXPLAIN_ROW(256, "Tire", "A rubber ring around a wheel.") +
+    // the step up
+    '<path d="M316 324 H608" stroke="#c9d1da" stroke-width="2" stroke-dasharray="6 6"/>' +
+    '<rect x="322" y="344" width="104" height="36" rx="9" fill="#ffffff" stroke="#0a4c86" stroke-width="2.5"/>' +
+    EXPLAIN_TEXT(374, 367, "Promote", 14, 700, "#0a4c86", "middle") +
+    '<g transform="translate(452 364) scale(0.4) translate(-80 -28)">' + PIC_PRINCE + "</g>" +
+    EXPLAIN_TEXT(476, 367, "the step up", 12.5, 400, "#6b7785") +
+    // the words for each part
+    EXPLAIN_CALLOUT(1, 70, "Name", "What people call the list.") +
+    EXPLAIN_CALLOUT(2, 120, "Description", "One line that tells what the list is for.") +
+    EXPLAIN_CALLOUT(3, 168, "Terms", "Each row is one term: a word and its meaning.") +
+    EXPLAIN_CALLOUT(4, 224, "Status", "Each term has its own status.") +
+    EXPLAIN_CALLOUT(5, 362, "Promote", "The step up. Each term gets a fixed name.") +
+    "</svg>"
+  );
+}
+
+// One term in a tree. The level moves it to the right. The top term is dark.
+const EXPLAIN_NODE = (level, y, word) => {
+  const x = 322 + level * 40;
+  const top = level === 0;
+  return '<rect x="' + x + '" y="' + (y - 15) + '" width="' + (word.length * 8.6 + 30) + '" height="30" rx="15" fill="' +
+    (top ? "#0a4c86" : "#e8f0f8") + '" stroke="#0a4c86" stroke-width="2.5"/>' +
+    EXPLAIN_TEXT(x + 15, y + 5, word, 14.5, 700, top ? "#ffffff" : "#0a4c86");
+};
+
+function explainTaxonomyPicture() {
+  return (
+    '<svg class="pic" viewBox="0 0 960 440" role="img" aria-label="Inside a taxonomy. The taxonomy character on the left. On the right, a large page with a tree of six terms: Car at the top, Engine and Wheel below it, Piston and Spark plug below Engine, and Tire below Wheel.">' +
+    // the character, and the line that opens it
+    '<g transform="translate(26 60) scale(1.25)">' + PIC_TAXONOMY + "</g>" +
+    EXPLAIN_TEXT(126, 356, "Taxonomy", 24, 700, "#16202b", "middle") +
+    EXPLAIN_TEXT(126, 378, "terms in a tree", 13, 400, "#6b7785", "middle") +
+    '<path d="M228 236 H276" stroke="#ff751f" stroke-width="6" stroke-linecap="round"/>' +
+    '<path d="M262 220 L284 236 L262 252" fill="none" stroke="#ff751f" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>' +
+    EXPLAIN_TEXT(254, 208, "inside", 13, 400, "#6b7785", "middle") +
+    // the page, opened
+    '<rect x="300" y="30" width="324" height="386" rx="18" fill="#ffffff" stroke="#0a4c86" stroke-width="5"/>' +
+    '<path d="M300 48 a18 18 0 0 1 18 -18 h288 a18 18 0 0 1 18 18 v46 h-324 z" fill="#0a4c86"/>' +
+    EXPLAIN_TEXT(322, 52, "TAXONOMY", 10, 700, "#b9d0e6") +
+    EXPLAIN_TEXT(322, 80, "Car parts", 26, 700, "#ffffff") +
+    // the lines of the tree, then the terms on top of them
+    '<path d="M340 148 V322 H362 M340 180 H362 M380 195 V272 H402 M380 226 H402 M380 337 V368 H402" ' +
+    'fill="none" stroke="#0a4c86" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>' +
+    EXPLAIN_NODE(0, 134, "Car") +
+    EXPLAIN_NODE(1, 180, "Engine") +
+    EXPLAIN_NODE(2, 226, "Piston") +
+    EXPLAIN_NODE(2, 272, "Spark plug") +
+    EXPLAIN_NODE(1, 322, "Wheel") +
+    EXPLAIN_NODE(2, 368, "Tire") +
+    // the words for each part
+    EXPLAIN_CALLOUT(1, 70, "Name", "What people call the taxonomy.") +
+    EXPLAIN_CALLOUT(2, 134, "Top term", "The term at the top. It has no parent.") +
+    EXPLAIN_CALLOUT(3, 180, "Parent", "A term that has terms below it.") +
+    EXPLAIN_CALLOUT(4, 226, "Child", "A more exact term. It has one parent.") +
+    EXPLAIN_CALLOUT(5, 368, "Path", "Car, Wheel, Tire: the way from the top.") +
+    "</svg>"
+  );
+}
+
+// Another name for a term: a word that people use, but not the preferred one.
+const EXPLAIN_OTHER = (x, y, word) =>
+  '<rect x="' + x + '" y="' + (y - 14) + '" width="' + (word.length * 8.2 + 28) + '" height="28" rx="14" fill="#ffffff" stroke="#6b7785" stroke-width="2" stroke-dasharray="5 4"/>' +
+  EXPLAIN_TEXT(x + 14, y + 4.5, word, 13.5, 600, "#6b7785");
+
+// The gold mark on a preferred word.
+const EXPLAIN_MARK = (x, y) =>
+  '<circle cx="' + x + '" cy="' + y + '" r="9.5" fill="#f5b301" stroke="#b97f00" stroke-width="2"/>' +
+  '<path d="M' + (x - 4.5) + " " + y + ' l3.2 3.4 l5.8 -6.6" fill="none" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>';
+
+function explainThesaurusPicture() {
+  return (
+    '<svg class="pic" viewBox="0 0 960 440" role="img" aria-label="Inside a thesaurus. The thesaurus character on the left. On the right, a large page with two terms. Car is the preferred word and Automobile is its synonym. Engine is the preferred word and Motor and Drivetrain are its synonyms.">' +
+    // the character, and the line that opens it
+    '<g transform="translate(22 60) scale(1.25)">' + PIC_THESAURUS + "</g>" +
+    EXPLAIN_TEXT(122, 356, "Thesaurus", 24, 700, "#16202b", "middle") +
+    EXPLAIN_TEXT(122, 378, "many words, one preferred word", 13, 400, "#6b7785", "middle") +
+    '<path d="M238 250 H276" stroke="#ff751f" stroke-width="6" stroke-linecap="round"/>' +
+    '<path d="M262 234 L284 250 L262 266" fill="none" stroke="#ff751f" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>' +
+    EXPLAIN_TEXT(258, 224, "inside", 13, 400, "#6b7785", "middle") +
+    // the page, opened
+    '<rect x="300" y="30" width="324" height="386" rx="18" fill="#ffffff" stroke="#0a4c86" stroke-width="5"/>' +
+    '<path d="M300 48 a18 18 0 0 1 18 -18 h288 a18 18 0 0 1 18 18 v46 h-324 z" fill="#0a4c86"/>' +
+    EXPLAIN_TEXT(322, 52, "THESAURUS", 10, 700, "#b9d0e6") +
+    EXPLAIN_TEXT(322, 80, "Car parts", 26, 700, "#ffffff") +
+    // the tree of the taxonomy: Engine is below Car
+    '<path d="M340 164 V262 H362" fill="none" stroke="#0a4c86" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>' +
+    // Car, and its synonym
+    '<path d="M388 150 H476" stroke="#ff751f" stroke-width="3" stroke-linecap="round"/>' +
+    '<rect x="402" y="141" width="60" height="18" fill="#ffffff"/>' +
+    EXPLAIN_TEXT(432, 154, "synonym", 11.5, 700, "#ff751f", "middle") +
+    EXPLAIN_NODE(0, 150, "Car") + EXPLAIN_MARK(324, 136) +
+    EXPLAIN_OTHER(476, 150, "Automobile") +
+    // Engine, and its two synonyms
+    '<path d="M446 262 H462 M476 240 H470 a8 8 0 0 0 -8 8 V276 a8 8 0 0 0 8 8 H476" fill="none" stroke="#ff751f" stroke-width="3" stroke-linecap="round"/>' +
+    EXPLAIN_TEXT(476, 216, "synonyms", 11.5, 700, "#ff751f") +
+    EXPLAIN_NODE(1, 262, "Engine") + EXPLAIN_MARK(364, 248) +
+    EXPLAIN_OTHER(476, 240, "Motor") +
+    EXPLAIN_OTHER(476, 284, "Drivetrain") +
+    // what the two marks mean
+    '<path d="M316 326 H608" stroke="#c9d1da" stroke-width="2" stroke-dasharray="6 6"/>' +
+    EXPLAIN_MARK(334, 346) +
+    EXPLAIN_TEXT(354, 350.5, "Preferred word. Use this one.", 12.5, 400, "#16202b") +
+    '<rect x="322" y="384" width="24" height="20" rx="10" fill="#ffffff" stroke="#6b7785" stroke-width="2" stroke-dasharray="5 4"/>' +
+    EXPLAIN_TEXT(354, 398.5, "Synonym. It means the same thing.", 12.5, 400, "#16202b") +
+    // the words for each part
+    EXPLAIN_CALLOUT(1, 70, "Name", "What people call the thesaurus.") +
+    EXPLAIN_CALLOUT(2, 150, "Car = Automobile", "Two words for one thing.") +
+    EXPLAIN_CALLOUT(3, 206, "Tree", "Engine is below Car. The tree stays.") +
+    EXPLAIN_CALLOUT(4, 262, "Engine = Motor = Drivetrain", "Three words for one thing.") +
+    EXPLAIN_CALLOUT(5, 346, "Preferred word", "The correct word: Car, Engine.") +
+    EXPLAIN_CALLOUT(6, 394, "Synonym", "People can search for it and find the term.") +
+    "</svg>"
+  );
+}
+
+/* The characters, each in one tile. A click on a tile opens the character. */
+function docBrandCharacters() {
+  const tiles = CHARACTERS.map((c) =>
+    '<button class="tile open" data-doc="character-' + c.id + '" title="Open ' + c.name + '">' +
+    '<div class="show">' + promotePicture(c.kind) + "</div><b>" + c.name + "</b><span>" + c.about + "</span>" +
+    '<em>See the parts and the explainer</em></button>'
+  ).join("");
+  return (
+    "<h2>Characters</h2>" +
+    '<p class="lede">Each knowledge type has one character. Click a character to see its parts and what is inside.</p>' +
+    "<section>" +
+    "<p>The characters are one family: the same face and the same blue line. Only the things a " +
+    "character wears and holds change. This shows that a promotion keeps the same list.</p>" +
+    '<div class="kit">' + tiles +
+    "</div>" +
+    "<p>The order of the family is: term, glossary, taxonomy, thesaurus, SKOS, ontology.</p></section>" +
+    "<section><h3>Pictures of more than one character</h3>" +
+    '<div class="kit"><div class="tile"><div class="show">' + promotePicture("both") + "</div><b>Promotion</b>" +
+    "<span>The glossary and SKOS with the Promote arrow. Use it where you explain a promotion.</span>" +
+    '<button class="btn ghost" data-pic="wide" data-file="conexus-promotion.svg">Download SVG</button></div></div></section>' +
+    "<section><h3>Rules for the family</h3>" +
+    "<table><tbody>" +
+    "<tr><td>The crown shows the rank</td><td>The taxonomy has a small crown. SKOS has a larger crown and a sceptre. Only the ontology gets the large crown of a king.</td></tr>" +
+    "<tr><td>The face does not change</td><td>Two round eyes, two soft cheeks and one smile.</td></tr>" +
+    "<tr><td>A character is happy</td><td>It is never sad, angry or broken, not even on an error.</td></tr>" +
+    "<tr><td>How it is drawn</td><td>Hand-written SVG. A stroke of 5 on the body, with round ends. No image files.</td></tr>" +
+    "</tbody></table></section>"
+  );
+}
+
+/* One character: the picture, its parts, and the explainer card. */
+function docCharacter(c) {
+  const at = CHARACTERS.indexOf(c);
+  const step = (other, word) => other
+    ? '<button class="btn ghost" data-doc="character-' + other.id + '">' + word + ": " + other.name + "</button>"
+    : "";
+  const row = (name, value) => "<tr><td>" + name + "</td><td>" + value + "</td></tr>";
+  const explainer = c.explain
+    ? "<p>" + c.explainAbout + "</p>" +
+      '<div class="pic-wide explain">' + c.explain() + "</div>" +
+      '<p><button class="btn ghost" data-explain="' + c.id + '" data-file="' + c.explainFile + '">Download the explainer</button></p>'
+    : '<div class="pic-wide explain wait">The explainer for this character is not made yet.</div>';
+  return (
+    "<h2>" + c.name + "</h2>" +
+    '<p class="lede">' + c.is + "</p>" +
+    '<div class="character">' +
+    '<div class="portrait">' + promotePicture(c.kind) +
+    '<button class="btn ghost" data-pic="' + c.kind + '" data-file="' + c.file + '">Download SVG</button></div>' +
+    "<table><tbody>" +
+    row("What it is", c.is) +
+    row("Place in the family", c.place) +
+    row("Body", c.body) +
+    row("Wears", c.wears) +
+    row("Holds", c.holds) +
+    row("Arms", c.arms) +
+    row("The page shows", c.shows) +
+    row("In Conexus now", c.inConexus) +
+    row("File", "<code>" + c.file + "</code>") +
+    "</tbody></table></div>" +
+    "<section><h3>Explainer</h3>" + explainer + "</section>" +
+    '<p class="steps">' + step(CHARACTERS[at - 1], "Before") + " " + step(CHARACTERS[at + 1], "Next") + "</p>"
+  );
+}
+
+/* ---------- explainers ----------
+   One picture for each character. An explainer opens the character and
+   shows the parts inside, each with a number and one line of words. */
+
+const EXPLAIN_TEXT = (x, y, text, size, weight, fill, anchor) =>
+  '<text x="' + x + '" y="' + y + '" font-size="' + size + '" font-weight="' + (weight || 400) + '" fill="' + (fill || "#16202b") +
+  '" text-anchor="' + (anchor || "start") + '">' + text + "</text>";
+
+// A number in an orange circle on the card, a line, then the name of the part and one sentence.
+const EXPLAIN_CALLOUT = (n, y, name, about) =>
+  '<path d="M648 ' + y + ' H690" stroke="#ff751f" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="1 6"/>' +
+  '<circle cx="636" cy="' + y + '" r="12" fill="#ff751f"/>' +
+  EXPLAIN_TEXT(636, y + 4.5, n, 13, 700, "#ffffff", "middle") +
+  EXPLAIN_TEXT(700, y - 2, name, 15, 700) +
+  EXPLAIN_TEXT(700, y + 16, about, 12.5, 400, "#6b7785");
+
+const EXPLAIN_FIELD = (y, label, value) =>
+  EXPLAIN_TEXT(322, y + 5, label, 12, 600, "#6b7785") +
+  '<rect x="420" y="' + (y - 12) + '" width="' + (value.length * 8.4 + 22) + '" height="24" rx="12" fill="#e8f0f8"/>' +
+  '<text x="431" y="' + (y + 4.5) + '" font-size="13" font-family="ui-monospace, Menlo, Consolas, monospace" fill="#0a4c86">' + value + "</text>";
+
+function explainTermPicture() {
+  return (
+    '<svg class="pic" viewBox="0 0 960 440" role="img" aria-label="Inside a term. The term character on the left. On the right, a large card with six parts: the word, the definition, the status, the concept id, the notation and the other names.">' +
+    // the character, and the line that opens it
+    '<g transform="translate(18 62) scale(1.35)">' + PIC_TERM + "</g>" +
+    EXPLAIN_TEXT(126, 356, "Term", 24, 700, "#16202b", "middle") +
+    EXPLAIN_TEXT(126, 378, "one word and its meaning", 13, 400, "#6b7785", "middle") +
+    '<path d="M212 236 H276" stroke="#ff751f" stroke-width="6" stroke-linecap="round"/>' +
+    '<path d="M262 220 L284 236 L262 252" fill="none" stroke="#ff751f" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>' +
+    EXPLAIN_TEXT(246, 208, "inside", 13, 400, "#6b7785", "middle") +
+    // the card, opened
+    '<rect x="300" y="30" width="324" height="386" rx="18" fill="#ffffff" stroke="#0a4c86" stroke-width="5"/>' +
+    '<path d="M300 48 a18 18 0 0 1 18 -18 h288 a18 18 0 0 1 18 18 v50 h-324 z" fill="#0a4c86"/>' +
+    EXPLAIN_TEXT(322, 76, "Engine", 30, 700, "#ffffff") +
+    EXPLAIN_TEXT(322, 138, "The machine that gives", 17) +
+    EXPLAIN_TEXT(322, 162, "a car its power.", 17) +
+    '<rect x="322" y="192" width="64" height="26" rx="13" fill="#f1f3f6" stroke="#c9d1da" stroke-width="1.5"/>' +
+    EXPLAIN_TEXT(354, 210, "draft", 13, 600, "#6b7785", "middle") +
+    // the parts that a promotion adds
+    '<path d="M316 246 H608" stroke="#c9d1da" stroke-width="2" stroke-dasharray="6 6"/>' +
+    '<g transform="translate(322 262) scale(0.34) translate(-57 -15)">' + PIC_PRINCE + "</g>" +
+    EXPLAIN_TEXT(350, 272, "ADDED BY A PROMOTION", 10.5, 700, "#b97f00") +
+    EXPLAIN_FIELD(304, "Concept id", "engine") +
+    EXPLAIN_FIELD(344, "Notation", "car.engine") +
+    EXPLAIN_FIELD(384, "Other names", "Motor") +
+    // the words for each part
+    EXPLAIN_CALLOUT(1, 66, "Word", "The name of the term. People search for it.") +
+    EXPLAIN_CALLOUT(2, 144, "Definition", "What the word means in your project.") +
+    EXPLAIN_CALLOUT(3, 205, "Status", "How far the term is: draft, then published.") +
+    EXPLAIN_CALLOUT(4, 304, "Concept id", "The permanent name. Software uses it.") +
+    EXPLAIN_CALLOUT(5, 344, "Notation", "A short code: the prefix, a dot, the id.") +
+    EXPLAIN_CALLOUT(6, 384, "Other names", "Words that mean the same thing.") +
+    "</svg>"
+  );
+}
+
+/* ---------- the promotion walkthrough ----------
+   A help page says what a button does. This shows it. It makes a practice
+   glossary with two problems in it on purpose, then goes through a real
+   promotion of that list one step at a time. The person clicks the real
+   controls, and a step moves on when the editor shows that the thing was
+   done. The practice list is the only thing it changes. */
+
+const TOUR_LIST = "Practice: Car parts";
+const TOUR_NAMESPACE = "https://example.com/vocab/car/";
+const TOUR_PREFIX = "car";
+const TOUR_TERMS = [
+  ["Car", "A road vehicle with four wheels that carries a small number of people."],
+  ["Engine", "The part of a car that makes the power to move it."],
+  ["Tire", "The rubber ring on the outside of a wheel."],
+  ["Spare tire", "An extra tire kept in the car, for when a tire fails."],
+  ["Spare-tire", "The same thing, written another way."],
+  ["4 wheel drive", "A system that sends engine power to all four wheels."],
+];
+const TOUR_FIXES = { "Spare-tire": "spare_tire_2", "4 wheel drive": "four_wheel_drive" };
+
+const tour = { on: false, at: 0, systemId: null, ring: null, card: null, timer: null, drawn: -1, held: false };
+
+const tourModal = () => document.querySelector(".modal.promote");
+const tourInput = (label) => {
+  const modal = tourModal();
+  return modal ? modal.querySelector('input[aria-label="' + label + '"]') : null;
+};
+const tourType = (input, value) => {
+  if (!input) return;
+  input.value = value;
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+};
+const tourPromoted = () => {
+  const system = currentSystem();
+  return !!system && system.id === tour.systemId && system.type === "skos";
+};
+
+/* Each step: where the ring goes, what the card says, and how the step ends.
+   A step with `done` moves on by itself when `done` is true. A step without
+   it has a Next button. `help` is a button that does the step for the person. */
+const TOUR_STEPS = [
+  { id: "glossary", target: () => null, art: "before" },
+  { id: "beyond", target: () => null, art: "both" },
+  { id: "practice", target: () => $("table") },
+  { id: "open", target: () => $("promote"), open: true, done: () => !!tourModal() },
+  {
+    id: "namespace",
+    needsModal: true,
+    target: () => tourInput("Namespace"),
+    help: () => tourType(tourInput("Namespace"), TOUR_NAMESPACE),
+    done: () => /^https?:\/\/[^\s]+[\/#]$/.test((tourInput("Namespace") || {}).value || ""),
+  },
+  {
+    id: "prefix",
+    needsModal: true,
+    target: () => tourInput("Prefix"),
+    help: () => tourType(tourInput("Prefix"), TOUR_PREFIX),
+    done: () => ((tourInput("Prefix") || {}).value || "").trim() === TOUR_PREFIX,
+  },
+  { id: "problems", needsModal: true, target: () => tourModal().querySelector(".problems") },
+  {
+    id: "fix",
+    needsModal: true,
+    target: () => tourModal().querySelector("table"),
+    help: () => {
+      for (const word in TOUR_FIXES) tourType(tourInput("Concept id for " + word), TOUR_FIXES[word]);
+    },
+    done: () => !!tourModal().querySelector(".problems li.fine"),
+  },
+  {
+    id: "promote",
+    needsModal: true,
+    target: () => tourModal().querySelector(".foot .btn:not(.ghost)"),
+    done: () => tourPromoted() && !tourModal(),
+  },
+  { id: "promoted", target: () => $("table"), after: true, art: "after" },
+  { id: "export", target: () => $("export-ttl") },
+  { id: "done", target: () => null, art: "after", last: true },
+];
+
+/* The words. They are not in this file: they are in tutorial.md, next to this
+   file, so a person can rewrite them and change no code. The server sends
+   that file, and each start of the tutorial reads it again. */
+let tourWords = {};
+
+function parseTourWords(text) {
+  const cards = {};
+  let card = null;
+  let paragraph = [];
+  const close = () => {
+    if (card && paragraph.length) card.say.push(paragraph.join(" "));
+    paragraph = [];
+  };
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.trim();
+    const head = /^##\s+(\S+)/.exec(line);
+    if (head) { close(); card = cards[head[1]] = { title: "", say: [] }; continue; }
+    if (!card) continue; // The notes above the first card.
+    const field = /^(title|do|help|button):\s*(.*)$/.exec(line);
+    if (field) { close(); card[field[1]] = field[2]; continue; }
+    if (!line) { close(); continue; }
+    paragraph.push(line);
+  }
+  close();
+  return cards;
+}
+
+async function loadTourWords() {
+  const response = await fetch("/tutorial.md", { cache: "no-store" });
+  if (!response.ok) throw new Error("The words of the tutorial did not load.");
+  tourWords = parseTourWords(await response.text());
+}
+
+const tourCard = (id) => tourWords[id] || { title: id, say: [] };
+
+
+/* The Tutorial button in the menu on the name button. With no walkthrough
+   running it says what the walkthrough does and starts it. With one running
+   it goes back to it, so a person who went to another page is never lost. */
+async function tutorialButton() {
+  if (tour.on) { backToTour(); return; }
+  try { await loadTourWords(); } catch (error) { toast(error.message, true); return; }
+  const words = tourCard("start");
+  const wrap = node("div", "promote");
+  const art = node("div", "art");
+  art.innerHTML = promotePicture("both");
+  art.style.margin = "0 0 12px";
+  wrap.appendChild(art);
+  for (const line of words.say) wrap.appendChild(node("p", "lede", line));
+  openModal(words.title, wrap, words.button || "Start", () => { closeModal(); startPromoteTour(); });
+}
+
+async function backToTour() {
+  if (!tour.on) return;
+  await pickSystem(tour.systemId);
+  tour.drawn = -1;
+  tourTick();
+}
+
+const tourAway = () => state.view !== "list" || state.systemId !== tour.systemId;
+
+function tourMark() {
+  $("tutorial-button").classList.toggle("touring", tour.on);
+  $("tutorial-label").textContent = tour.on
+    ? "Tutorial: step " + (tour.at + 1) + " of " + TOUR_STEPS.length
+    : "Tutorial";
+  try {
+    if (tour.on) sessionStorage.setItem("conexus.tour", JSON.stringify({ id: tour.systemId, at: tour.at }));
+    else sessionStorage.removeItem("conexus.tour");
+  } catch (error) { /* A browser with storage off still runs the walkthrough. */ }
+}
+
+function showTour() {
+  tour.on = true;
+  tour.drawn = -1;
+  tour.ring = node("div", "tour-ring");
+  tour.card = node("div", "tour-card");
+  tour.card.setAttribute("role", "dialog");
+  tour.card.setAttribute("aria-label", "Promotion walkthrough");
+  document.body.append(tour.ring, tour.card);
+  tour.timer = setInterval(tourTick, 150);
+  tourMark();
+  tourTick();
+}
+
+/* After a reload, carry on from the step the person was on. */
+async function resumeTour() {
+  let saved = null;
+  try { saved = JSON.parse(sessionStorage.getItem("conexus.tour") || "null"); } catch (error) { saved = null; }
+  if (!saved) return;
+  const system = state.systems.find((s) => s.id === saved.id);
+  if (!system) { try { sessionStorage.removeItem("conexus.tour"); } catch (error) { /* nothing to clear */ } return; }
+  try { await loadTourWords(); } catch (error) { return; }
+  tour.systemId = system.id;
+  const promoted = system.type === "skos";
+  tour.at = promoted ? Math.max(TOUR_AFTER, Math.min(saved.at, TOUR_STEPS.length - 1)) : Math.min(saved.at, TOUR_OPEN);
+  showTour();
+}
+
+const TOUR_OPEN = TOUR_STEPS.findIndex((step) => step.open);
+const TOUR_AFTER = TOUR_STEPS.findIndex((step) => step.after);
+
+async function startPromoteTour() {
+  if (tour.on) { backToTour(); return; }
+  try {
+    await loadTourWords();
+    // Start from a clean practice list each time.
+    await loadSystems();
+    for (const old of state.systems.filter((s) => s.knowledge_based_system_name === TOUR_LIST)) {
+      await api("DELETE", "/v1/knowledge-based-systems/" + old.id);
+    }
+    const made = await api("POST", "/v1/knowledge-based-systems", {
+      name: TOUR_LIST,
+      description: "A practice list made by the tutorial. It is safe to delete.",
+      type: "glossary",
+      supported_language: "en",
+    });
+    for (const [word, definition] of TOUR_TERMS) {
+      await api("POST", "/v1/knowledge-based-systems/" + made.id + "/items", { word, definition });
+    }
+    closeModal();
+    await loadSystems();
+    await pickSystem(made.id);
+    tour.systemId = made.id;
+  } catch (error) {
+    toast(error.message, true);
+    return;
+  }
+  tour.at = 0;
+  tour.held = false;
+  showTour();
+}
+
+function endPromoteTour() {
+  clearInterval(tour.timer);
+  if (tour.ring) tour.ring.remove();
+  if (tour.card) tour.card.remove();
+  tour.on = false;
+  tour.ring = tour.card = null;
+  tourMark();
+}
+
+/* Every way out of the tutorial comes here. The practice list stays, so the
+   person can open it again later and look at what a promotion made. The next
+   run of the tutorial replaces it with a new one. */
+function finishTour() {
+  if (tourModal()) closeModal();
+  endPromoteTour();
+  toast(tourCard("ended").title);
+}
+
+/* Back goes one step back. A step that moves on by itself when its thing is
+   done would jump forward again at once, so after Back the step is held: it
+   waits for Next. */
+function tourGo(to) {
+  const next = Math.max(0, Math.min(TOUR_STEPS.length - 1, to));
+  tour.held = next < tour.at;
+  tour.at = next;
+  tour.drawn = -1;
+  tourTick();
+}
+
+/* There is no way back past a promotion, because a promotion cannot be undone. */
+const tourCanGoBack = () => tour.at > 0 && tour.at !== TOUR_AFTER;
+
+/* Runs a few times a second. It keeps the ring on its part while the page
+   moves, moves on when a step is done, and goes back to "Open the preview"
+   when the preview was closed part of the way through. */
+function tourTick() {
+  if (!tour.on) return;
+  const card = tour.card;
+  if (tourAway()) {
+    // The person went to another page. Say so, and give one button back.
+    if (tour.drawn !== "away") drawTourAway();
+    Object.assign(tour.ring.style, { left: "-9999px", top: "-9999px", width: "0px", height: "0px", borderWidth: "0" });
+    card.style.left = Math.round(innerWidth - card.offsetWidth - 20) + "px";
+    card.style.top = Math.round(innerHeight - card.offsetHeight - 20) + "px";
+    return;
+  }
+  let step = TOUR_STEPS[tour.at];
+  if (step.needsModal && !tourModal()) {
+    tour.at = tourPromoted() ? TOUR_AFTER : TOUR_OPEN;
+    tour.held = false;
+    step = TOUR_STEPS[tour.at];
+  }
+  if (step.done && step.done() && !tour.held) {
+    tour.at += 1;
+    step = TOUR_STEPS[tour.at];
+  }
+  if (tour.drawn !== tour.at) drawTourCard(step);
+
+  const target = step.target();
+  const box = target && !target.hidden ? target.getBoundingClientRect() : null;
+  if (!box || !box.width) {
+    // No part to point at: dim the page and put the card in the middle.
+    Object.assign(tour.ring.style, { left: "-20px", top: "-20px", width: "2px", height: "2px", borderWidth: "0" });
+    card.style.left = Math.round((innerWidth - card.offsetWidth) / 2) + "px";
+    card.style.top = Math.round((innerHeight - card.offsetHeight) / 2) + "px";
+    return;
+  }
+  const pad = 5;
+  const top = Math.max(box.top - pad, 4);
+  const bottom = Math.min(box.bottom + pad, innerHeight - 4);
+  Object.assign(tour.ring.style, {
+    left: box.left - pad + "px", top: top + "px",
+    width: box.width + pad * 2 + "px", height: bottom - top + "px", borderWidth: "2px",
+  });
+  // The card goes below the part, or above it, or beside it: the first place it fits.
+  const gap = 12;
+  let left = Math.min(Math.max(box.left, 8), innerWidth - card.offsetWidth - 8);
+  let cardTop = bottom + gap;
+  if (cardTop + card.offsetHeight > innerHeight - 8) cardTop = top - gap - card.offsetHeight;
+  if (cardTop < 8) {
+    cardTop = Math.min(Math.max(top, 8), innerHeight - card.offsetHeight - 8);
+    left = box.right + gap + pad;
+    if (left + card.offsetWidth > innerWidth - 8) left = box.left - pad - gap - card.offsetWidth;
+    if (left < 8) { left = innerWidth - card.offsetWidth - 16; cardTop = innerHeight - card.offsetHeight - 16; }
+  }
+  card.style.left = Math.round(left) + "px";
+  card.style.top = Math.round(cardTop) + "px";
+}
+
+function drawTourAway() {
+  tour.drawn = "away";
+  const card = tour.card;
+  card.innerHTML = "";
+  card.appendChild(node("div", "step", "Tutorial paused at step " + (tour.at + 1) + " of " + TOUR_STEPS.length));
+  const words = tourCard("paused");
+  card.appendChild(node("h4", "", words.title));
+  for (const line of words.say) card.appendChild(node("p", "", line));
+  const foot = node("div", "foot");
+  const end = node("button", "btn ghost", "End");
+  end.onclick = finishTour;
+  const back = node("button", "btn", "Back to the tutorial");
+  back.onclick = backToTour;
+  foot.append(end, node("span", "grow"), back);
+  card.appendChild(foot);
+}
+
+function drawTourCard(step) {
+  tour.drawn = tour.at;
+  tourMark();
+  const words = tourCard(step.id);
+  const card = tour.card;
+  card.innerHTML = "";
+  if (step.art) {
+    const art = node("div", "art " + step.art);
+    art.innerHTML = promotePicture(step.art);
+    card.appendChild(art);
+  }
+  card.appendChild(node("div", "step", "Step " + (tour.at + 1) + " of " + TOUR_STEPS.length));
+  card.appendChild(node("h4", "", words.title));
+  for (const line of words.say) card.appendChild(node("p", "", line));
+  if (words.do) card.appendChild(node("p", "do", words.do));
+
+  const foot = node("div", "foot");
+  const button = (text, className, run) => {
+    const b = node("button", className, text);
+    b.onclick = run;
+    return b;
+  };
+  if (!step.last) foot.appendChild(button("End", "btn ghost", finishTour));
+  if (tourCanGoBack()) foot.appendChild(button("Back", "btn ghost", () => tourGo(tour.at - 1)));
+  foot.appendChild(node("span", "grow"));
+  if (step.last) {
+    foot.appendChild(button("Finish", "btn", finishTour));
+  } else {
+    if (step.help) foot.appendChild(button(words.help || "Do it for me", "btn ghost", step.help));
+    if (!step.done || tour.held) foot.appendChild(button("Next", "btn", () => tourGo(tour.at + 1)));
+  }
+  card.appendChild(foot);
+}
+
+function promoteDialog() {
+  const system = currentSystem();
+  if (!canPromote(system)) return;
+  const base = "/v1/knowledge-based-systems/" + system.id + "/promote";
+
+  const wrap = node("div", "promote");
+  wrap.appendChild(
+    node(
+      "p",
+      "lede",
+      "A SKOS list gives this list a namespace and gives every term a fixed concept id, " +
+        "so other software can name a term. The list and its terms keep their ids, and no status " +
+        "changes. Promotion only goes up: it cannot be undone, and the namespace and the concept " +
+        "ids cannot change after it."
+    )
+  );
+
+  if (!tour.on) {
+    const how = node("p", "lede");
+    const link = document.createElement("a");
+    link.href = "#";
+    link.textContent = "First time? Try it on a practice list.";
+    link.onclick = (event) => { event.preventDefault(); closeModal(); startPromoteTour(); };
+    how.appendChild(link);
+    wrap.appendChild(how);
+  }
+
+  const two = node("div", "two");
+  const nsField = node("div", "field");
+  const nsLabel = node("label", "", "Namespace");
+  const nsInput = document.createElement("input");
+  nsInput.placeholder = "https://example.com/vocab/" + (prefixGuess(system.knowledge_based_system_name) || "name") + "/";
+  nsInput.setAttribute("aria-label", "Namespace");
+  cap(nsInput, "namespace");
+  nsLabel.appendChild(counterFor(nsInput, "namespace"));
+  nsField.append(nsLabel, nsInput);
+  const prefixField = node("div", "field");
+  const prefixLabel = node("label", "", "Prefix");
+  const prefixInput = document.createElement("input");
+  prefixInput.value = prefixGuess(system.knowledge_based_system_name);
+  prefixInput.placeholder = "name";
+  prefixInput.setAttribute("aria-label", "Prefix");
+  cap(prefixInput, "prefix");
+  prefixLabel.appendChild(counterFor(prefixInput, "prefix"));
+  prefixField.append(prefixLabel, prefixInput);
+  two.append(nsField, prefixField);
+  wrap.appendChild(two);
+
+  const table = document.createElement("table");
+  table.innerHTML =
+    "<thead><tr><th>Term</th><th>Concept id</th><th>Notation</th></tr></thead>";
+  const tbody = document.createElement("tbody");
+  table.appendChild(tbody);
+  const none = node("div", "none", "This list has no terms yet. It can still be promoted.");
+  none.hidden = true;
+  const problems = node("ul", "problems");
+  wrap.append(table, none, problems);
+
+  const overrides = {}; // term id -> the concept id the person typed
+  const rows = new Map(); // term id -> the parts of its row
+  let latest = null;
+  let timer = null;
+  let asked = 0;
+  let go = null;
+
+  const request = () => ({
+    to: "skos",
+    namespace: nsInput.value.trim(),
+    prefix: prefixInput.value.trim(),
+    concept_ids: overrides,
+  });
+
+  const say = (lines, fine) => {
+    problems.innerHTML = "";
+    for (const line of lines) problems.appendChild(node("li", fine ? "fine" : "", line));
+  };
+
+  const draw = (preview) => {
+    const blocked = new Set();
+    for (const problem of preview.problems) {
+      for (const id of problem.item_ids || []) blocked.add(id);
+    }
+    table.hidden = preview.concepts.length === 0;
+    none.hidden = preview.concepts.length > 0;
+    for (const concept of preview.concepts) {
+      let row = rows.get(concept.item_id);
+      if (!row) {
+        const tr = document.createElement("tr");
+        const input = document.createElement("input");
+        input.value = concept.concept_id;
+        input.setAttribute("aria-label", "Concept id for " + concept.word);
+        cap(input, "concept_id");
+        input.addEventListener("input", () => {
+          // An empty box means "make it from the word again".
+          if (input.value.trim()) overrides[concept.item_id] = input.value.trim();
+          else delete overrides[concept.item_id];
+          soon();
+        });
+        const idCell = document.createElement("td");
+        idCell.append(input, metaFor(input, "concept_id"));
+        const notation = document.createElement("code");
+        const notationCell = node("td", "pn");
+        notationCell.appendChild(notation);
+        tr.append(node("td", "pw", concept.word), idCell, notationCell);
+        tbody.appendChild(tr);
+        row = { tr, input, notation };
+        rows.set(concept.item_id, row);
+      }
+      row.input.placeholder = concept.concept_id;
+      row.notation.textContent = concept.notation;
+      row.notation.title = concept.uri;
+      row.tr.className = blocked.has(concept.item_id) ? "bad" : "";
+    }
+    if (preview.problems.length) say(preview.problems.map((problem) => problem.message));
+    else say(["Nothing blocks this promotion."], true);
+    if (go) go.disabled = !preview.can_promote;
+  };
+
+  const refresh = async () => {
+    clearTimeout(timer);
+    const mine = ++asked;
+    try {
+      const preview = await api("POST", base, { ...request(), dry_run: true });
+      if (mine !== asked) return; // A newer answer is on its way.
+      latest = preview;
+      draw(preview);
+    } catch (error) {
+      if (mine !== asked) return;
+      latest = null;
+      say([error.message]);
+      if (go) go.disabled = true;
+    }
+  };
+
+  /* Ask again a moment after the typing stops. Until the answer is back the
+     button is off, so nothing is promoted on a preview that is out of date. */
+  function soon() {
+    latest = null;
+    if (go) go.disabled = true;
+    clearTimeout(timer);
+    timer = setTimeout(refresh, 350);
+  }
+  nsInput.addEventListener("input", soon);
+  prefixInput.addEventListener("input", soon);
+
+  // Enter in a box asks for the preview again. It never promotes: a change
+  // that cannot be undone takes a click on the button that says so.
+  wrap.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") { event.preventDefault(); event.stopPropagation(); refresh(); }
+  });
+
+  const opened = openModal(
+    "Promote " + system.knowledge_based_system_name + " to SKOS",
+    wrap,
+    "Promote",
+    async () => {
+      if (!latest || !latest.can_promote) { toast("Fix the problems first.", true); return; }
+      try {
+        const promoted = await api("POST", base, request());
+        closeModal();
+        await loadSystems();
+        await pickSystem(promoted.id);
+        toast(promoted.knowledge_based_system_name + " is now a SKOS list");
+      } catch (error) {
+        toast(error.message, true);
+        refresh();
+      }
+    }
+  );
+  opened.modal.classList.add("promote");
+  go = opened.confirm;
+  go.disabled = true;
+  nsInput.focus();
+  refresh();
+}
+
 async function loadTerms() {
   const system = currentSystem();
   const holdsItems = typeOf(system.type).items;
@@ -2883,6 +4835,13 @@ async function loadTerms() {
     $("no-items").hidden = holdsItems;
     $("add-term").hidden = !holdsItems;
     $("read-doc").hidden = !holdsItems;
+    // A glossary can go up one step. A SKOS list is already
+    // there, so it offers its SKOS file in the same place.
+    $("promote").hidden = !canPromote(system);
+    const exportLink = $("export-ttl");
+    exportLink.hidden = !isVocabulary(system);
+    exportLink.href = exportAddress(system);
+    exportLink.download = exportFileName(system);
   }
   if (!holdsItems) {
     state.terms = [];
@@ -2907,11 +4866,175 @@ function visibleTerms() {
     );
   }
   const key = state.sortKey;
-  return rows.slice().sort((a, b) => {
+  const sorted = rows.slice().sort((a, b) => {
     const left = key === "status" ? statusName(a.lifecycle_status_id) : a[key];
     const right = key === "status" ? statusName(b.lifecycle_status_id) : b[key];
     return left.localeCompare(right, undefined, { sensitivity: "base" }) * state.sortDir;
   });
+  /* The tree. With no search, each term comes directly below its parent, and
+     `state.depths` says how far in to draw it. A search shows a flat list,
+     because a match can have a parent that does not match. */
+  state.depths = new Map();
+  if (needle || !state.terms.some((t) => t.parent_id)) return sorted;
+  const ids = new Set(sorted.map((t) => t.id));
+  const below = new Map();
+  for (const term of sorted) {
+    const parent = term.parent_id && ids.has(term.parent_id) ? term.parent_id : "";
+    if (!below.has(parent)) below.set(parent, []);
+    below.get(parent).push(term);
+  }
+  const out = [];
+  const walk = (parent, depth) => {
+    for (const term of below.get(parent) || []) {
+      if (state.depths.has(term.id)) continue;
+      state.depths.set(term.id, depth);
+      out.push(term);
+      walk(term.id, depth + 1);
+    }
+  };
+  walk("", 0);
+  return out;
+}
+
+/* The terms that are below this one, at any depth. A term cannot go below one of them. */
+function termsBelow(termId) {
+  const found = new Set();
+  const walk = (id) => {
+    for (const term of state.terms) {
+      if (term.parent_id === id && !found.has(term.id)) {
+        found.add(term.id);
+        walk(term.id);
+      }
+    }
+  };
+  walk(termId);
+  return found;
+}
+
+/* A box to select the parent of a term: no parent, or one of the terms that can be it. */
+function parentSelect(term) {
+  const select = document.createElement("select");
+  const none = document.createElement("option");
+  none.value = "";
+  none.textContent = "No parent (top of the list)";
+  select.appendChild(none);
+  const below = termsBelow(term.id);
+  state.terms
+    .filter((t) => t.id !== term.id && !below.has(t.id))
+    .sort((a, b) => a.word.localeCompare(b.word, undefined, { sensitivity: "base" }))
+    .forEach((t) => {
+      const option = document.createElement("option");
+      option.value = t.id;
+      option.textContent = t.word;
+      select.appendChild(option);
+    });
+  select.value = term.parent_id || "";
+  return select;
+}
+
+/* Put a term below a parent, or take its parent off with "". The first parent
+   in a glossary makes it a taxonomy, and that gets a small celebration. */
+async function setParent(term, parentId, quiet) {
+  const system = currentSystem();
+  const before = system.type;
+  const parent = state.terms.find((t) => t.id === parentId);
+  await api("PATCH", "/v1/knowledge-based-systems/" + system.id + "/items/" + term.id, {
+    parent_id: parentId,
+  });
+  await loadSystems();
+  await loadTerms();
+  const after = currentSystem().type;
+  if (before === "glossary" && after === "taxonomy") {
+    if (!quiet) taxonomySurprise(term, parent);
+  } else if (before === "taxonomy" && after === "glossary") {
+    toast("No term has a parent now. This list is a glossary again.");
+  } else if (!quiet) {
+    toast(parent ? term.word + " is now below " + parent.word : term.word + " has no parent now");
+  }
+}
+
+/* The window that asks which term a term goes below. */
+function parentDialog(term) {
+  const wrap = node("div", "");
+  const field = node("div", "field");
+  const label = document.createElement("label");
+  label.textContent = "Put " + term.word + " below";
+  const select = parentSelect(term);
+  field.append(label, select);
+  wrap.append(
+    field,
+    node("p", "note", "A term that is below another term is a narrower term. The first parent makes this glossary a taxonomy.")
+  );
+  openModal("Parent of " + term.word, wrap, "Save", async () => {
+    try {
+      closeModal();
+      if (select.value !== (term.parent_id || "")) await setParent(term, select.value);
+    } catch (error) {
+      toast(error.message, true);
+    }
+  });
+}
+
+/* The celebration: this glossary is a taxonomy now. Undo takes the parent off again. */
+function taxonomySurprise(term, parent) {
+  // The term may be open in its window. The celebration takes its place.
+  if (state.termWindow) closeTermWindow();
+  else closeModal();
+  const veil = node("div", "veil");
+  const card = node("div", "modal surprise");
+  card.setAttribute("role", "dialog");
+  card.setAttribute("aria-label", "Your glossary is a taxonomy now");
+  const art = node("div", "art");
+  art.innerHTML =
+    '<svg class="pic" viewBox="-10 -10 520 260" role="img" aria-label="The glossary on the left. An arrow. The taxonomy on the right, with a small crown and a tree on its page.">' +
+    '<g transform="translate(40 34) scale(0.86)" opacity="0.55">' + PIC_BEFORE + PIC_NAME(80, 232, "Glossary") + "</g>" +
+    '<path d="M218 130 H292" stroke="#ff751f" stroke-width="6" stroke-linecap="round"/>' +
+    '<path d="M276 114 L298 130 L276 146" fill="none" stroke="#ff751f" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>' +
+    '<g transform="translate(330 10)">' + PIC_TAXONOMY + PIC_NAME(80, 232, "Taxonomy") + "</g>" +
+    PIC_SPARK(318, 40, 1) + PIC_SPARK(500, 120, 0.8) + PIC_SPARK(300, 190, 0.6) + "</svg>";
+  const first = document.createElement("p");
+  first.append(
+    "You put ", node("b", "", term.word), " below ", node("b", "", parent ? parent.word : "another term"),
+    ". A list where a term has a parent is a taxonomy."
+  );
+  const foot = node("div", "foot");
+  const undo = node("button", "btn ghost", "Undo");
+  undo.onclick = async () => {
+    closeModal();
+    try {
+      await setParent(term, "", true);
+    } catch (error) {
+      toast(error.message, true);
+    }
+  };
+  const see = node("button", "btn", "See the tree");
+  see.onclick = () => {
+    closeModal();
+    showList();
+  };
+  foot.append(undo, see);
+  card.append(
+    art,
+    node("div", "small", "Congratulations"),
+    node("h3", "", "Your glossary is a taxonomy now"),
+    first,
+    node("p", "", "Your terms and definitions are the same. The list now shows them as a tree."),
+    foot
+  );
+  // A few squares of confetti in the brand colours.
+  [["#ff751f", 6, 14, 20], ["#f5b301", 14, 40, -15], ["#0a4c86", 5, 48, 35], ["#f5b301", 5, 88, 10],
+   ["#ff751f", 16, 94, -30], ["#0a4c86", 4, 30, 50], ["#ff751f", 22, 8, -40], ["#f5b301", 26, 60, 25]]
+    .forEach(([colour, top, left, turn]) => {
+      const dot = node("i", "dot");
+      dot.style.cssText = "background:" + colour + ";top:" + top + "%;left:" + left + "%;transform:rotate(" + turn + "deg)";
+      card.appendChild(dot);
+    });
+  veil.appendChild(card);
+  veil.onclick = (event) => { if (event.target === veil) closeModal(); };
+  veil.tabIndex = -1;
+  veil.addEventListener("keydown", (event) => { if (event.key === "Escape") closeModal(); });
+  document.body.appendChild(veil);
+  see.focus();
 }
 
 function drawTerms() {
@@ -2948,6 +5071,14 @@ function readRow(term) {
 
   const word = document.createElement("td");
   word.className = "w";
+  const depth = (state.depths && state.depths.get(term.id)) || 0;
+  if (depth > 0) {
+    word.classList.add("child");
+    word.style.paddingLeft = 14 + depth * 22 + "px";
+    const elbow = node("span", "elbow");
+    elbow.style.left = depth * 22 - 6 + "px";
+    word.appendChild(elbow);
+  }
   const link = document.createElement("a");
   link.href = addressOf(state.systemId, term.id);
   link.textContent = term.word;
@@ -2961,6 +5092,12 @@ function readRow(term) {
     openTermWindow(term.id);
   };
   word.appendChild(link);
+  // On a SKOS list, the name other software uses for the term.
+  if (term.concept_id) {
+    const fixed = node("code", "cid", term.notation || term.concept_id);
+    fixed.title = "Concept id: " + term.concept_id;
+    word.appendChild(fixed);
+  }
 
   const definition = document.createElement("td");
   definition.className = "d";
@@ -2976,12 +5113,18 @@ function readRow(term) {
 
   const actions = document.createElement("td");
   actions.className = "a";
+  const place = document.createElement("button");
+  place.className = "icon";
+  place.title = "Put this term below another term";
+  place.setAttribute("aria-label", place.title);
+  place.innerHTML = icon("tree", 15);
+  place.onclick = (event) => { event.stopPropagation(); parentDialog(term); };
   const remove = document.createElement("button");
   remove.className = "icon danger";
   remove.title = "Delete";
   remove.innerHTML = icon("trash", 15);
   remove.onclick = (event) => { event.stopPropagation(); deleteTerm(term); };
-  actions.appendChild(remove);
+  actions.append(place, remove);
 
   tr.append(word, definition, status, actions);
   // Anywhere in the row opens the word, the way a row of tickets works.
@@ -3004,6 +5147,23 @@ function editRow(term) {
   wordInput.placeholder = "Term";
   cap(wordInput, "word");
   wordCell.append(wordInput, metaFor(wordInput, "word"));
+
+  // A new term on a SKOS list needs a concept id. Leave the box
+  // empty and Conexus makes one from the word. Once set, it never changes, so
+  // a term that already has one shows it and offers no box.
+  let conceptInput = null;
+  if (isVocabulary(currentSystem())) {
+    if (term) {
+      if (term.concept_id) wordCell.appendChild(node("code", "cid", term.notation || term.concept_id));
+    } else {
+      conceptInput = document.createElement("input");
+      conceptInput.className = "cidbox";
+      conceptInput.placeholder = "Concept id. Empty: made from the term";
+      conceptInput.setAttribute("aria-label", "Concept id");
+      cap(conceptInput, "concept_id");
+      wordCell.append(conceptInput, metaFor(conceptInput, "concept_id"));
+    }
+  }
 
   const defCell = document.createElement("td");
   const defInput = document.createElement("textarea");
@@ -3039,6 +5199,7 @@ function editRow(term) {
     const definition = defInput.value.trim();
     if (!word || !definition) { toast("A term needs a word and a definition.", true); return; }
     const payload = { word, definition, lifecycle_status_id: statusSelect.value };
+    if (conceptInput && conceptInput.value.trim()) payload.concept_id = conceptInput.value.trim();
     const base = "/v1/knowledge-based-systems/" + state.systemId + "/items";
     try {
       if (term) await api("PATCH", base + "/" + term.id, payload);
@@ -3057,6 +5218,7 @@ function editRow(term) {
   };
   wordInput.onkeydown = keys;
   defInput.onkeydown = keys;
+  if (conceptInput) conceptInput.onkeydown = keys;
 
   tr.append(wordCell, defCell, statusCell, actions);
   setTimeout(() => { wordInput.focus(); defInput.style.height = defInput.scrollHeight + "px"; }, 0);
@@ -3068,7 +5230,12 @@ async function deleteTerm(term) {
   try {
     await api("DELETE", "/v1/knowledge-based-systems/" + state.systemId + "/items/" + term.id);
     const wasOpen = state.view === "term" && state.termId === term.id;
+    const before = currentSystem().type;
+    await loadSystems();
     await loadTerms();
+    if (before === "taxonomy" && currentSystem().type === "glossary") {
+      toast("No term has a parent now. This list is a glossary again.");
+    }
     if (wasOpen) showList();
     else drawTerms();
     toast("Deleted " + term.word);
@@ -3152,6 +5319,28 @@ function termDetail(term, system, frame) {
     saveTermField({ definition: value }, frame)
   );
 
+  // Other names for the same term. A SKOS list and a thesaurus have them.
+  if (isVocabulary(system) || system.type === "thesaurus") {
+    const altInput = document.createElement("textarea");
+    altInput.value = (term.alt_labels || []).join("\n");
+    altInput.placeholder = "Other names people use for this term. One name on each line.";
+    altInput.setAttribute("aria-label", "Other names");
+    cap(altInput, "alt_labels_text");
+    growToFit(altInput);
+    const altSaved = document.createElement("span");
+    altSaved.className = "saved";
+    const alt = document.createElement("div");
+    alt.className = "def";
+    alt.appendChild(altInput);
+    box.append(labelled("Other names", altInput, "alt_labels_text", altSaved), alt);
+    typeToSave(altInput, "alt_labels_text", altSaved, (value) =>
+      saveTermField(
+        { alt_labels: value.split("\n").map((name) => name.trim()).filter(Boolean) },
+        frame
+      )
+    );
+  }
+
   const facts = document.createElement("div");
   facts.className = "facts";
 
@@ -3202,6 +5391,18 @@ function termDetail(term, system, frame) {
     })
   );
 
+  const parentTerm = state.terms.find((t) => t.id === term.parent_id);
+  facts.appendChild(
+    factField({
+      label: "Parent",
+      pill: node("span", "pill", parentTerm ? parentTerm.word : "none"),
+      title: "Put this term below another term, or take its parent off",
+      editor: () => parentSelect(term),
+      save: (value) => (value === (term.parent_id || "") ? null : setParent(term, value)),
+      after: () => redrawTerm(frame),
+    })
+  );
+
   const idCell = document.createElement("div");
   const idLabel = document.createElement("b");
   idLabel.textContent = "Id: ";
@@ -3209,6 +5410,44 @@ function termDetail(term, system, frame) {
   idCode.textContent = term.id;
   idCell.append(idLabel, idCode);
   facts.appendChild(idCell);
+
+  // What a SKOS list adds: the fixed name of the term, the full
+  // address that name makes, and a notation that can be changed.
+  if (isVocabulary(system) && term.concept_id) {
+    const fixed = (label, value, title) => {
+      const cell = document.createElement("div");
+      cell.title = title;
+      cell.append(node("b", "", label + ": "), node("code", "", value));
+      return cell;
+    };
+    facts.appendChild(
+      fixed("Concept id", term.concept_id, "The fixed id of this term. It never changes.")
+    );
+    facts.appendChild(
+      fixed(
+        "Address",
+        (system.namespace || "") + term.concept_id,
+        "The namespace of the list plus the concept id"
+      )
+    );
+    const notationPill = node("span", "pill", term.notation || "none");
+    facts.appendChild(
+      factField({
+        label: "Notation",
+        pill: notationPill,
+        title: "Change the notation. Leave it empty to take it off",
+        editor: () => {
+          const input = document.createElement("input");
+          input.value = term.notation || "";
+          input.size = 28;
+          cap(input, "notation");
+          return input;
+        },
+        save: (value) => saveTermField({ notation: value.trim() }, frame),
+        after: () => redrawTerm(frame),
+      })
+    );
+  }
   box.appendChild(facts);
 
   const heading = document.createElement("h3");
@@ -3522,6 +5761,17 @@ function drawHistory() {
             then: statusName(snapshot.lifecycle_status_id),
             now: statusName(now.lifecycle_status_id),
           },
+          // Shown only when the term has them, so a glossary reads as before.
+          ...(now.concept_id
+            ? [
+                {
+                  label: "Other names",
+                  then: (snapshot.alt_labels || []).join(", "),
+                  now: (now.alt_labels || []).join(", "),
+                },
+                { label: "Notation", then: snapshot.notation || "", now: now.notation || "" },
+              ]
+            : []),
         ],
         onRestore:
           version.version_number === newest ? null : () => restoreVersion(version.version_number),
@@ -3541,9 +5791,15 @@ function changedTermFields(before, after) {
     ["word", "word"],
     ["definition", "definition"],
     ["lifecycle_status_id", "status"],
+    ["concept_id", "concept id"],
+    ["notation", "notation"],
+    ["alt_labels", "other names"],
+    ["parent_id", "parent"],
   ];
+  // Other names are a list, so compare what the list says, not the list itself.
+  const said = (value) => (Array.isArray(value) ? value.join("\n") : value || "");
   const moved = fields
-    .filter(([key]) => (before[key] || "") !== (after[key] || ""))
+    .filter(([key]) => said(before[key]) !== said(after[key]))
     .map(([, label]) => label);
   if (!moved.length) return "No change";
   const words = moved.join(", ");
@@ -4139,7 +6395,7 @@ async function importFound(result, where, fileName, status, retally) {
       const made = await api("POST", "/v1/knowledge-based-systems", {
         name,
         description: "Terms read out of " + fileName + ".",
-        type: "terms-list",
+        type: "glossary",
       });
       systemId = made.id;
       await loadSystems();
@@ -4232,10 +6488,42 @@ $("docs-button").onclick = () => showDocs("conexus");
 $("api-button").onclick = () => showApi(null);
 $("tools-button").onclick = () => showTools(state.toolId);
 $("reports-button").onclick = () => showReport(null, null);
+$("brand-button").onclick = () => showDocs("brand-kit");
+$("terms-button").onclick = () => showAllTerms(null);
+$("allterms-search").oninput = (event) => {
+  state.allFilter = event.target.value;
+  drawAllTerms();
+};
 $("read-doc").onclick = () => readInto(state.systemId);
+$("promote").onclick = () => promoteDialog();
+$("tutorial-button").onclick = () => tutorialButton();
 $("new-system").onclick = newSystemDialog;
 $("blank-new").onclick = newSystemDialog;
-$("who-button").onclick = () => askWho(false);
+/* The menu on the name button: tutorial, documentation, API, tools, brand kit,
+   reports, and the name itself. It opens above the button. */
+function footMenu(open) {
+  const menu = $("foot-menu");
+  const button = $("who-button");
+  menu.classList.toggle("open", open);
+  button.setAttribute("aria-expanded", open ? "true" : "false");
+  if (!open) { menu.style.left = menu.style.bottom = ""; return; }
+  const at = button.getBoundingClientRect();
+  menu.style.left = Math.max(6, at.left) + "px";
+  menu.style.bottom = (window.innerHeight - at.top + 6) + "px";
+}
+$("who-button").onclick = () => footMenu(!$("foot-menu").classList.contains("open"));
+$("name-button").onclick = () => askWho(false);
+// A choice in the menu shuts it. So does a click in another place, or Escape.
+$("foot-menu").addEventListener("click", (event) => {
+  if (event.target.closest(".foot-link")) footMenu(false);
+});
+document.addEventListener("click", (event) => {
+  if (!event.target.closest("#foot-menu, #who-button")) footMenu(false);
+});
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") footMenu(false);
+});
+window.addEventListener("resize", () => footMenu(false));
 $("title").onclick = () => showList();
 $("title").title = "Back to all the terms in this list";
 $("term-delete").onclick = () => deleteTerm(currentTerm());
@@ -4264,6 +6552,12 @@ $("system-menu").onclick = (event) => {
   event.stopPropagation();
   const system = currentSystem();
   openMenu(event.currentTarget, [
+    ...(canPromote(system)
+      ? [{ text: "Promote to SKOS", run: () => promoteDialog() }]
+      : []),
+    ...(isVocabulary(system)
+      ? [{ text: "Export as SKOS (Turtle)", run: () => window.open(exportAddress(system), "_blank") }]
+      : []),
     { text: "Read a document into this list", run: () => readInto(system.id) },
     { text: "Open report", run: () => showReport("terms", system.id) },
     { text: "Rename", run: () => showAbout().then(focusName) },
@@ -4312,6 +6606,7 @@ document.addEventListener("keydown", (event) => {
     state.shutGroups = new Set();
   }
   setRail(localStorage.getItem("conexus.railTight") === "1");
+  wireRailGrip();
   try {
     state.statuses = await api("GET", "/v1/lifecycle-statuses");
     await Promise.all([loadLimits(), loadReports(), loadEndpoints()]);
@@ -4319,6 +6614,7 @@ document.addEventListener("keydown", (event) => {
     await applyAddress();
     syncAddress(true);
     if (!state.user) askWho(true);
+    resumeTour();
   } catch (error) {
     toast("Cannot reach the Conexus server: " + error.message, true);
   }
