@@ -1,0 +1,129 @@
+{
+  "name": "Conexus terms",
+  "description": "The words Conexus uses for its own parts. The tree uses the form strategy: each term is below the thing it is a kind of or a part of.",
+  "strategy": "Form strategy",
+  "namespace": "https://ontology.local/conexus/",
+  "prefix": "conexus",
+  "terms": [
+    {
+      "word": "Knowledge system",
+      "definition": "A list of terms that Conexus keeps. Each knowledge system has one type.",
+      "children": [
+        {
+          "word": "Glossary",
+          "definition": "A flat list of terms. Each term has a word and a definition. No term has a parent."
+        },
+        {
+          "word": "Taxonomy",
+          "definition": "A list where a term can have one parent term. The terms make a tree.",
+          "children": [
+            {
+              "word": "Taxonomy hierarchy",
+              "definition": "The tree of a taxonomy. It shows which term is below which term.",
+              "children": [
+                {
+                  "word": "Taxonomy hierarchy strategy",
+                  "definition": "The rule that decides which term goes below which term. Select the strategy before you make the tree. One set of terms can have many taxonomies, each with a different strategy.",
+                  "children": [
+                    {
+                      "word": "Function strategy",
+                      "definition": "Group the terms by what each thing does. Example: Engine is below Powertrain."
+                    },
+                    {
+                      "word": "Material strategy",
+                      "definition": "Group the terms by what each thing is made of. Example: steel parts together and rubber parts together."
+                    },
+                    {
+                      "word": "Form strategy",
+                      "definition": "Group the terms by the shape or the structure of each thing. Example: cylindrical parts and flat parts."
+                    },
+                    {
+                      "word": "Process strategy",
+                      "definition": "Group the terms by how each thing is made or used. Example: stamped parts and cast parts."
+                    },
+                    {
+                      "word": "Audience strategy",
+                      "definition": "Group the terms by who uses each thing. Example: consumer parts and industrial parts."
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "word": "Thesaurus",
+          "definition": "A taxonomy that also keeps the synonyms of each term and names the preferred word."
+        },
+        {
+          "word": "SKOS list",
+          "definition": "A list where each term has a permanent name for software. It follows SKOS, a web standard for lists of terms.",
+          "children": [
+            {
+              "word": "Namespace",
+              "definition": "The web address of a SKOS list. The address of each term starts with the namespace."
+            },
+            {
+              "word": "Prefix",
+              "definition": "A short name that replaces the long namespace."
+            },
+            {
+              "word": "Concept scheme",
+              "definition": "One tree of terms in SKOS. One term can be in many concept schemes, and each concept scheme keeps its own parents. Use one concept scheme for each taxonomy hierarchy strategy."
+            }
+          ]
+        },
+        {
+          "word": "Ontology",
+          "definition": "A web of terms where each link between two terms has a meaning. Conexus does not have this type yet."
+        }
+      ]
+    },
+    {
+      "word": "Term",
+      "definition": "One word and its definition. A term is the smallest part of Conexus.",
+      "children": [
+        {
+          "word": "Word",
+          "definition": "The name of a term, as people write it."
+        },
+        {
+          "word": "Definition",
+          "definition": "The sentence that tells people what a word means in the project."
+        },
+        {
+          "word": "Status",
+          "definition": "The stage of a term: draft, published or deprecation."
+        },
+        {
+          "word": "Parent term",
+          "definition": "The term that a different term is below in a tree."
+        },
+        {
+          "word": "Child term",
+          "definition": "A term that is below a parent term. A child term is narrower than its parent term."
+        },
+        {
+          "word": "Synonym",
+          "definition": "A different word that means the same thing as a term."
+        },
+        {
+          "word": "Preferred word",
+          "definition": "The word to use when a term has synonyms."
+        },
+        {
+          "word": "Concept id",
+          "definition": "The permanent name of a term in a SKOS list. Software uses the concept id."
+        },
+        {
+          "word": "Notation",
+          "definition": "The short code of a term: the prefix, a dot, and the concept id. Example: car.engine."
+        }
+      ]
+    },
+    {
+      "word": "User",
+      "definition": "A person who uses this project."
+    }
+  ]
+}
