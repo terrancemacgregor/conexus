@@ -104,6 +104,10 @@ pub struct SystemCreate {
     pub system_type: String,
     pub supported_language: Option<String>,
     pub lifecycle_status_id: Option<String>,
+    /// For a taxonomy: the glossary it takes its terms from.
+    pub glossary_id: Option<String>,
+    /// For a taxonomy: one plain sentence that says the grouping rule.
+    pub taxonomy_hierarchy_strategy: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -113,6 +117,8 @@ pub struct SystemPatch {
     pub long_description: Option<String>,
     pub supported_language: Option<String>,
     pub lifecycle_status_id: Option<String>,
+    /// Only a taxonomy has one.
+    pub taxonomy_hierarchy_strategy: Option<String>,
 }
 
 /// The body of a new term and of a change to a term are the same shapes the
@@ -340,6 +346,20 @@ pub const ENDPOINTS: &[Endpoint] = &[
         body: "{\n  \"to\": \"skos\",\n  \"namespace\": \"https://example.com/vocab/workshop/\",\n  \"prefix\": \"workshop\",\n  \"dry_run\": true\n}",
     },
     Endpoint {
+        method: "POST",
+        path: "/v1/knowledge-based-systems/{id}/archive",
+        group: "Knowledge systems",
+        summary: "Archive a list. The list keeps its terms and its history. Nothing is deleted. The answer is the list, with archived true.",
+        body: "",
+    },
+    Endpoint {
+        method: "POST",
+        path: "/v1/knowledge-based-systems/{id}/restore",
+        group: "Knowledge systems",
+        summary: "Restore an archived list. The answer is the list, with archived false.",
+        body: "",
+    },
+    Endpoint {
         method: "GET",
         path: "/v1/knowledge-based-systems/{id}/export?format=turtle",
         group: "Knowledge systems",
@@ -425,6 +445,20 @@ pub const ENDPOINTS: &[Endpoint] = &[
     },
     Endpoint {
         method: "GET",
+        path: "/v1/taxonomy-hierarchy-strategies",
+        group: "Lookups",
+        summary: "The ready-made taxonomy hierarchy strategies: a name and a sentence for each.",
+        body: "",
+    },
+    Endpoint {
+        method: "POST",
+        path: "/v1/taxonomy-hierarchy-strategies",
+        group: "Lookups",
+        summary: "Add a ready-made strategy to the list. Body: name and sentence.",
+        body: "{\n  \"name\": \"By location\",\n  \"sentence\": \"Terms are grouped by the place where each thing is.\"\n}",
+    },
+    Endpoint {
+        method: "GET",
         path: "/v1/limits",
         group: "Lookups",
         summary: "How long each field may be, in characters.",
@@ -447,7 +481,7 @@ pub const ENDPOINTS: &[Endpoint] = &[
 ];
 
 pub fn router(state: AppState) -> Router {
-    Router::new()
+    let mut router = Router::new()
         .route("/", get(editor))
         .route("/logo.png", get(logo))
         .route("/tutorial.md", get(tutorial_words))
@@ -456,6 +490,10 @@ pub fn router(state: AppState) -> Router {
         .route("/favicon-32.png", get(favicon_png))
         .route("/apple-touch-icon.png", get(apple_touch))
         .route("/v1/lifecycle-statuses", get(list_lifecycle_statuses))
+        .route(
+            "/v1/taxonomy-hierarchy-strategies",
+            get(list_strategy_choices).post(add_strategy_choice),
+        )
         // What the server will hold, and what it answers. The editor reads
         // both at start up so it can stop bad input early and show the API.
         .route("/v1/limits", get(limits))
@@ -490,6 +528,15 @@ pub fn router(state: AppState) -> Router {
         .route(
             "/v1/knowledge-based-systems/{system_id}/export",
             get(export_system),
+        )
+        // Put a list away without deleting it, and bring it back.
+        .route(
+            "/v1/knowledge-based-systems/{system_id}/archive",
+            post(archive_system),
+        )
+        .route(
+            "/v1/knowledge-based-systems/{system_id}/restore",
+            post(restore_system),
         )
         // Tools. The extract tool reads a document and says what it defines.
         // Its setup lives on this machine and never leaves it.
@@ -534,7 +581,20 @@ pub fn router(state: AppState) -> Router {
         .route("/k/{system_id}/t/{term_id}", get(editor))
         .route("/k/{system_id}/about", get(editor))
         .route("/k/{system_id}/r/{report_id}", get(editor))
-        .with_state(state)
+        .route("/reports", get(editor))
+        .route("/reports/{report_id}", get(editor));
+
+    // The address of a list starts with the type of the list:
+    // /taxonomies/<list>, /taxonomies/<list>/terms/<term>, and so on.
+    for kind in ["glossaries", "taxonomies", "thesauri", "skos", "ontologies"] {
+        router = router
+            .route(&format!("/{kind}/{{system_id}}"), get(editor))
+            .route(&format!("/{kind}/{{system_id}}/terms/{{term_id}}"), get(editor))
+            .route(&format!("/{kind}/{{system_id}}/about"), get(editor))
+            .route(&format!("/{kind}/{{system_id}}/import"), get(editor))
+            .route(&format!("/{kind}/{{system_id}}/reports/{{report_id}}"), get(editor));
+    }
+    router.with_state(state)
 }
 
 async fn editor() -> impl IntoResponse {
@@ -581,6 +641,7 @@ async fn limits() -> impl IntoResponse {
         "description": LIMIT_DESCRIPTION,
         "long_description": LIMIT_LONG_DESCRIPTION,
         "language": LIMIT_LANGUAGE,
+        "strategy": crate::models::LIMIT_STRATEGY,
         "word": LIMIT_WORD,
         "definition": LIMIT_DEFINITION,
         "namespace": LIMIT_NAMESPACE,
@@ -628,6 +689,28 @@ async fn list_lifecycle_statuses(
     Ok(Json(db.list_lifecycle_statuses()?))
 }
 
+#[derive(Deserialize)]
+pub struct StrategyChoiceCreate {
+    pub name: String,
+    pub sentence: String,
+}
+
+async fn list_strategy_choices(
+    State(state): State<AppState>,
+) -> Result<impl IntoResponse, ConexusError> {
+    let db = state.db.lock().expect("db lock");
+    Ok(Json(db.list_strategy_choices()?))
+}
+
+async fn add_strategy_choice(
+    State(state): State<AppState>,
+    Json(body): Json<StrategyChoiceCreate>,
+) -> Result<impl IntoResponse, ConexusError> {
+    let db = state.db.lock().expect("db lock");
+    let choice = db.add_strategy_choice(&body.name, &body.sentence)?;
+    Ok((StatusCode::CREATED, Json(choice)))
+}
+
 async fn list_systems(State(state): State<AppState>) -> Result<impl IntoResponse, ConexusError> {
     let db = state.db.lock().expect("db lock");
     Ok(Json(db.list_systems()?))
@@ -639,6 +722,19 @@ async fn create_system(
     Json(body): Json<SystemCreate>,
 ) -> Result<impl IntoResponse, ConexusError> {
     let db = state.db.lock().expect("db lock");
+    if body.system_type == crate::models::TYPE_TAXONOMY {
+        let system = db.create_taxonomy(
+            &body.name,
+            body.description.as_deref().unwrap_or(""),
+            body.glossary_id.as_deref().unwrap_or(""),
+            body.taxonomy_hierarchy_strategy.as_deref().unwrap_or(""),
+            body.lifecycle_status_id
+                .as_deref()
+                .unwrap_or(LIFECYCLE_DRAFT_ID),
+            author.as_deref(),
+        )?;
+        return Ok((StatusCode::CREATED, Json(system)));
+    }
     let system = db.create_system(
         &body.name,
         body.description.as_deref().unwrap_or(""),
@@ -667,6 +763,9 @@ async fn patch_system(
     Json(body): Json<SystemPatch>,
 ) -> Result<impl IntoResponse, ConexusError> {
     let db = state.db.lock().expect("db lock");
+    if let Some(strategy) = body.taxonomy_hierarchy_strategy.as_deref() {
+        db.set_hierarchy_strategy(&system_id, strategy, author.as_deref())?;
+    }
     Ok(Json(db.update_system(
         &system_id,
         body.name.as_deref(),
@@ -777,6 +876,27 @@ async fn promote_system(
     }
     let system = db.promote_to_skos(&system_id, &request, author.as_deref())?;
     Ok(Json(system).into_response())
+}
+
+/// Put a list away. It keeps its terms and its history, and `restore` brings
+/// it back.
+async fn archive_system(
+    State(state): State<AppState>,
+    Path(system_id): Path<String>,
+    author: Author,
+) -> Result<Json<crate::models::KnowledgeBasedSystem>, ConexusError> {
+    let db = state.db.lock().expect("db lock");
+    Ok(Json(db.set_system_archived(&system_id, true, author.as_deref())?))
+}
+
+/// Bring an archived list back.
+async fn restore_system(
+    State(state): State<AppState>,
+    Path(system_id): Path<String>,
+    author: Author,
+) -> Result<Json<crate::models::KnowledgeBasedSystem>, ConexusError> {
+    let db = state.db.lock().expect("db lock");
+    Ok(Json(db.set_system_archived(&system_id, false, author.as_deref())?))
 }
 
 /// A SKOS list as a file. Turtle is the one format, and it is

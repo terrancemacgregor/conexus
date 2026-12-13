@@ -9,7 +9,7 @@ use crate::models::{
     LIFECYCLE_DEPRECATION, LIFECYCLE_DEPRECATION_ID, LIFECYCLE_DRAFT, LIFECYCLE_DRAFT_ID,
     LIFECYCLE_PUBLISHED, LIFECYCLE_PUBLISHED_ID, LIMIT_ALT_LABEL, LIMIT_ALT_LABELS,
     LIMIT_DEFINITION, LIMIT_DESCRIPTION, LIMIT_LANGUAGE, LIMIT_LONG_DESCRIPTION, LIMIT_NAME,
-    LIMIT_NOTATION, LIMIT_WORD, OBJECT_KNOWLEDGE_BASED_SYSTEM, OBJECT_TERM,
+    LIMIT_NOTATION, LIMIT_STRATEGY, LIMIT_WORD, OBJECT_KNOWLEDGE_BASED_SYSTEM, OBJECT_TERM,
     TYPE_SKOS, TYPE_GLOSSARY, TYPE_TAXONOMY, TYPE_THESAURUS,
 };
 use crate::vocabulary::{check_concept_id, concept_id_from_word, same_label};
@@ -69,7 +69,8 @@ pub(crate) fn optional(field: &'static str, value: &str, limit: usize) -> Result
 /// The columns a knowledge system is read from, in the order
 /// `system_from_row` expects.
 const SYSTEM_COLUMNS: &str = "id, knowledge_based_system_name, description, long_description, \
-     type, supported_language, lifecycle_status_id, namespace, prefix";
+     type, supported_language, lifecycle_status_id, namespace, prefix, archived, \
+     glossary_id, taxonomy_hierarchy_strategy";
 
 fn system_from_row(row: &rusqlite::Row) -> rusqlite::Result<KnowledgeBasedSystem> {
     Ok(KnowledgeBasedSystem {
@@ -82,6 +83,9 @@ fn system_from_row(row: &rusqlite::Row) -> rusqlite::Result<KnowledgeBasedSystem
         lifecycle_status_id: row.get(6)?,
         namespace: row.get(7)?,
         prefix: row.get(8)?,
+        archived: row.get(9)?,
+        glossary_id: row.get(10)?,
+        taxonomy_hierarchy_strategy: row.get(11)?,
     })
 }
 
@@ -109,6 +113,15 @@ fn term_from_row(row: &rusqlite::Row) -> rusqlite::Result<Term> {
         alt_labels,
         parent_id: row.get(8)?,
     })
+}
+
+/// What a caller hears when it puts a term below another term in a glossary.
+fn no_tree_in_a_glossary() -> ConexusError {
+    ConexusError::Invalid(
+        "parent_id",
+        "a glossary has no tree. Make a taxonomy from the glossary, then set the parent there"
+            .into(),
+    )
 }
 
 /// A value a caller sent that may be blank. Blank means "none".
@@ -304,6 +317,120 @@ UPDATE version
             )?;
             self.conn
                 .execute("INSERT INTO schema_migrations (version) VALUES (9)", [])?;
+            current = 9;
+        }
+        if current < 10 {
+            // Archive. A person can put a list away without deleting it. No
+            // list is archived yet, so nothing that exists changes.
+            self.conn.execute_batch(
+                r#"
+ALTER TABLE knowledge_based_system ADD COLUMN archived INTEGER NOT NULL DEFAULT 0;
+"#,
+            )?;
+            self.conn
+                .execute("INSERT INTO schema_migrations (version) VALUES (10)", [])?;
+            current = 10;
+        }
+        if current < 11 {
+            // A taxonomy is its own object now. It points at a glossary, it
+            // has one sentence that says its grouping rule, and it has its
+            // own tree. So one glossary can have many taxonomies.
+            //
+            // Before this, a taxonomy was the glossary itself with a parent
+            // on its terms. Each of those lists becomes a glossary again, and
+            // its tree moves to a new taxonomy that points at it. The new
+            // taxonomy has no sentence yet. The editor asks for one.
+            let tx = self.conn.unchecked_transaction()?;
+            self.conn.execute_batch(
+                r#"
+ALTER TABLE knowledge_based_system ADD COLUMN glossary_id TEXT;
+ALTER TABLE knowledge_based_system ADD COLUMN taxonomy_hierarchy_strategy TEXT;
+CREATE TABLE taxonomy_parent (
+    taxonomy_id TEXT NOT NULL REFERENCES knowledge_based_system(id) ON DELETE CASCADE,
+    term_id TEXT NOT NULL REFERENCES term(id) ON DELETE CASCADE,
+    parent_id TEXT,
+    PRIMARY KEY (taxonomy_id, term_id)
+);
+CREATE INDEX taxonomy_parent_parent ON taxonomy_parent (taxonomy_id, parent_id);
+"#,
+            )?;
+            let old: Vec<(String, String)> = {
+                let mut stmt = self.conn.prepare(
+                    "SELECT id, knowledge_based_system_name FROM knowledge_based_system
+                     WHERE type = 'taxonomy'",
+                )?;
+                let rows = stmt.query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?;
+                rows.collect::<rusqlite::Result<_>>()?
+            };
+            for (glossary_id, name) in old {
+                let taxonomy_id = Uuid::new_v4().to_string();
+                let name: String = format!("{name} taxonomy").chars().take(LIMIT_NAME).collect();
+                self.conn.execute(
+                    "INSERT INTO knowledge_based_system
+                        (id, knowledge_based_system_name, description, long_description, type,
+                         supported_language, lifecycle_status_id, glossary_id,
+                         taxonomy_hierarchy_strategy, archived)
+                     SELECT ?1, ?2, description, '', 'taxonomy', supported_language,
+                            lifecycle_status_id, id, '', archived
+                     FROM knowledge_based_system WHERE id = ?3",
+                    params![taxonomy_id, name, glossary_id],
+                )?;
+                self.conn.execute(
+                    "INSERT INTO taxonomy_parent (taxonomy_id, term_id, parent_id)
+                     SELECT ?1, id, parent_id FROM term
+                     WHERE system_id = ?2 AND parent_id IS NOT NULL",
+                    params![taxonomy_id, glossary_id],
+                )?;
+                self.conn.execute(
+                    "UPDATE term SET parent_id = NULL WHERE system_id = ?1",
+                    params![glossary_id],
+                )?;
+                self.conn.execute(
+                    "UPDATE knowledge_based_system SET type = 'glossary' WHERE id = ?1",
+                    params![glossary_id],
+                )?;
+                for id in [&glossary_id, &taxonomy_id] {
+                    let system = self.get_system(id)?;
+                    self.record_version(
+                        id,
+                        OBJECT_KNOWLEDGE_BASED_SYSTEM,
+                        serde_json::to_string(&system)?,
+                        None,
+                    )?;
+                }
+            }
+            self.conn
+                .execute("INSERT INTO schema_migrations (version) VALUES (11)", [])?;
+            tx.commit()?;
+            current = 11;
+        }
+        if current < 12 {
+            // The ready-made taxonomy hierarchy strategies. A person selects
+            // one for a taxonomy or writes a sentence of their own, and a
+            // person can add to this list.
+            let tx = self.conn.unchecked_transaction()?;
+            self.conn.execute_batch(
+                r#"
+CREATE TABLE strategy_choice (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL UNIQUE,
+    sentence TEXT NOT NULL,
+    position INTEGER NOT NULL
+);
+"#,
+            )?;
+            for (position, (name, sentence)) in
+                crate::models::STRATEGY_CHOICES.iter().enumerate()
+            {
+                self.conn.execute(
+                    "INSERT INTO strategy_choice (id, name, sentence, position)
+                     VALUES (?1, ?2, ?3, ?4)",
+                    params![Uuid::new_v4().to_string(), name, sentence, position as i64],
+                )?;
+            }
+            self.conn
+                .execute("INSERT INTO schema_migrations (version) VALUES (12)", [])?;
+            tx.commit()?;
         }
         Ok(())
     }
@@ -477,6 +604,59 @@ FROM knowledge_based_system_version
         Ok(())
     }
 
+    /// The ready-made taxonomy hierarchy strategies, in the order they were
+    /// added.
+    pub fn list_strategy_choices(&self) -> Result<Vec<crate::models::StrategyChoice>> {
+        let mut stmt = self
+            .conn
+            .prepare("SELECT id, name, sentence FROM strategy_choice ORDER BY position")?;
+        let rows = stmt.query_map([], |row| {
+            Ok(crate::models::StrategyChoice {
+                id: row.get(0)?,
+                name: row.get(1)?,
+                sentence: row.get(2)?,
+            })
+        })?;
+        let mut out = Vec::new();
+        for row in rows {
+            out.push(row?);
+        }
+        Ok(out)
+    }
+
+    /// Add a ready-made strategy to the list. The name must be new.
+    pub fn add_strategy_choice(
+        &self,
+        name: &str,
+        sentence: &str,
+    ) -> Result<crate::models::StrategyChoice> {
+        needed("name", name, LIMIT_NAME)?;
+        needed("taxonomy hierarchy strategy", sentence, LIMIT_STRATEGY)?;
+        let id = Uuid::new_v4().to_string();
+        let insert = self.conn.execute(
+            "INSERT INTO strategy_choice (id, name, sentence, position)
+             VALUES (?1, ?2, ?3, (SELECT COALESCE(MAX(position), -1) + 1 FROM strategy_choice))",
+            params![id, name.trim(), sentence.trim()],
+        );
+        match insert {
+            Ok(_) => {}
+            Err(rusqlite::Error::SqliteFailure(info, _))
+                if info.code == rusqlite::ErrorCode::ConstraintViolation =>
+            {
+                return Err(ConexusError::Invalid(
+                    "name",
+                    "a strategy choice with this name is in the list already".into(),
+                ));
+            }
+            Err(err) => return Err(err.into()),
+        }
+        Ok(crate::models::StrategyChoice {
+            id,
+            name: name.trim().to_string(),
+            sentence: sentence.trim().to_string(),
+        })
+    }
+
     pub fn list_lifecycle_statuses(&self) -> Result<Vec<LifecycleStatus>> {
         let mut stmt = self
             .conn
@@ -517,12 +697,12 @@ FROM knowledge_based_system_version
                     .into(),
             ));
         }
-        // A taxonomy is a glossary with a tree, so it starts as a glossary too.
+        // A taxonomy needs a glossary and a strategy sentence. It has its own
+        // function, `create_taxonomy`.
         if system_type == TYPE_TAXONOMY {
             return Err(ConexusError::Invalid(
                 "type",
-                "a taxonomy is not made directly. Make a glossary, then put one term below another"
-                    .into(),
+                "a taxonomy needs a glossary and a taxonomy hierarchy strategy".into(),
             ));
         }
         let id = Uuid::new_v4().to_string();
@@ -540,6 +720,157 @@ FROM knowledge_based_system_version
             user_id,
         )?;
         Ok(system)
+    }
+
+    /// Make a taxonomy over the terms of a glossary.
+    ///
+    /// The strategy is one plain sentence that says the rule the terms are
+    /// grouped by. The taxonomy starts with a flat tree: no term has a parent.
+    /// One glossary can have many taxonomies.
+    #[allow(clippy::too_many_arguments)]
+    pub fn create_taxonomy(
+        &self,
+        name: &str,
+        description: &str,
+        glossary_id: &str,
+        strategy: &str,
+        lifecycle_status_id: &str,
+        user_id: Option<&str>,
+    ) -> Result<KnowledgeBasedSystem> {
+        needed("name", name, LIMIT_NAME)?;
+        optional("description", description, LIMIT_DESCRIPTION)?;
+        needed("taxonomy hierarchy strategy", strategy, LIMIT_STRATEGY)?;
+        let glossary = match self.get_system(glossary_id) {
+            Ok(glossary) if glossary.system_type == TYPE_GLOSSARY => glossary,
+            Ok(_) | Err(ConexusError::NotFound) => {
+                return Err(ConexusError::Invalid(
+                    "glossary_id",
+                    "a taxonomy takes its terms from a glossary. This is not a glossary".into(),
+                ))
+            }
+            Err(err) => return Err(err),
+        };
+        let id = Uuid::new_v4().to_string();
+        self.conn.execute(
+            "INSERT INTO knowledge_based_system
+                (id, knowledge_based_system_name, description, type, supported_language,
+                 lifecycle_status_id, glossary_id, taxonomy_hierarchy_strategy)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+            params![
+                id,
+                name,
+                description,
+                TYPE_TAXONOMY,
+                glossary.supported_language,
+                lifecycle_status_id,
+                glossary.id,
+                strategy.trim()
+            ],
+        )?;
+        let system = self.get_system(&id)?;
+        self.record_version(
+            &system.id,
+            OBJECT_KNOWLEDGE_BASED_SYSTEM,
+            serde_json::to_string(&system)?,
+            user_id,
+        )?;
+        Ok(system)
+    }
+
+    /// Change the sentence that says the rule a taxonomy groups its terms by.
+    pub fn set_hierarchy_strategy(
+        &self,
+        id: &str,
+        strategy: &str,
+        user_id: Option<&str>,
+    ) -> Result<KnowledgeBasedSystem> {
+        let current = self.get_system(id)?;
+        if current.system_type != TYPE_TAXONOMY {
+            return Err(ConexusError::Invalid(
+                "taxonomy_hierarchy_strategy",
+                "only a taxonomy has a taxonomy hierarchy strategy".into(),
+            ));
+        }
+        needed("taxonomy hierarchy strategy", strategy, LIMIT_STRATEGY)?;
+        self.conn.execute(
+            "UPDATE knowledge_based_system SET taxonomy_hierarchy_strategy = ?1 WHERE id = ?2",
+            params![strategy.trim(), id],
+        )?;
+        let system = self.get_system(id)?;
+        self.record_version(
+            &system.id,
+            OBJECT_KNOWLEDGE_BASED_SYSTEM,
+            serde_json::to_string(&system)?,
+            user_id,
+        )?;
+        Ok(system)
+    }
+
+    /// The taxonomies that take their terms from this glossary.
+    pub fn taxonomies_of(&self, glossary_id: &str) -> Result<Vec<KnowledgeBasedSystem>> {
+        let mut stmt = self.conn.prepare(&format!(
+            "SELECT {SYSTEM_COLUMNS} FROM knowledge_based_system
+             WHERE glossary_id = ?1 ORDER BY knowledge_based_system_name"
+        ))?;
+        let rows = stmt.query_map(params![glossary_id], system_from_row)?;
+        let mut out = Vec::new();
+        for row in rows {
+            out.push(row?);
+        }
+        Ok(out)
+    }
+
+    /// The list that was asked for, and the list its terms live in. For a
+    /// taxonomy the second one is its glossary. For every other type the two
+    /// are the same list.
+    fn home_of(&self, system_id: &str) -> Result<(KnowledgeBasedSystem, KnowledgeBasedSystem)> {
+        let asked = self.require_holds_terms(system_id)?;
+        if asked.system_type != TYPE_TAXONOMY {
+            return Ok((asked.clone(), asked));
+        }
+        let Some(glossary_id) = asked.glossary_id.clone() else {
+            return Err(ConexusError::NotGlossary);
+        };
+        let home = self.get_system(&glossary_id)?;
+        Ok((asked, home))
+    }
+
+    /// The parent of each term in the tree of one taxonomy.
+    fn tree_of(&self, taxonomy_id: &str) -> Result<std::collections::HashMap<String, String>> {
+        let mut stmt = self.conn.prepare(
+            "SELECT term_id, parent_id FROM taxonomy_parent
+             WHERE taxonomy_id = ?1 AND parent_id IS NOT NULL",
+        )?;
+        let rows = stmt.query_map(params![taxonomy_id], |row| Ok((row.get(0)?, row.get(1)?)))?;
+        let mut out = std::collections::HashMap::new();
+        for row in rows {
+            let (term_id, parent_id): (String, String) = row?;
+            out.insert(term_id, parent_id);
+        }
+        Ok(out)
+    }
+
+    /// Put a term below a parent in the tree of one taxonomy. No parent puts
+    /// the term at the top.
+    fn set_tree_parent(
+        &self,
+        taxonomy_id: &str,
+        term_id: &str,
+        parent_id: Option<&str>,
+    ) -> Result<()> {
+        match parent_id {
+            Some(parent_id) => self.conn.execute(
+                "INSERT INTO taxonomy_parent (taxonomy_id, term_id, parent_id)
+                 VALUES (?1, ?2, ?3)
+                 ON CONFLICT (taxonomy_id, term_id) DO UPDATE SET parent_id = excluded.parent_id",
+                params![taxonomy_id, term_id, parent_id],
+            )?,
+            None => self.conn.execute(
+                "DELETE FROM taxonomy_parent WHERE taxonomy_id = ?1 AND term_id = ?2",
+                params![taxonomy_id, term_id],
+            )?,
+        };
+        Ok(())
     }
 
     pub fn get_system(&self, id: &str) -> Result<KnowledgeBasedSystem> {
@@ -623,8 +954,48 @@ FROM knowledge_based_system_version
         Ok(system)
     }
 
+    /// Put a list away, or bring it back. An archived list keeps its terms
+    /// and its history: nothing is deleted. The change is a version, so the
+    /// history says who archived the list and who restored it.
+    pub fn set_system_archived(
+        &self,
+        id: &str,
+        archived: bool,
+        user_id: Option<&str>,
+    ) -> Result<KnowledgeBasedSystem> {
+        let current = self.get_system(id)?;
+        if current.archived == archived {
+            return Ok(current);
+        }
+        self.conn.execute(
+            "UPDATE knowledge_based_system SET archived = ?1 WHERE id = ?2",
+            params![archived, id],
+        )?;
+        let system = self.get_system(id)?;
+        self.record_version(
+            &system.id,
+            OBJECT_KNOWLEDGE_BASED_SYSTEM,
+            serde_json::to_string(&system)?,
+            user_id,
+        )?;
+        Ok(system)
+    }
+
     pub fn delete_system(&self, id: &str) -> Result<()> {
         self.get_system(id)?;
+        // A taxonomy cannot stand without its glossary.
+        let taxonomies = self.taxonomies_of(id)?.len();
+        if taxonomies > 0 {
+            return Err(ConexusError::Invalid(
+                "glossary",
+                format!("{taxonomies} taxonomies use this glossary. Delete them first"),
+            ));
+        }
+        self.conn.execute(
+            "DELETE FROM taxonomy_parent WHERE taxonomy_id = ?1
+                OR term_id IN (SELECT id FROM term WHERE system_id = ?1)",
+            params![id],
+        )?;
         self.conn.execute(
             "DELETE FROM version WHERE object_id = ?1 OR object_id IN (SELECT id FROM term WHERE system_id = ?1)",
             params![id],
@@ -681,7 +1052,13 @@ FROM knowledge_based_system_version
         new: &NewTerm,
         user_id: Option<&str>,
     ) -> Result<Term> {
-        let system = self.require_holds_terms(system_id)?;
+        // A term made through a taxonomy goes into the glossary of the
+        // taxonomy. The parent, if one is sent, goes into the tree of the
+        // taxonomy.
+        let (asked, system) = self.home_of(system_id)?;
+        let tree = asked.system_type == TYPE_TAXONOMY;
+        let asked_id = system_id;
+        let system_id = system.id.as_str();
         needed("word", &new.word, LIMIT_WORD)?;
         needed("definition", &new.definition, LIMIT_DEFINITION)?;
         let status = new
@@ -728,8 +1105,14 @@ FROM knowledge_based_system_version
         }
         let parent_id = filled(new.parent_id.as_deref()).map(str::to_string);
         if let Some(parent_id) = &parent_id {
-            self.check_parent(system_id, None, parent_id)?;
+            if asked.system_type == TYPE_GLOSSARY {
+                return Err(no_tree_in_a_glossary());
+            }
+            self.check_parent(asked_id, None, parent_id)?;
         }
+        // The row of the term holds a parent only where the tree is part of
+        // the list itself.
+        let row_parent = if tree { None } else { parent_id.clone() };
 
         let tx = self.conn.unchecked_transaction()?;
         let insert = self.conn.execute(
@@ -746,7 +1129,7 @@ FROM knowledge_based_system_version
                 concept_id,
                 notation,
                 serde_json::to_string(&alt_labels)?,
-                parent_id
+                row_parent
             ],
         );
         match insert {
@@ -763,47 +1146,81 @@ FROM knowledge_based_system_version
         }
         let term = self.get_term(system_id, &id)?;
         self.record_version(&term.id, OBJECT_TERM, serde_json::to_string(&term)?, user_id)?;
-        if term.parent_id.is_some() {
-            self.sync_tree_type(system_id, user_id)?;
+        if tree {
+            self.set_tree_parent(asked_id, &id, parent_id.as_deref())?;
         }
         tx.commit()?;
-        Ok(term)
+        self.get_term(asked_id, &id)
     }
 
+    /// One term of a list. Through a taxonomy, the term comes from the
+    /// glossary and shows the parent it has in that taxonomy.
     pub fn get_term(&self, system_id: &str, term_id: &str) -> Result<Term> {
+        let asked = self.get_system(system_id)?;
+        let tree = asked.system_type == TYPE_TAXONOMY;
+        let home = match (&asked.glossary_id, tree) {
+            (Some(glossary_id), true) => glossary_id.as_str(),
+            _ => system_id,
+        };
         let row = self
             .conn
             .query_row(
                 &format!("SELECT {TERM_COLUMNS} FROM term WHERE id = ?1 AND system_id = ?2"),
-                params![term_id, system_id],
+                params![term_id, home],
                 term_from_row,
             )
             .optional()?;
-        row.ok_or(ConexusError::NotFound)
+        let mut term = row.ok_or(ConexusError::NotFound)?;
+        if tree {
+            term.parent_id = self
+                .conn
+                .query_row(
+                    "SELECT parent_id FROM taxonomy_parent
+                     WHERE taxonomy_id = ?1 AND term_id = ?2",
+                    params![system_id, term_id],
+                    |row| row.get(0),
+                )
+                .optional()?
+                .flatten();
+        }
+        Ok(term)
     }
 
     pub fn get_term_by_word(&self, system_id: &str, word: &str) -> Result<Term> {
-        self.require_holds_terms(system_id)?;
-        let row = self
+        let (_, home) = self.home_of(system_id)?;
+        let id: Option<String> = self
             .conn
             .query_row(
-                &format!("SELECT {TERM_COLUMNS} FROM term WHERE system_id = ?1 AND word = ?2"),
-                params![system_id, word],
-                term_from_row,
+                "SELECT id FROM term WHERE system_id = ?1 AND word = ?2",
+                params![home.id, word],
+                |row| row.get(0),
             )
             .optional()?;
-        row.ok_or(ConexusError::NotFound)
+        self.get_term(system_id, &id.ok_or(ConexusError::NotFound)?)
     }
 
+    /// The terms of a list. A taxonomy gives the terms of its glossary, each
+    /// with the parent it has in that taxonomy.
     pub fn list_terms(&self, system_id: &str) -> Result<Vec<Term>> {
-        self.get_system(system_id)?;
+        let asked = self.get_system(system_id)?;
+        let tree = asked.system_type == TYPE_TAXONOMY;
+        let home = match (&asked.glossary_id, tree) {
+            (Some(glossary_id), true) => glossary_id.clone(),
+            _ => system_id.to_string(),
+        };
         let mut stmt = self.conn.prepare(&format!(
             "SELECT {TERM_COLUMNS} FROM term WHERE system_id = ?1 ORDER BY word"
         ))?;
-        let rows = stmt.query_map(params![system_id], term_from_row)?;
+        let rows = stmt.query_map(params![home], term_from_row)?;
         let mut out = Vec::new();
         for row in rows {
             out.push(row?);
+        }
+        if tree {
+            let parents = self.tree_of(system_id)?;
+            for term in &mut out {
+                term.parent_id = parents.get(&term.id).cloned();
+            }
         }
         Ok(out)
     }
@@ -844,8 +1261,13 @@ FROM knowledge_based_system_version
         patch: &TermPatch,
         user_id: Option<&str>,
     ) -> Result<Term> {
-        let system = self.require_holds_terms(system_id)?;
-        let current = self.get_term(system_id, term_id)?;
+        // A change made through a taxonomy changes the term in the glossary.
+        // Only the parent belongs to the taxonomy.
+        let (asked, system) = self.home_of(system_id)?;
+        let tree = asked.system_type == TYPE_TAXONOMY;
+        let asked_id = system_id;
+        let system_id = system.id.as_str();
+        let current = self.get_term(asked_id, term_id)?;
         let vocabulary = system.system_type == TYPE_SKOS;
         if let Some(value) = &patch.word {
             needed("word", value, LIMIT_WORD)?;
@@ -890,11 +1312,22 @@ FROM knowledge_based_system_version
             Some(sent) => {
                 let parent_id = filled(Some(sent)).map(str::to_string);
                 if let Some(parent_id) = &parent_id {
-                    self.check_parent(system_id, Some(term_id), parent_id)?;
+                    if asked.system_type == TYPE_GLOSSARY {
+                        return Err(no_tree_in_a_glossary());
+                    }
+                    self.check_parent(asked_id, Some(term_id), parent_id)?;
                 }
                 parent_id
             }
         };
+        let row_parent = if tree { None } else { parent_id.clone() };
+        // True when the caller sent something that changes the term itself.
+        let term_changed = !tree
+            || patch.word.is_some()
+            || patch.definition.is_some()
+            || patch.lifecycle_status_id.is_some()
+            || patch.notation.is_some()
+            || patch.alt_labels.is_some();
         let tx = self.conn.unchecked_transaction()?;
         let update = self.conn.execute(
             "UPDATE term
@@ -907,7 +1340,7 @@ FROM knowledge_based_system_version
                 lifecycle_status_id,
                 notation,
                 serde_json::to_string(&alt_labels)?,
-                parent_id,
+                row_parent,
                 term_id,
                 system_id
             ],
@@ -922,18 +1355,20 @@ FROM knowledge_based_system_version
             }
             Err(err) => return Err(err.into()),
         }
-        let term = self.get_term(system_id, term_id)?;
-        self.record_version(
-            &term.id,
-            OBJECT_TERM,
-            serde_json::to_string(&term)?,
-            user_id,
-        )?;
-        if patch.parent_id.is_some() {
-            self.sync_tree_type(system_id, user_id)?;
+        if term_changed {
+            let term = self.get_term(system_id, term_id)?;
+            self.record_version(
+                &term.id,
+                OBJECT_TERM,
+                serde_json::to_string(&term)?,
+                user_id,
+            )?;
+        }
+        if tree && patch.parent_id.is_some() {
+            self.set_tree_parent(asked_id, term_id, parent_id.as_deref())?;
         }
         tx.commit()?;
-        Ok(term)
+        self.get_term(asked_id, term_id)
     }
 
     /// Can this term go below that parent? The parent must be a term of the
@@ -979,36 +1414,6 @@ FROM knowledge_based_system_version
         Ok(())
     }
 
-    /// Keep the type of a list true to its terms. A glossary where a term has
-    /// a parent is a taxonomy. A taxonomy where no term has a parent is a
-    /// glossary again. A SKOS list keeps its type: it may have a
-    /// tree or not.
-    fn sync_tree_type(&self, system_id: &str, user_id: Option<&str>) -> Result<()> {
-        let system = self.get_system(system_id)?;
-        let with_parent: i64 = self.conn.query_row(
-            "SELECT COUNT(*) FROM term WHERE system_id = ?1 AND parent_id IS NOT NULL",
-            params![system_id],
-            |row| row.get(0),
-        )?;
-        let next = match (system.system_type.as_str(), with_parent > 0) {
-            (TYPE_GLOSSARY, true) => TYPE_TAXONOMY,
-            (TYPE_TAXONOMY, false) => TYPE_GLOSSARY,
-            _ => return Ok(()),
-        };
-        self.conn.execute(
-            "UPDATE knowledge_based_system SET type = ?1 WHERE id = ?2",
-            params![next, system_id],
-        )?;
-        let system = self.get_system(system_id)?;
-        self.record_version(
-            &system.id,
-            OBJECT_KNOWLEDGE_BASED_SYSTEM,
-            serde_json::to_string(&system)?,
-            user_id,
-        )?;
-        Ok(())
-    }
-
     /// Delete a term. The terms below it move up to its parent, or to the top
     /// of the tree if it had none. On a SKOS list its concept id stays in the
     /// list of used ids, so no other term can ever take it.
@@ -1018,10 +1423,31 @@ FROM knowledge_based_system_version
         term_id: &str,
         user_id: Option<&str>,
     ) -> Result<()> {
-        self.require_holds_terms(system_id)?;
+        let asked = self.require_holds_terms(system_id)?;
+        if asked.system_type == TYPE_TAXONOMY {
+            return Err(ConexusError::Invalid(
+                "term",
+                "a taxonomy takes its terms from a glossary. Delete the term in the glossary"
+                    .into(),
+            ));
+        }
         let term = self.get_term(system_id, term_id)?;
         let tx = self.conn.unchecked_transaction()?;
         self.record_version(&term.id, OBJECT_TERM, serde_json::to_string(&term)?, user_id)?;
+        // In each taxonomy over this list, the terms below the deleted term
+        // move up to its parent there, or to the top.
+        self.conn.execute(
+            "UPDATE taxonomy_parent
+             SET parent_id = (SELECT up.parent_id FROM taxonomy_parent up
+                              WHERE up.taxonomy_id = taxonomy_parent.taxonomy_id
+                                AND up.term_id = ?1)
+             WHERE parent_id = ?1",
+            params![term_id],
+        )?;
+        self.conn.execute(
+            "DELETE FROM taxonomy_parent WHERE term_id = ?1 OR parent_id IS NULL",
+            params![term_id],
+        )?;
         self.conn.execute(
             "UPDATE term SET parent_id = ?1 WHERE system_id = ?2 AND parent_id = ?3",
             params![term.parent_id, system_id, term_id],
@@ -1030,7 +1456,6 @@ FROM knowledge_based_system_version
             "DELETE FROM term WHERE id = ?1 AND system_id = ?2",
             params![term_id, system_id],
         )?;
-        self.sync_tree_type(system_id, user_id)?;
         tx.commit()?;
         Ok(())
     }

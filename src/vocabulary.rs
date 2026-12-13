@@ -185,9 +185,15 @@ impl Conexus {
         if system.system_type == TYPE_SKOS {
             return Err(ConexusError::AlreadyPromoted);
         }
-        // A taxonomy is a glossary with a tree. It is promoted the same way,
-        // and it keeps its tree.
-        if system.system_type != TYPE_GLOSSARY && system.system_type != TYPE_TAXONOMY {
+        // A taxonomy is a tree over a glossary. The glossary holds the terms,
+        // so the glossary is the list that is promoted.
+        if system.system_type == TYPE_TAXONOMY {
+            return Err(ConexusError::Invalid(
+                "type",
+                "a taxonomy is not promoted. Promote the glossary it takes its terms from".into(),
+            ));
+        }
+        if system.system_type != TYPE_GLOSSARY {
             return Err(ConexusError::NotGlossary);
         }
 

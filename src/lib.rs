@@ -38,7 +38,7 @@ mod tests {
     #[test]
     fn creates_database_and_schema() {
         let (conexus, _dir) = open_temp();
-        assert_eq!(conexus.schema_version().unwrap(), 9);
+        assert_eq!(conexus.schema_version().unwrap(), 12);
         let statuses = conexus.list_lifecycle_statuses().unwrap();
         let names: Vec<_> = statuses
             .iter()
@@ -192,7 +192,36 @@ mod tests {
         let conexus = Conexus::open_path(&path).unwrap();
         conexus.seed_lookups().unwrap();
         assert!(path.exists());
-        assert_eq!(conexus.schema_version().unwrap(), 9);
+        assert_eq!(conexus.schema_version().unwrap(), 12);
+    }
+
+    /// An archived list is not deleted. It keeps its terms, and a restore
+    /// brings it back as it was.
+    #[test]
+    fn an_archived_list_keeps_its_terms_and_can_be_restored() {
+        let dir = tempfile::tempdir().unwrap();
+        let conexus = Conexus::open_path(dir.path().join("t.sqlite")).unwrap();
+        conexus.seed_lookups().unwrap();
+        let list = conexus
+            .create_system("Car parts", "", TYPE_GLOSSARY, "en", LIFECYCLE_DRAFT_ID, Some("tester"))
+            .unwrap();
+        conexus
+            .create_term(&list.id, "Tire", "The rubber ring on a wheel.", LIFECYCLE_DRAFT_ID, Some("tester"))
+            .unwrap();
+        assert!(!list.archived);
+
+        let away = conexus
+            .set_system_archived(&list.id, true, Some("tester"))
+            .unwrap();
+        assert!(away.archived);
+        assert!(conexus.get_system(&list.id).unwrap().archived);
+        assert_eq!(conexus.list_terms(&list.id).unwrap().len(), 1);
+
+        let back = conexus
+            .set_system_archived(&list.id, false, Some("tester"))
+            .unwrap();
+        assert!(!back.archived);
+        assert_eq!(conexus.list_terms(&list.id).unwrap().len(), 1);
     }
 
     /// A database from before the glossary got its name holds the old type
@@ -216,6 +245,11 @@ UPDATE knowledge_based_system SET type = 'terms-list';
 UPDATE version SET state_json = replace(state_json, '"type":"glossary"', '"type":"terms-list"');
 DROP INDEX term_parent_id;
 ALTER TABLE term DROP COLUMN parent_id;
+ALTER TABLE knowledge_based_system DROP COLUMN archived;
+DROP TABLE taxonomy_parent;
+DROP TABLE strategy_choice;
+ALTER TABLE knowledge_based_system DROP COLUMN glossary_id;
+ALTER TABLE knowledge_based_system DROP COLUMN taxonomy_hierarchy_strategy;
 DELETE FROM schema_migrations WHERE version >= 7;
 "#,
                 )
@@ -223,7 +257,7 @@ DELETE FROM schema_migrations WHERE version >= 7;
             system.id
         };
         let conexus = Conexus::open_path(&path).unwrap();
-        assert_eq!(conexus.schema_version().unwrap(), 9);
+        assert_eq!(conexus.schema_version().unwrap(), 12);
         assert_eq!(conexus.get_system(&id).unwrap().system_type, TYPE_GLOSSARY);
         let versions = conexus.list_versions(&id).unwrap();
         assert!(!versions.is_empty());
@@ -261,14 +295,19 @@ DELETE FROM schema_migrations WHERE version >= 7;
                     r#"
 UPDATE knowledge_based_system SET type = 'controlled-vocabulary';
 UPDATE version SET state_json = replace(state_json, '"type":"skos"', '"type":"controlled-vocabulary"');
-DELETE FROM schema_migrations WHERE version = 9;
+ALTER TABLE knowledge_based_system DROP COLUMN archived;
+DROP TABLE taxonomy_parent;
+DROP TABLE strategy_choice;
+ALTER TABLE knowledge_based_system DROP COLUMN glossary_id;
+ALTER TABLE knowledge_based_system DROP COLUMN taxonomy_hierarchy_strategy;
+DELETE FROM schema_migrations WHERE version >= 9;
 "#,
                 )
                 .unwrap();
             system.id
         };
         let conexus = Conexus::open_path(&path).unwrap();
-        assert_eq!(conexus.schema_version().unwrap(), 9);
+        assert_eq!(conexus.schema_version().unwrap(), 12);
         assert_eq!(conexus.get_system(&id).unwrap().system_type, TYPE_SKOS);
         let versions = conexus.list_versions(&id).unwrap();
         assert!(versions.iter().all(|v| !v.state_json.contains("controlled-vocabulary")));
@@ -325,59 +364,183 @@ DELETE FROM schema_migrations WHERE version = 9;
         assert_eq!(named.alt_labels, vec!["Automobile".to_string()]);
     }
 
-    /// A glossary becomes a taxonomy when the first term gets a parent, and
-    /// goes back to a glossary when the last parent is taken off.
+    /// A taxonomy is its own object. It points at a glossary, it has one
+    /// sentence that says its grouping rule, and it has its own tree. One
+    /// glossary can have many taxonomies.
     #[test]
-    fn a_parent_makes_a_glossary_a_taxonomy_and_back() {
+    fn one_glossary_has_many_taxonomies_each_with_its_own_tree() {
         use crate::models::{TermPatch, TYPE_TAXONOMY};
         let (conexus, _dir) = open_temp();
-        let system = conexus
+        let glossary = conexus
             .create_system("Car parts", "", TYPE_GLOSSARY, "en", LIFECYCLE_DRAFT_ID, None)
             .unwrap();
-        let car = conexus
-            .create_term(&system.id, "Car", "A road vehicle.", LIFECYCLE_DRAFT_ID, None)
-            .unwrap();
-        let engine = conexus
-            .create_term(&system.id, "Engine", "Makes the power.", LIFECYCLE_DRAFT_ID, None)
-            .unwrap();
-        let piston = conexus
-            .create_term(&system.id, "Piston", "Moves in the engine.", LIFECYCLE_DRAFT_ID, None)
-            .unwrap();
-        let below = |term: &str, parent: &str| {
+        let term = |word: &str| {
+            conexus
+                .create_term(&glossary.id, word, "A part.", LIFECYCLE_DRAFT_ID, None)
+                .unwrap()
+        };
+        let (car, engine, piston) = (term("Car"), term("Engine"), term("Piston"));
+        let below = |list: &str, term: &str, parent: &str| {
             conexus.update_term_with(
-                &system.id,
+                list,
                 term,
                 &TermPatch { parent_id: Some(parent.to_string()), ..TermPatch::default() },
                 None,
             )
         };
 
-        let moved = below(&engine.id, &car.id).unwrap();
+        // A glossary has no tree, and it stays a glossary.
+        assert!(below(&glossary.id, &engine.id, &car.id).is_err());
+        assert_eq!(conexus.get_system(&glossary.id).unwrap().system_type, TYPE_GLOSSARY);
+
+        // A taxonomy needs a glossary and a strategy sentence.
+        let make = |name: &str, glossary_id: &str, strategy: &str| {
+            conexus.create_taxonomy(name, "", glossary_id, strategy, LIFECYCLE_DRAFT_ID, None)
+        };
+        assert!(make("No rule", &glossary.id, " ").is_err());
+        assert!(make("No glossary", "no-such-list", "Terms are grouped by function.").is_err());
+        assert!(conexus
+            .create_system("Direct", "", TYPE_TAXONOMY, "en", LIFECYCLE_DRAFT_ID, None)
+            .is_err());
+        let by_function = make(
+            "By function",
+            &glossary.id,
+            "Terms are grouped by the function they do in the finished car.",
+        )
+        .unwrap();
+        let by_size = make("By size", &glossary.id, "Terms are grouped by size.").unwrap();
+        assert_eq!(by_function.system_type, TYPE_TAXONOMY);
+        assert_eq!(by_function.glossary_id.as_deref(), Some(glossary.id.as_str()));
+        assert_eq!(
+            by_function.taxonomy_hierarchy_strategy.as_deref(),
+            Some("Terms are grouped by the function they do in the finished car.")
+        );
+        assert_eq!(conexus.taxonomies_of(&glossary.id).unwrap().len(), 2);
+
+        // Each taxonomy shows the terms of the glossary, with its own tree.
+        let moved = below(&by_function.id, &engine.id, &car.id).unwrap();
         assert_eq!(moved.parent_id.as_deref(), Some(car.id.as_str()));
-        assert_eq!(conexus.get_system(&system.id).unwrap().system_type, TYPE_TAXONOMY);
-        below(&piston.id, &engine.id).unwrap();
+        assert_eq!(moved.system_id, glossary.id);
+        below(&by_function.id, &piston.id, &engine.id).unwrap();
+        below(&by_size.id, &car.id, &piston.id).unwrap();
+        let parent_in = |list: &str, term: &str| conexus.get_term(list, term).unwrap().parent_id;
+        assert_eq!(parent_in(&by_function.id, &piston.id), Some(engine.id.clone()));
+        assert_eq!(parent_in(&by_size.id, &piston.id), None);
+        assert_eq!(parent_in(&by_size.id, &car.id), Some(piston.id.clone()));
+        assert_eq!(parent_in(&glossary.id, &piston.id), None);
+        assert_eq!(conexus.list_terms(&by_function.id).unwrap().len(), 3);
 
         // No circle, no term below itself, no parent from nowhere.
-        assert!(below(&car.id, &piston.id).is_err());
-        assert!(below(&car.id, &car.id).is_err());
-        assert!(below(&car.id, "no-such-term").is_err());
+        assert!(below(&by_function.id, &car.id, &piston.id).is_err());
+        assert!(below(&by_function.id, &car.id, &car.id).is_err());
+        assert!(below(&by_function.id, &car.id, "no-such-term").is_err());
 
-        // A deleted term gives its children to its own parent.
-        conexus.delete_term(&system.id, &engine.id, None).unwrap();
-        let piston = conexus.get_term(&system.id, &piston.id).unwrap();
-        assert_eq!(piston.parent_id.as_deref(), Some(car.id.as_str()));
-        assert_eq!(conexus.get_system(&system.id).unwrap().system_type, TYPE_TAXONOMY);
+        // The definition stays in one place. A change made through a
+        // taxonomy changes the term in the glossary.
+        conexus
+            .update_term(&by_size.id, &car.id, None, Some("A road vehicle."), None, None)
+            .unwrap();
+        assert_eq!(conexus.get_term(&glossary.id, &car.id).unwrap().definition, "A road vehicle.");
 
-        // Blank takes the parent off. The last one off makes a glossary again.
-        below(&piston.id, "").unwrap();
-        assert_eq!(conexus.get_system(&system.id).unwrap().system_type, TYPE_GLOSSARY);
+        // A term is deleted in the glossary, not in a taxonomy. Its children
+        // in each tree move up to its parent there.
+        assert!(conexus.delete_term(&by_function.id, &engine.id, None).is_err());
+        conexus.delete_term(&glossary.id, &engine.id, None).unwrap();
+        assert_eq!(parent_in(&by_function.id, &piston.id), Some(car.id.clone()));
+        assert_eq!(conexus.list_terms(&by_size.id).unwrap().len(), 2);
+
+        // Blank takes the parent off.
+        below(&by_function.id, &piston.id, "").unwrap();
+        assert_eq!(parent_in(&by_function.id, &piston.id), None);
+
+        // The list of ready-made strategies starts with five. A person adds
+        // to it. A name is used one time only.
+        assert_eq!(conexus.list_strategy_choices().unwrap().len(), 5);
+        conexus
+            .add_strategy_choice("By location", "Terms are grouped by the place of each thing.")
+            .unwrap();
+        assert!(conexus.add_strategy_choice("By location", "A second rule.").is_err());
+        assert!(conexus.add_strategy_choice("No rule", " ").is_err());
+        let choices = conexus.list_strategy_choices().unwrap();
+        assert_eq!(choices.len(), 6);
+        assert_eq!(choices[5].name, "By location");
+
+        // The strategy can change. It cannot be blank.
+        assert!(conexus.set_hierarchy_strategy(&by_size.id, "", None).is_err());
+        assert!(conexus.set_hierarchy_strategy(&glossary.id, "A rule.", None).is_err());
+        let changed = conexus
+            .set_hierarchy_strategy(&by_size.id, "Terms are grouped by weight.", None)
+            .unwrap();
+        assert_eq!(
+            changed.taxonomy_hierarchy_strategy.as_deref(),
+            Some("Terms are grouped by weight.")
+        );
+
+        // A glossary with taxonomies is not deleted. A taxonomy is.
+        assert!(conexus.delete_system(&glossary.id).is_err());
+        conexus.delete_system(&by_size.id).unwrap();
+        conexus.delete_system(&by_function.id).unwrap();
+        conexus.delete_system(&glossary.id).unwrap();
     }
 
-    /// A taxonomy is promoted the same way a glossary is. The tree stays, and
-    /// the SKOS file names the parent as the broader concept.
+    /// A database from before a taxonomy was its own object holds a taxonomy
+    /// as a list with a parent on its terms. Opening it makes that list a
+    /// glossary again, and moves the tree to a new taxonomy over it.
     #[test]
-    fn a_promoted_taxonomy_keeps_its_tree() {
-        use crate::models::{NewTerm, PromotionRequest, TYPE_SKOS, TYPE_TAXONOMY};
+    fn an_old_taxonomy_becomes_a_glossary_and_a_taxonomy_when_a_database_opens() {
+        use crate::models::TYPE_TAXONOMY;
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("old.sqlite");
+        let (id, car, engine) = {
+            let conexus = Conexus::open_path(&path).unwrap();
+            conexus.seed_lookups().unwrap();
+            let system = conexus
+                .create_system("Car parts", "", TYPE_GLOSSARY, "en", LIFECYCLE_DRAFT_ID, None)
+                .unwrap();
+            let car = conexus
+                .create_term(&system.id, "Car", "A road vehicle.", LIFECYCLE_DRAFT_ID, None)
+                .unwrap();
+            let engine = conexus
+                .create_term(&system.id, "Engine", "Makes the power.", LIFECYCLE_DRAFT_ID, None)
+                .unwrap();
+            // Put the database back to how it was before the change.
+            conexus
+                .conn
+                .execute_batch(&format!(
+                    r#"
+UPDATE knowledge_based_system SET type = 'taxonomy';
+UPDATE term SET parent_id = '{}' WHERE id = '{}';
+DROP TABLE taxonomy_parent;
+DROP TABLE strategy_choice;
+ALTER TABLE knowledge_based_system DROP COLUMN glossary_id;
+ALTER TABLE knowledge_based_system DROP COLUMN taxonomy_hierarchy_strategy;
+DELETE FROM schema_migrations WHERE version >= 11;
+"#,
+                    car.id, engine.id
+                ))
+                .unwrap();
+            (system.id, car.id, engine.id)
+        };
+        let conexus = Conexus::open_path(&path).unwrap();
+        assert_eq!(conexus.schema_version().unwrap(), 12);
+        assert_eq!(conexus.get_system(&id).unwrap().system_type, TYPE_GLOSSARY);
+        assert_eq!(conexus.get_term(&id, &engine).unwrap().parent_id, None);
+        let taxonomies = conexus.taxonomies_of(&id).unwrap();
+        assert_eq!(taxonomies.len(), 1);
+        assert_eq!(taxonomies[0].system_type, TYPE_TAXONOMY);
+        assert_eq!(taxonomies[0].knowledge_based_system_name, "Car parts taxonomy");
+        assert_eq!(
+            conexus.get_term(&taxonomies[0].id, &engine).unwrap().parent_id,
+            Some(car)
+        );
+    }
+
+    /// A SKOS list has its tree in the list itself. The SKOS file names the
+    /// parent as the broader concept. A taxonomy is not promoted: its
+    /// glossary is.
+    #[test]
+    fn a_skos_list_keeps_its_tree() {
+        use crate::models::{NewTerm, PromotionRequest, TYPE_SKOS};
         let (conexus, _dir) = open_temp();
         let system = conexus
             .create_system("Car parts", "", TYPE_GLOSSARY, "en", LIFECYCLE_DRAFT_ID, None)
@@ -385,6 +548,18 @@ DELETE FROM schema_migrations WHERE version = 9;
         let car = conexus
             .create_term(&system.id, "Car", "A road vehicle.", LIFECYCLE_DRAFT_ID, None)
             .unwrap();
+        let request = PromotionRequest {
+            namespace: "https://example.com/vocab/car/".into(),
+            prefix: "car".into(),
+            ..PromotionRequest::default()
+        };
+        let taxonomy = conexus
+            .create_taxonomy("By use", "", &system.id, "Terms are grouped by use.", LIFECYCLE_DRAFT_ID, None)
+            .unwrap();
+        assert!(conexus.promote_to_skos(&taxonomy.id, &request, None).is_err());
+
+        let promoted = conexus.promote_to_skos(&system.id, &request, None).unwrap();
+        assert_eq!(promoted.system_type, TYPE_SKOS);
         conexus
             .create_term_with(
                 &system.id,
@@ -397,23 +572,6 @@ DELETE FROM schema_migrations WHERE version = 9;
                 None,
             )
             .unwrap();
-        assert_eq!(conexus.get_system(&system.id).unwrap().system_type, TYPE_TAXONOMY);
-        assert!(conexus
-            .create_system("Direct", "", TYPE_TAXONOMY, "en", LIFECYCLE_DRAFT_ID, None)
-            .is_err());
-
-        let promoted = conexus
-            .promote_to_skos(
-                &system.id,
-                &PromotionRequest {
-                    namespace: "https://example.com/vocab/car/".into(),
-                    prefix: "car".into(),
-                    ..PromotionRequest::default()
-                },
-                None,
-            )
-            .unwrap();
-        assert_eq!(promoted.system_type, TYPE_SKOS);
         let turtle = conexus.export_turtle(&system.id).unwrap();
         assert!(turtle.contains("skos:broader car:car"), "{turtle}");
         assert!(turtle.contains("skos:hasTopConcept car:car .") || turtle.contains("skos:hasTopConcept car:car\n"), "{turtle}");

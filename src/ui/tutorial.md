@@ -10,7 +10,7 @@ How the file works:
 - `title:` is the heading of the card.
 - `do:` is the line that tells the person what to click or type.
 - `help:` is the text on the button that does the step for the person.
-- `button:` is the text on the main button of the start window.
+- `button:` is the text on the main button of the start page.
 - Every other line is a paragraph. Put an empty line between paragraphs.
 - Text above the first `## ` line, such as this text, is not shown.
 
@@ -144,7 +144,7 @@ For one of your glossaries, do the same steps:
 
 4. Click Promote.
 
-To delete the practice list, click the three dots at the top right, then Delete this system.
+To delete the practice list, click the three dots at the top right, then Delete this SKOS list.
 
 ## paused
 title: The tutorial is paused

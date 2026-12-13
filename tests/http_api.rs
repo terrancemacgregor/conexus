@@ -561,7 +561,10 @@ async fn http_states_and_holds_field_limits() {
         .all(|e| !e["summary"].as_str().unwrap().is_empty()));
 
     // Every documentation address serves the editor, old names included.
-    for path in ["/docs", "/docs/api", "/docs/glossary", "/terms", "/terms/tire", "/docs/brand-kit", "/docs/brand-characters", "/docs/character-term", "/help", "/api"] {
+    for path in ["/docs", "/docs/api", "/docs/glossary", "/terms", "/terms/tire", "/terms/4f2a91c7",
+        "/glossaries/87b63c8d", "/taxonomies/87b63c8d", "/taxonomies/87b63c8d/terms/4f2a91c7",
+        "/thesauri/87b63c8d/about", "/skos/87b63c8d/import", "/ontologies/87b63c8d",
+        "/taxonomies/87b63c8d/reports/terms", "/reports", "/reports/terms", "/docs/brand-kit", "/docs/brand-characters", "/docs/character-term", "/help", "/api"] {
         let page = app
             .clone()
             .oneshot(Request::get(path).body(Body::empty()).unwrap())
@@ -803,6 +806,90 @@ async fn the_model_setup_cannot_be_changed_over_http() {
     assert_eq!(body_json(after).await["model"], "grok-4.5");
 }
 
+/// Archive puts a list away and restore brings it back. Nothing is deleted:
+/// the terms are still there, and the list is still in the answer with its
+/// archived flag.
+#[tokio::test]
+async fn http_archives_and_restores_a_list() {
+    let dir = tempfile::tempdir().unwrap();
+    let db = Conexus::open_path(dir.path().join("t.sqlite")).unwrap();
+    db.seed_lookups().unwrap();
+    let app = router(AppState {
+        db: Arc::new(Mutex::new(db)),
+        project_name: "Test".into(),
+    });
+
+    let created = app
+        .clone()
+        .oneshot(
+            Request::post("/v1/knowledge-based-systems")
+                .header("content-type", "application/json")
+                .body(Body::from(json!({"name":"Car parts","type":"glossary"}).to_string()))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    let system = body_json(created).await;
+    assert_eq!(system["archived"], false);
+    let system_id = system["id"].as_str().unwrap().to_string();
+    let added = app
+        .clone()
+        .oneshot(
+            Request::post(format!("/v1/knowledge-based-systems/{system_id}/items"))
+                .header("content-type", "application/json")
+                .body(Body::from(
+                    json!({"word":"Tire","definition":"The rubber ring on a wheel."}).to_string(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(added.status(), StatusCode::CREATED);
+
+    for (step, expected) in [("archive", true), ("restore", false)] {
+        let res = app
+            .clone()
+            .oneshot(
+                Request::post(format!("/v1/knowledge-based-systems/{system_id}/{step}"))
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(res.status(), StatusCode::OK);
+        assert_eq!(body_json(res).await["archived"], expected);
+
+        let listed = app
+            .clone()
+            .oneshot(Request::get("/v1/knowledge-based-systems").body(Body::empty()).unwrap())
+            .await
+            .unwrap();
+        let listed = body_json(listed).await;
+        assert_eq!(listed[0]["archived"], expected, "the list is still in the answer");
+
+        let items = app
+            .clone()
+            .oneshot(
+                Request::get(format!("/v1/knowledge-based-systems/{system_id}/items"))
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(body_json(items).await.as_array().unwrap().len(), 1);
+    }
+
+    let missing = app
+        .oneshot(
+            Request::post("/v1/knowledge-based-systems/nope/archive")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(missing.status(), StatusCode::NOT_FOUND);
+}
+
 /// A model running on this machine wants no key, and asking for one used to
 /// turn every local model away before it was ever tried.
 #[test]
@@ -925,4 +1012,134 @@ fn forgetting_a_key_takes_it_out_of_the_file() {
 
 fn find(haystack: &[u8], needle: &[u8]) -> bool {
     haystack.windows(needle.len()).any(|slice| slice == needle)
+}
+
+/// A taxonomy is made from a glossary with a strategy sentence. It shows the
+/// terms of the glossary with its own tree, and the list of ready-made
+/// strategies can grow.
+#[tokio::test]
+async fn http_makes_a_taxonomy_over_a_glossary() {
+    let dir = tempfile::tempdir().unwrap();
+    let db = Conexus::open_path(dir.path().join("t.sqlite")).unwrap();
+    db.seed_lookups().unwrap();
+    let app = router(AppState {
+        db: Arc::new(Mutex::new(db)),
+        project_name: "Test".into(),
+    });
+    let send = |method: &str, path: String, body: Value| {
+        let app = app.clone();
+        let request = Request::builder()
+            .method(method)
+            .uri(path)
+            .header("content-type", "application/json")
+            .body(Body::from(body.to_string()))
+            .unwrap();
+        async move { app.oneshot(request).await.unwrap() }
+    };
+    let systems = "/v1/knowledge-based-systems".to_string();
+
+    let glossary = body_json(
+        send("POST", systems.clone(), json!({"name":"Car parts","type":"glossary"})).await,
+    )
+    .await;
+    let glossary_id = glossary["id"].as_str().unwrap().to_string();
+    let mut ids = Vec::new();
+    for word in ["Car", "Engine"] {
+        let term = body_json(
+            send(
+                "POST",
+                format!("{systems}/{glossary_id}/items"),
+                json!({"word": word, "definition": "A part."}),
+            )
+            .await,
+        )
+        .await;
+        ids.push(term["id"].as_str().unwrap().to_string());
+    }
+
+    // A glossary has no tree.
+    let refused = send(
+        "PATCH",
+        format!("{systems}/{glossary_id}/items/{}", ids[1]),
+        json!({"parent_id": ids[0]}),
+    )
+    .await;
+    assert_eq!(refused.status(), StatusCode::BAD_REQUEST);
+
+    // A taxonomy needs a glossary and a strategy.
+    let no_rule = send(
+        "POST",
+        systems.clone(),
+        json!({"name":"By function","type":"taxonomy","glossary_id": glossary_id}),
+    )
+    .await;
+    assert_eq!(no_rule.status(), StatusCode::BAD_REQUEST);
+
+    let choices = body_json(
+        send("GET", "/v1/taxonomy-hierarchy-strategies".into(), json!({})).await,
+    )
+    .await;
+    assert_eq!(choices.as_array().unwrap().len(), 5);
+    let sentence = choices[0]["sentence"].as_str().unwrap().to_string();
+    let added = send(
+        "POST",
+        "/v1/taxonomy-hierarchy-strategies".into(),
+        json!({"name":"By location","sentence":"Terms are grouped by the place of each thing."}),
+    )
+    .await;
+    assert_eq!(added.status(), StatusCode::CREATED);
+
+    let made = send(
+        "POST",
+        systems.clone(),
+        json!({
+            "name": "By function",
+            "type": "taxonomy",
+            "glossary_id": glossary_id,
+            "taxonomy_hierarchy_strategy": sentence,
+        }),
+    )
+    .await;
+    assert_eq!(made.status(), StatusCode::CREATED);
+    let taxonomy = body_json(made).await;
+    assert_eq!(taxonomy["type"], "taxonomy");
+    assert_eq!(taxonomy["glossary_id"], glossary_id.as_str());
+    assert_eq!(taxonomy["taxonomy_hierarchy_strategy"], sentence.as_str());
+    let taxonomy_id = taxonomy["id"].as_str().unwrap().to_string();
+
+    let moved = send(
+        "PATCH",
+        format!("{systems}/{taxonomy_id}/items/{}", ids[1]),
+        json!({"parent_id": ids[0]}),
+    )
+    .await;
+    assert_eq!(moved.status(), StatusCode::OK);
+    assert_eq!(body_json(moved).await["parent_id"], ids[0].as_str());
+
+    // The tree is in the taxonomy. The glossary stays flat.
+    let in_glossary = body_json(
+        send("GET", format!("{systems}/{glossary_id}/items/{}", ids[1]), json!({})).await,
+    )
+    .await;
+    assert!(in_glossary["parent_id"].is_null());
+    let listed = body_json(
+        send("GET", format!("{systems}/{taxonomy_id}/items"), json!({})).await,
+    )
+    .await;
+    assert_eq!(listed.as_array().unwrap().len(), 2);
+
+    let changed = body_json(
+        send(
+            "PATCH",
+            format!("{systems}/{taxonomy_id}"),
+            json!({"taxonomy_hierarchy_strategy": "Terms are grouped by size."}),
+        )
+        .await,
+    )
+    .await;
+    assert_eq!(changed["taxonomy_hierarchy_strategy"], "Terms are grouped by size.");
+
+    // A glossary that a taxonomy uses is not deleted.
+    let kept = send("DELETE", format!("{systems}/{glossary_id}"), json!({})).await;
+    assert_eq!(kept.status(), StatusCode::BAD_REQUEST);
 }

@@ -27,10 +27,11 @@ pub fn current_type_id(system_type: &str) -> &str {
 /// only read it. It follows W3C SKOS.
 pub const TYPE_SKOS: &str = "skos";
 
-/// A glossary where at least one term has a parent. Nobody makes a taxonomy
-/// directly and nobody promotes to one. A glossary becomes a taxonomy when the
-/// first term gets a parent, and goes back to a glossary when the last parent
-/// is taken off.
+/// A tree over the terms of one glossary. A taxonomy is its own object. It
+/// holds three things: the glossary it takes its terms from, one plain
+/// sentence that says the rule the terms are grouped by, and the tree. One
+/// glossary can have many taxonomies. Each one has its own sentence and its
+/// own tree, and the definitions stay in the glossary.
 pub const TYPE_TAXONOMY: &str = "taxonomy";
 
 /// A list of terms that also holds the other words people use for each term,
@@ -68,6 +69,9 @@ pub const LIMIT_DESCRIPTION: usize = 240;
 /// anybody wants to write. This number is a backstop against a runaway paste,
 /// not a writing limit: it is about 40 pages of prose.
 pub const LIMIT_LONG_DESCRIPTION: usize = 100_000;
+/// The taxonomy hierarchy strategy: one plain sentence that says the rule a
+/// taxonomy groups its terms by.
+pub const LIMIT_STRATEGY: usize = 240;
 pub const LIMIT_LANGUAGE: usize = 32;
 pub const LIMIT_WORD: usize = 120;
 pub const LIMIT_DEFINITION: usize = 4000;
@@ -101,6 +105,26 @@ pub struct LifecycleStatus {
     pub lifecycle_status_name: String,
 }
 
+/// One ready-made taxonomy hierarchy strategy. A person can select one for a
+/// taxonomy, or write a sentence of their own. A person can add to the list.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct StrategyChoice {
+    pub id: String,
+    /// The short name on the button, such as "By function".
+    pub name: String,
+    /// The plain sentence that says the grouping rule.
+    pub sentence: String,
+}
+
+/// The choices a new database starts with: a name and a sentence for each.
+pub const STRATEGY_CHOICES: [(&str, &str); 5] = [
+    ("By function", "Terms are grouped by the function each thing does."),
+    ("By material", "Terms are grouped by the material each thing is made of."),
+    ("By form", "Terms are grouped by the shape or the structure of each thing."),
+    ("By process", "Terms are grouped by how each thing is made or used."),
+    ("By audience", "Terms are grouped by the people who use each thing."),
+];
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct KnowledgeBasedSystem {
     pub id: String,
@@ -127,6 +151,17 @@ pub struct KnowledgeBasedSystem {
     /// Turtle. A glossary has none.
     #[serde(default)]
     pub prefix: Option<String>,
+    /// True when a person put the list away. An archived list keeps its terms
+    /// and its history. It is not deleted, and a person can restore it.
+    #[serde(default)]
+    pub archived: bool,
+    /// The glossary a taxonomy takes its terms from. Only a taxonomy has one.
+    #[serde(default)]
+    pub glossary_id: Option<String>,
+    /// One plain sentence that says the rule a taxonomy groups its terms by.
+    /// Only a taxonomy has one.
+    #[serde(default)]
+    pub taxonomy_hierarchy_strategy: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -150,7 +185,8 @@ pub struct Term {
     #[serde(default)]
     pub alt_labels: Vec<String>,
     /// The term this one sits below in the tree, if it has one. The parent is
-    /// a term in the same list.
+    /// a term in the same list. A term read through a taxonomy shows the
+    /// parent it has in that taxonomy. A term in a glossary has none.
     #[serde(default)]
     pub parent_id: Option<String>,
 }

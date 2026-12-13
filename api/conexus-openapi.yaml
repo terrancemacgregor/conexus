@@ -44,15 +44,28 @@ paths:
                   type: string
                   example: glossary
                   description: >
-                    glossary or thesaurus. The old id, terms-list, is still accepted
-                    and makes a glossary. A SKOS list is made by
-                    promotion, so this type is refused with 400.
+                    glossary, taxonomy or thesaurus. The old id, terms-list, is
+                    still accepted and makes a glossary. A taxonomy also needs
+                    glossary_id and taxonomy_hierarchy_strategy. A SKOS list is
+                    made by promotion, so this type is refused with 400.
                 supported_language: { type: string, maxLength: 32, example: en }
                 lifecycle_status_id: { type: string }
+                glossary_id:
+                  type: string
+                  description: >
+                    For a taxonomy only. The glossary the taxonomy takes its
+                    terms from. One glossary can have many taxonomies.
+                taxonomy_hierarchy_strategy:
+                  type: string
+                  maxLength: 240
+                  example: Terms are grouped by the function each thing does.
+                  description: >
+                    For a taxonomy only. One plain sentence that says the rule
+                    the terms are grouped by.
       responses:
         "201":
           description: Created
-        "400": { description: "A field is blank or longer than its limit, or the type is skos" }
+        "400": { description: "A field is blank or longer than its limit, the type is skos, or a taxonomy has no glossary or no strategy" }
 
   /v1/knowledge-based-systems/{systemId}:
     parameters:
@@ -88,15 +101,60 @@ paths:
                     from the X-Conexus-User header.
                 supported_language: { type: string, maxLength: 32 }
                 lifecycle_status_id: { type: string }
+                taxonomy_hierarchy_strategy:
+                  type: string
+                  maxLength: 240
+                  description: Only a taxonomy has one. It cannot be blank.
       responses:
         "200": { description: Updated }
         "400": { description: A field is blank or longer than its limit }
         "404": { description: Not found }
     delete:
       summary: Delete a system
+      description: >
+        A glossary that a taxonomy uses is not deleted. Delete its taxonomies
+        first. A deleted taxonomy loses its tree, and the terms stay in the
+        glossary.
       responses:
         "204": { description: Deleted }
+        "400": { description: A taxonomy uses this glossary }
         "404": { description: Not found }
+
+  /v1/taxonomy-hierarchy-strategies:
+    get:
+      summary: List the ready-made taxonomy hierarchy strategies
+      description: >
+        A person selects one of these for a taxonomy, or writes a sentence. A
+        new database starts with five: by function, by material, by form, by
+        process and by audience.
+      responses:
+        "200":
+          description: The choices, in the order they were added
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    id: { type: string }
+                    name: { type: string, example: By function }
+                    sentence: { type: string, example: Terms are grouped by the function each thing does. }
+    post:
+      summary: Add a ready-made strategy to the list
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, sentence]
+              properties:
+                name: { type: string, maxLength: 120 }
+                sentence: { type: string, maxLength: 240 }
+      responses:
+        "201": { description: Added }
+        "400": { description: A field is blank or too long, or the name is in the list already }
 
   /v1/knowledge-based-systems/{systemId}/items:
     parameters:
@@ -110,6 +168,12 @@ paths:
         description: Lookup one term by official word
     get:
       summary: List items or look up by word
+      description: >
+        On a taxonomy, the items are the terms of its glossary. Each item
+        shows the parent_id it has in the tree of that taxonomy. A change to
+        parent_id through a taxonomy changes that tree only. A change to the
+        word or the definition changes the term in the glossary. A glossary
+        has no tree, so a parent_id on a glossary is refused with 400.
       responses:
         "200": { description: Items }
         "404": { description: Not found }
@@ -241,6 +305,7 @@ paths:
                   notation: { type: integer }
                   alt_label: { type: integer, description: One other name }
                   alt_labels: { type: integer, description: How many other names one term holds }
+                  strategy: { type: integer, description: The taxonomy hierarchy strategy of a taxonomy }
                   user: { type: integer }
                   document: { type: integer }
                   base_url: { type: integer }
@@ -299,6 +364,36 @@ paths:
                         error: { type: string }
         "404": { description: Not found }
         "409": { description: System does not hold terms }
+
+  /v1/knowledge-based-systems/{systemId}/archive:
+    post:
+      summary: Archive a list
+      description: >
+        Puts the list away. The list keeps its terms and its history. Nothing
+        is deleted. The list is still in the answer of the list call, with
+        archived true.
+      parameters:
+        - { name: systemId, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: The list, with archived true
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/System" }
+        "404": { description: Not found }
+
+  /v1/knowledge-based-systems/{systemId}/restore:
+    post:
+      summary: Restore an archived list
+      parameters:
+        - { name: systemId, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: The list, with archived false
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/System" }
+        "404": { description: Not found }
 
   /v1/knowledge-based-systems/{systemId}/promote:
     parameters:
@@ -685,6 +780,7 @@ components:
         lifecycle_status_id: { type: string }
         namespace: { type: [string, "null"], description: Null on a glossary }
         prefix: { type: [string, "null"], description: Null on a glossary }
+        archived: { type: boolean, description: True when a person put the list away. Nothing is deleted }
     Item:
       type: object
       properties:

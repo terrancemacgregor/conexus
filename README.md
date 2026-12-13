@@ -6,9 +6,9 @@ Conexus is an embeddable open source library. It sits in front of a local knowle
 
 A knowledge type is a way of organizing and structuring information for the semantic web. There are many knowledge types. The first one Conexus implements is a **glossary**: a flat set of agreed terms, with no relationships between them. A term inside it is an official word plus a definition. In the API the type id is `glossary`. The old id, `terms-list`, still works when you make a list.
 
-A glossary where a term has a parent is a **taxonomy**. To give a term a parent, click the tree button on its row. The glossary becomes a taxonomy with the first parent, and it is a glossary again when no term has a parent.
+A **taxonomy** is a tree over the terms of one glossary. It has three parts: the tree, one plain sentence that says the rule the terms are grouped by (the taxonomy hierarchy strategy), and the definitions from the glossary. One glossary can have many taxonomies. Each taxonomy has its own sentence and its own tree. To make one, drag a glossary onto Taxonomies.
 
-A glossary or a taxonomy is promoted to a **SKOS list**. The list gets a namespace and each term gets a fixed id, so software can name a term and not only read it. A tree stays a tree. It follows W3C SKOS. This type was called a controlled vocabulary before; the old type id, `controlled-vocabulary`, still works.
+A glossary is promoted to a **SKOS list**. The list gets a namespace and each term gets a fixed id, so software can name a term and not only read it. A tree stays a tree. It follows W3C SKOS. This type was called a controlled vocabulary before; the old type id, `controlled-vocabulary`, still works.
 
 Conexus also includes a reporting engine that turns what you have written into branded output, such as training material and glossaries.
 
@@ -92,13 +92,25 @@ conexus listening on http://127.0.0.1:8787 (no authentication). db=/path/to/cone
 | Say what a system is for | Open it and click the pencil on the strip under the toolbar. It saves as you type |
 | Write the detailed description | Open the **About** tab. It has no practical limit, and every save is versioned with your name |
 | Open one | Click its name in the left rail |
-| See every term in every list | Click **Terms** at the top of the left rail. Type in the search box to filter the list. Click a term to see each list that holds it |
+| See every term in every list | Click **Terms** in the Simple section of the left rail. Type in the search box to filter the list. Click a term to see each list that holds it |
 | See the logo, the characters and the colours | Click your name at the bottom of the left rail, then **Brand kit** |
 | Hide a whole group | Click the group name, such as **Glossaries** |
 | Make the left rail wider or narrower | Drag the right edge of the rail. Double-click the edge to go back to the usual width |
 | Hide the left rail | Click the arrow next to the logo. The group icons stay, so you can still get back |
 | Rename one | Click its name in the toolbar and type |
 | Change its status | Use the status box next to the name |
+| Put a term below another term | Drag the row of the term onto the row of the parent term. This works in a taxonomy, a thesaurus and a SKOS list. A glossary has no tree |
+| Move a term back to the top of the list | Drag the row onto the place above the table |
+| See the tree as a picture | Click **Map** in the toolbar. Each term in the tree is a box, and a line joins it to its parent |
+| Change the tree in the picture | Drag a box onto another box. The terms that are not in the tree wait in a tray below the picture |
+| Change a term in the picture | Click the box. Type the new term or the new definition, then click **Save** |
+| Go back to the table | Click **Outline** in the toolbar |
+| Close a branch of the tree | Click the arrow next to the parent term. Click **Close all** or **Open all** to do each branch |
+| Start a taxonomy from a glossary | Drag the glossary onto **Taxonomies** in the left rail. The glossary opens with a hint |
+| Archive a list | Right-click the list in the left rail, then click **Archive**. The list leaves every page. It stays in the database |
+| Restore an archived list | Open **Archived** at the bottom of the left rail. Click the list, then click **Restore** |
+| Read what a type is, such as a taxonomy | Click the help mark on its row in the left rail, or right click the row. A window shows the explainer |
+| Make a term on the Terms page | Click **Add term**, type the term and the definition, and select the list that gets it |
 | Add a word | Click **Add term**. A new row opens at the top of the table |
 | Open one word on its own page | Click the word |
 | Change a word in the table | Click the pencil on that row, or double click the row |
@@ -123,12 +135,20 @@ Every page has its own address, so you can bookmark a word or paste a link to it
 | `/` | Home. Opens the first knowledge system |
 | `/docs` | The documentation, with a page per topic in its own rail |
 | `/docs/{topic}` | One documentation page, such as `/docs/api` |
-| `/k/{system}` | One knowledge system and its terms |
-| `/k/{system}/about` | What that system is for, in full, with its history |
-| `/k/{system}/t/{term}` | One term, with its definition and its full history |
-| `/r` | Every report |
-| `/r/{report}` | One report about the whole project |
-| `/k/{system}/r/{report}` | One report about one knowledge system |
+| `/terms` | Each term in each list |
+| `/terms/{term}` | One term on the Terms page |
+| `/glossaries/{list}` | One glossary and its terms |
+| `/taxonomies/{list}` | One taxonomy and its terms. Add `?view=map` to open the Map |
+| `/thesauri/{list}` | One thesaurus and its terms |
+| `/skos/{list}` | One SKOS list and its terms |
+| `/ontologies/{list}` | One ontology |
+| `/taxonomies/{list}/terms/{term}` | One term, with its definition and its full history. Each type of list has this address |
+| `/taxonomies/{list}/about` | What that list is for, in full, with its history |
+| `/taxonomies/{list}/reports/{report}` | One report about one list |
+| `/reports` | Every report |
+| `/reports/{report}` | One report about the whole project |
+
+The first part of an address is the type of the list. An address with the wrong type goes to the correct address. The first form of these addresses, `/k/{system}` and `/r`, still works.
 
 `k` marks a knowledge system and `t` marks a term, so you can tell what an address points at by reading it.
 
@@ -155,7 +175,7 @@ The left rail groups systems by type, so a glossary sits under **Glossaries** an
 
 ### Promote a glossary to a SKOS list
 
-Open a glossary and click **Promote**. Type the namespace and the prefix. The dialog shows the concept id that each term will get, and every problem that blocks the promotion. You can change each concept id there. Nothing changes until you click **Promote** in the dialog.
+Open a glossary and click **Promote**. Type the namespace and the prefix. The page shows the concept id that each term will get, and every problem that blocks the promotion. You can change each concept id there. Nothing changes until you click **Promote** in the dialog.
 
 Promotion changes the list in place, so the list and its terms keep their ids. It only goes up: there is no way back to a glossary. After promotion, **Export SKOS** gives the list as a Turtle file. The documentation in the editor has a page on this, at `/docs/skos`.
 
@@ -304,7 +324,7 @@ curl http://127.0.0.1:8787/v1/knowledge-based-systems/$SYSTEM_ID/report
 
 | Method and path | What it does |
 |---|---|
-| `GET /` | The visual editor. `/help`, `/k/{system}`, and `/k/{system}/t/{term}` serve it too |
+| `GET /` | The visual editor. `/docs`, `/terms`, `/taxonomies/{list}`, and `/taxonomies/{list}/terms/{term}` serve it too |
 | `GET /logo.png` | The brand mark used by the editor |
 | `GET /v1/lifecycle-statuses` | List draft, published, and deprecation |
 | `GET /v1/knowledge-based-systems` | List every system |
@@ -312,6 +332,8 @@ curl http://127.0.0.1:8787/v1/knowledge-based-systems/$SYSTEM_ID/report
 | `GET /v1/knowledge-based-systems/{id}` | Read one system |
 | `PATCH /v1/knowledge-based-systems/{id}` | Change one system |
 | `DELETE /v1/knowledge-based-systems/{id}` | Remove one system |
+| `POST /v1/knowledge-based-systems/{id}/archive` | Archive one system. It stays in the database |
+| `POST /v1/knowledge-based-systems/{id}/restore` | Restore an archived system |
 | `GET /v1/knowledge-based-systems/{id}/items` | List the terms. Add `?word=Car` to find one |
 | `POST /v1/knowledge-based-systems/{id}/items` | Add a term |
 | `GET /v1/knowledge-based-systems/{id}/items/{itemId}` | Read one term |
