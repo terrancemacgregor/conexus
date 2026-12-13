@@ -5,12 +5,14 @@ use uuid::Uuid;
 
 use crate::error::{ConexusError, Result};
 use crate::models::{
-    KnowledgeBasedSystem, LifecycleStatus, Term, TestData, LIFECYCLE_DEPRECATION,
-    LIFECYCLE_DEPRECATION_ID, LIFECYCLE_DRAFT, LIFECYCLE_DRAFT_ID, LIFECYCLE_PUBLISHED,
-    LIFECYCLE_PUBLISHED_ID, LIMIT_DEFINITION, LIMIT_DESCRIPTION, LIMIT_LANGUAGE,
-    LIMIT_LONG_DESCRIPTION, LIMIT_NAME, LIMIT_WORD, OBJECT_KNOWLEDGE_BASED_SYSTEM, OBJECT_TERM,
-    TYPE_TERMS_LIST,
+    holds_terms, KnowledgeBasedSystem, LifecycleStatus, NewTerm, Term, TermPatch, TestData,
+    LIFECYCLE_DEPRECATION, LIFECYCLE_DEPRECATION_ID, LIFECYCLE_DRAFT, LIFECYCLE_DRAFT_ID,
+    LIFECYCLE_PUBLISHED, LIFECYCLE_PUBLISHED_ID, LIMIT_ALT_LABEL, LIMIT_ALT_LABELS,
+    LIMIT_DEFINITION, LIMIT_DESCRIPTION, LIMIT_LANGUAGE, LIMIT_LONG_DESCRIPTION, LIMIT_NAME,
+    LIMIT_NOTATION, LIMIT_WORD, OBJECT_KNOWLEDGE_BASED_SYSTEM, OBJECT_TERM,
+    TYPE_CONTROLLED_VOCABULARY, TYPE_GLOSSARY, TYPE_TAXONOMY,
 };
+use crate::vocabulary::{check_concept_id, concept_id_from_word, same_label};
 
 const MIGRATION_001: &str = r#"
 CREATE TABLE lifecycle_status (
@@ -48,7 +50,7 @@ CREATE TABLE version (
 "#;
 
 /// A field somebody must fill in: not blank, and no longer than the limit.
-fn needed(field: &'static str, value: &str, limit: usize) -> Result<()> {
+pub(crate) fn needed(field: &'static str, value: &str, limit: usize) -> Result<()> {
     if value.trim().is_empty() {
         return Err(ConexusError::Blank(field));
     }
@@ -57,11 +59,84 @@ fn needed(field: &'static str, value: &str, limit: usize) -> Result<()> {
 
 /// A field somebody may leave out, but not overrun. Length is counted in
 /// characters, so a reader and the server agree on what "too long" means.
-fn optional(field: &'static str, value: &str, limit: usize) -> Result<()> {
+pub(crate) fn optional(field: &'static str, value: &str, limit: usize) -> Result<()> {
     if value.chars().count() > limit {
         return Err(ConexusError::TooLong(field, limit));
     }
     Ok(())
+}
+
+/// The columns a knowledge system is read from, in the order
+/// `system_from_row` expects.
+const SYSTEM_COLUMNS: &str = "id, knowledge_based_system_name, description, long_description, \
+     type, supported_language, lifecycle_status_id, namespace, prefix";
+
+fn system_from_row(row: &rusqlite::Row) -> rusqlite::Result<KnowledgeBasedSystem> {
+    Ok(KnowledgeBasedSystem {
+        id: row.get(0)?,
+        knowledge_based_system_name: row.get(1)?,
+        description: row.get(2)?,
+        long_description: row.get(3)?,
+        system_type: row.get(4)?,
+        supported_language: row.get(5)?,
+        lifecycle_status_id: row.get(6)?,
+        namespace: row.get(7)?,
+        prefix: row.get(8)?,
+    })
+}
+
+/// The columns a term is read from, in the order `term_from_row` expects.
+const TERM_COLUMNS: &str =
+    "id, system_id, word, definition, lifecycle_status_id, concept_id, notation, alt_labels, \
+     parent_id";
+
+/// The other names of a term sit in one column as a JSON list. They belong to
+/// the term the way the definition does: a version of the term holds them, so
+/// a restore brings them back too.
+fn term_from_row(row: &rusqlite::Row) -> rusqlite::Result<Term> {
+    let alt_labels: String = row.get(7)?;
+    let alt_labels = serde_json::from_str(&alt_labels).map_err(|err| {
+        rusqlite::Error::FromSqlConversionFailure(7, rusqlite::types::Type::Text, Box::new(err))
+    })?;
+    Ok(Term {
+        id: row.get(0)?,
+        system_id: row.get(1)?,
+        word: row.get(2)?,
+        definition: row.get(3)?,
+        lifecycle_status_id: row.get(4)?,
+        concept_id: row.get(5)?,
+        notation: row.get(6)?,
+        alt_labels,
+        parent_id: row.get(8)?,
+    })
+}
+
+/// A value a caller sent that may be blank. Blank means "none".
+fn filled(value: Option<&str>) -> Option<&str> {
+    value.map(str::trim).filter(|value| !value.is_empty())
+}
+
+/// The notation a term starts with: the prefix of its list, a dot, and its
+/// concept id.
+pub(crate) fn default_notation(system: &KnowledgeBasedSystem, concept_id: &str) -> String {
+    format!("{}.{}", system.prefix.as_deref().unwrap_or_default(), concept_id)
+}
+
+/// Tidy the other names a caller sent: no blank ones, none too long, not too
+/// many, and the same name twice is kept once.
+fn clean_alt_labels(labels: &[String]) -> Result<Vec<String>> {
+    let mut out: Vec<String> = Vec::new();
+    for label in labels {
+        needed("another name", label, LIMIT_ALT_LABEL)?;
+        let label = label.trim();
+        if !out.iter().any(|kept| same_label(kept, label)) {
+            out.push(label.to_string());
+        }
+    }
+    if out.len() > LIMIT_ALT_LABELS {
+        return Err(ConexusError::TooMany("other names", LIMIT_ALT_LABELS));
+    }
+    Ok(out)
 }
 
 pub fn default_db_path() -> PathBuf {
@@ -71,7 +146,7 @@ pub fn default_db_path() -> PathBuf {
 }
 
 pub struct Conexus {
-    conn: Connection,
+    pub(crate) conn: Connection,
 }
 
 impl Conexus {
@@ -153,6 +228,65 @@ impl Conexus {
             )?;
             self.conn
                 .execute("INSERT INTO schema_migrations (version) VALUES (5)", [])?;
+            current = 5;
+        }
+        if current < 6 {
+            // The controlled vocabulary. A promoted list gets a namespace and a
+            // prefix, and each of its terms gets a fixed concept id, a notation
+            // and other names. A glossary has none of these, so the new
+            // columns start empty and nothing that exists changes.
+            //
+            // `used_concept_id` holds every concept id a list ever gave out,
+            // and it keeps the row when the term is deleted. That is how a
+            // concept id is never given to a second term.
+            self.conn.execute_batch(
+                r#"
+ALTER TABLE knowledge_based_system ADD COLUMN namespace TEXT;
+ALTER TABLE knowledge_based_system ADD COLUMN prefix TEXT;
+ALTER TABLE term ADD COLUMN concept_id TEXT;
+ALTER TABLE term ADD COLUMN notation TEXT;
+ALTER TABLE term ADD COLUMN alt_labels TEXT NOT NULL DEFAULT '[]';
+CREATE UNIQUE INDEX term_concept_id ON term (system_id, concept_id);
+CREATE TABLE used_concept_id (
+    system_id TEXT NOT NULL REFERENCES knowledge_based_system(id) ON DELETE CASCADE,
+    concept_id TEXT NOT NULL,
+    term_id TEXT NOT NULL,
+    PRIMARY KEY (system_id, concept_id)
+);
+"#,
+            )?;
+            self.conn
+                .execute("INSERT INTO schema_migrations (version) VALUES (6)", [])?;
+            current = 6;
+        }
+        if current < 7 {
+            // The first knowledge type is called a glossary now, and its type
+            // id is `glossary`. Lists made before this carry the old id,
+            // `terms-list`, in their row and in every saved version. Move both
+            // over, so the history of a list says the same thing as the list.
+            self.conn.execute_batch(
+                r#"
+UPDATE knowledge_based_system SET type = 'glossary' WHERE type = 'terms-list';
+UPDATE version
+   SET state_json = replace(state_json, '"type":"terms-list"', '"type":"glossary"')
+ WHERE object_type = 'knowledge-based-system';
+"#,
+            )?;
+            self.conn
+                .execute("INSERT INTO schema_migrations (version) VALUES (7)", [])?;
+            current = 7;
+        }
+        if current < 8 {
+            // The tree. A term may sit below another term of the same list.
+            // No term has a parent yet, so nothing that exists changes.
+            self.conn.execute_batch(
+                r#"
+ALTER TABLE term ADD COLUMN parent_id TEXT;
+CREATE INDEX term_parent_id ON term (system_id, parent_id);
+"#,
+            )?;
+            self.conn
+                .execute("INSERT INTO schema_migrations (version) VALUES (8)", [])?;
         }
         Ok(())
     }
@@ -285,7 +419,7 @@ FROM knowledge_based_system_version
         let system = self.create_system(
             "Test terms",
             "The words a car workshop agreed on, used to try Conexus out.",
-            TYPE_TERMS_LIST,
+            TYPE_GLOSSARY,
             "en",
             LIFECYCLE_PUBLISHED_ID,
             Some("seed"),
@@ -355,6 +489,25 @@ FROM knowledge_based_system_version
         needed("name", name, LIMIT_NAME)?;
         optional("description", description, LIMIT_DESCRIPTION)?;
         needed("language", language, LIMIT_LANGUAGE)?;
+        let system_type = crate::models::current_type_id(system_type);
+        // A controlled vocabulary needs a namespace and a concept id for every
+        // term, and promotion is the one place that sets them. So it is never
+        // made directly.
+        if system_type == TYPE_CONTROLLED_VOCABULARY {
+            return Err(ConexusError::Invalid(
+                "type",
+                "a controlled vocabulary is not made directly. Make a glossary, then promote it"
+                    .into(),
+            ));
+        }
+        // A taxonomy is a glossary with a tree, so it starts as a glossary too.
+        if system_type == TYPE_TAXONOMY {
+            return Err(ConexusError::Invalid(
+                "type",
+                "a taxonomy is not made directly. Make a glossary, then put one term below another"
+                    .into(),
+            ));
+        }
         let id = Uuid::new_v4().to_string();
         self.conn.execute(
             "INSERT INTO knowledge_based_system
@@ -376,44 +529,20 @@ FROM knowledge_based_system_version
         let row = self
             .conn
             .query_row(
-                "SELECT id, knowledge_based_system_name, description, long_description,
-                        type, supported_language, lifecycle_status_id
-                 FROM knowledge_based_system WHERE id = ?1",
+                &format!("SELECT {SYSTEM_COLUMNS} FROM knowledge_based_system WHERE id = ?1"),
                 params![id],
-                |row| {
-                    Ok(KnowledgeBasedSystem {
-                        id: row.get(0)?,
-                        knowledge_based_system_name: row.get(1)?,
-                        description: row.get(2)?,
-                        long_description: row.get(3)?,
-                        system_type: row.get(4)?,
-                        supported_language: row.get(5)?,
-                        lifecycle_status_id: row.get(6)?,
-                    })
-                },
+                system_from_row,
             )
             .optional()?;
         row.ok_or(ConexusError::NotFound)
     }
 
     pub fn list_systems(&self) -> Result<Vec<KnowledgeBasedSystem>> {
-        let mut stmt = self.conn.prepare(
-            "SELECT id, knowledge_based_system_name, description, long_description,
-                    type, supported_language, lifecycle_status_id
-             FROM knowledge_based_system
-             ORDER BY knowledge_based_system_name",
-        )?;
-        let rows = stmt.query_map([], |row| {
-            Ok(KnowledgeBasedSystem {
-                id: row.get(0)?,
-                knowledge_based_system_name: row.get(1)?,
-                description: row.get(2)?,
-                long_description: row.get(3)?,
-                system_type: row.get(4)?,
-                supported_language: row.get(5)?,
-                lifecycle_status_id: row.get(6)?,
-            })
-        })?;
+        let mut stmt = self.conn.prepare(&format!(
+            "SELECT {SYSTEM_COLUMNS} FROM knowledge_based_system
+             ORDER BY knowledge_based_system_name"
+        ))?;
+        let rows = stmt.query_map([], system_from_row)?;
         let mut out = Vec::new();
         for row in rows {
             out.push(row?);
@@ -492,14 +621,18 @@ FROM knowledge_based_system_version
         Ok(())
     }
 
-    fn require_terms_list(&self, system_id: &str) -> Result<KnowledgeBasedSystem> {
+    /// The system, if it is a type that holds terms. Both a glossary and a
+    /// controlled vocabulary do.
+    pub(crate) fn require_holds_terms(&self, system_id: &str) -> Result<KnowledgeBasedSystem> {
         let system = self.get_system(system_id)?;
-        if system.system_type != TYPE_TERMS_LIST {
-            return Err(ConexusError::NotTermsList);
+        if !holds_terms(&system.system_type) {
+            return Err(ConexusError::NotGlossary);
         }
         Ok(system)
     }
 
+    /// Add a term with a word, a definition and a status. On a controlled
+    /// vocabulary the term gets a concept id made from its word.
     pub fn create_term(
         &self,
         system_id: &str,
@@ -508,14 +641,90 @@ FROM knowledge_based_system_version
         lifecycle_status_id: &str,
         user_id: Option<&str>,
     ) -> Result<Term> {
-        self.require_terms_list(system_id)?;
-        needed("word", word, LIMIT_WORD)?;
-        needed("definition", definition, LIMIT_DEFINITION)?;
+        self.create_term_with(
+            system_id,
+            &NewTerm {
+                word: word.to_string(),
+                definition: definition.to_string(),
+                lifecycle_status_id: Some(lifecycle_status_id.to_string()),
+                ..NewTerm::default()
+            },
+            user_id,
+        )
+    }
+
+    /// Add a term, with everything a caller may say about it.
+    ///
+    /// A term on a controlled vocabulary must have a concept id. A caller that
+    /// sends none gets one made from the word. A concept id that is in use, or
+    /// that a deleted term had, is refused.
+    pub fn create_term_with(
+        &self,
+        system_id: &str,
+        new: &NewTerm,
+        user_id: Option<&str>,
+    ) -> Result<Term> {
+        let system = self.require_holds_terms(system_id)?;
+        needed("word", &new.word, LIMIT_WORD)?;
+        needed("definition", &new.definition, LIMIT_DEFINITION)?;
+        let status = new
+            .lifecycle_status_id
+            .as_deref()
+            .unwrap_or(LIFECYCLE_DRAFT_ID);
         let id = Uuid::new_v4().to_string();
+
+        let mut concept_id: Option<String> = None;
+        let mut notation: Option<String> = None;
+        let mut alt_labels: Vec<String> = Vec::new();
+        if system.system_type == TYPE_CONTROLLED_VOCABULARY {
+            let chosen = match filled(new.concept_id.as_deref()) {
+                Some(sent) => {
+                    check_concept_id(sent)
+                        .map_err(|why| ConexusError::Invalid("concept_id", why))?;
+                    if self.concept_id_used(system_id, sent, None)? {
+                        return Err(ConexusError::ConceptIdTaken(sent.to_string()));
+                    }
+                    sent.to_string()
+                }
+                None => self.suggest_concept_id(system_id, &new.word, None)?,
+            };
+            notation = match new.notation.as_deref() {
+                // Not sent: the notation starts as prefix.concept_id.
+                None => Some(default_notation(&system, &chosen)),
+                // Sent: use it. Sent blank: the term has no notation.
+                Some(sent) => {
+                    optional("notation", sent, LIMIT_NOTATION)?;
+                    filled(Some(sent)).map(str::to_string)
+                }
+            };
+            alt_labels = clean_alt_labels(new.alt_labels.as_deref().unwrap_or(&[]))?;
+            self.check_labels(system_id, None, &new.word, &alt_labels)?;
+            concept_id = Some(chosen);
+        } else if new.concept_id.is_some() || new.notation.is_some() || new.alt_labels.is_some() {
+            return Err(ConexusError::NotControlledVocabulary);
+        }
+        let parent_id = filled(new.parent_id.as_deref()).map(str::to_string);
+        if let Some(parent_id) = &parent_id {
+            self.check_parent(system_id, None, parent_id)?;
+        }
+
+        let tx = self.conn.unchecked_transaction()?;
         let insert = self.conn.execute(
-            "INSERT INTO term (id, system_id, word, definition, lifecycle_status_id)
-             VALUES (?1, ?2, ?3, ?4, ?5)",
-            params![id, system_id, word, definition, lifecycle_status_id],
+            "INSERT INTO term
+                (id, system_id, word, definition, lifecycle_status_id,
+                 concept_id, notation, alt_labels, parent_id)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+            params![
+                id,
+                system_id,
+                new.word,
+                new.definition,
+                status,
+                concept_id,
+                notation,
+                serde_json::to_string(&alt_labels)?,
+                parent_id
+            ],
         );
         match insert {
             Ok(_) => {}
@@ -526,8 +735,15 @@ FROM knowledge_based_system_version
             }
             Err(err) => return Err(err.into()),
         }
+        if let Some(concept_id) = &concept_id {
+            self.mark_concept_id_used(system_id, concept_id, &id)?;
+        }
         let term = self.get_term(system_id, &id)?;
         self.record_version(&term.id, OBJECT_TERM, serde_json::to_string(&term)?, user_id)?;
+        if term.parent_id.is_some() {
+            self.sync_tree_type(system_id, user_id)?;
+        }
+        tx.commit()?;
         Ok(term)
     }
 
@@ -535,40 +751,22 @@ FROM knowledge_based_system_version
         let row = self
             .conn
             .query_row(
-                "SELECT id, system_id, word, definition, lifecycle_status_id
-                 FROM term WHERE id = ?1 AND system_id = ?2",
+                &format!("SELECT {TERM_COLUMNS} FROM term WHERE id = ?1 AND system_id = ?2"),
                 params![term_id, system_id],
-                |row| {
-                    Ok(Term {
-                        id: row.get(0)?,
-                        system_id: row.get(1)?,
-                        word: row.get(2)?,
-                        definition: row.get(3)?,
-                        lifecycle_status_id: row.get(4)?,
-                    })
-                },
+                term_from_row,
             )
             .optional()?;
         row.ok_or(ConexusError::NotFound)
     }
 
     pub fn get_term_by_word(&self, system_id: &str, word: &str) -> Result<Term> {
-        self.require_terms_list(system_id)?;
+        self.require_holds_terms(system_id)?;
         let row = self
             .conn
             .query_row(
-                "SELECT id, system_id, word, definition, lifecycle_status_id
-                 FROM term WHERE system_id = ?1 AND word = ?2",
+                &format!("SELECT {TERM_COLUMNS} FROM term WHERE system_id = ?1 AND word = ?2"),
                 params![system_id, word],
-                |row| {
-                    Ok(Term {
-                        id: row.get(0)?,
-                        system_id: row.get(1)?,
-                        word: row.get(2)?,
-                        definition: row.get(3)?,
-                        lifecycle_status_id: row.get(4)?,
-                    })
-                },
+                term_from_row,
             )
             .optional()?;
         row.ok_or(ConexusError::NotFound)
@@ -576,19 +774,10 @@ FROM knowledge_based_system_version
 
     pub fn list_terms(&self, system_id: &str) -> Result<Vec<Term>> {
         self.get_system(system_id)?;
-        let mut stmt = self.conn.prepare(
-            "SELECT id, system_id, word, definition, lifecycle_status_id
-             FROM term WHERE system_id = ?1 ORDER BY word",
-        )?;
-        let rows = stmt.query_map(params![system_id], |row| {
-            Ok(Term {
-                id: row.get(0)?,
-                system_id: row.get(1)?,
-                word: row.get(2)?,
-                definition: row.get(3)?,
-                lifecycle_status_id: row.get(4)?,
-            })
-        })?;
+        let mut stmt = self.conn.prepare(&format!(
+            "SELECT {TERM_COLUMNS} FROM term WHERE system_id = ?1 ORDER BY word"
+        ))?;
+        let rows = stmt.query_map(params![system_id], term_from_row)?;
         let mut out = Vec::new();
         for row in rows {
             out.push(row?);
@@ -596,6 +785,7 @@ FROM knowledge_based_system_version
         Ok(out)
     }
 
+    /// Change the word, the definition, or the status of a term.
     pub fn update_term(
         &self,
         system_id: &str,
@@ -605,21 +795,97 @@ FROM knowledge_based_system_version
         lifecycle_status_id: Option<&str>,
         user_id: Option<&str>,
     ) -> Result<Term> {
-        self.require_terms_list(system_id)?;
+        self.update_term_with(
+            system_id,
+            term_id,
+            &TermPatch {
+                word: word.map(str::to_string),
+                definition: definition.map(str::to_string),
+                lifecycle_status_id: lifecycle_status_id.map(str::to_string),
+                ..TermPatch::default()
+            },
+            user_id,
+        )
+    }
+
+    /// Change a term, with everything a caller may change. Only the fields
+    /// that are sent change.
+    ///
+    /// The notation and the other names exist only on a controlled vocabulary.
+    /// The concept id is fixed: sending the one the term already has is fine,
+    /// and sending a different one is refused.
+    pub fn update_term_with(
+        &self,
+        system_id: &str,
+        term_id: &str,
+        patch: &TermPatch,
+        user_id: Option<&str>,
+    ) -> Result<Term> {
+        let system = self.require_holds_terms(system_id)?;
         let current = self.get_term(system_id, term_id)?;
-        if let Some(value) = word {
+        let vocabulary = system.system_type == TYPE_CONTROLLED_VOCABULARY;
+        if let Some(value) = &patch.word {
             needed("word", value, LIMIT_WORD)?;
         }
-        if let Some(value) = definition {
+        if let Some(value) = &patch.definition {
             needed("definition", value, LIMIT_DEFINITION)?;
         }
-        let word = word.unwrap_or(&current.word);
-        let definition = definition.unwrap_or(&current.definition);
-        let lifecycle_status_id = lifecycle_status_id.unwrap_or(&current.lifecycle_status_id);
+        if !vocabulary
+            && (patch.concept_id.is_some() || patch.notation.is_some() || patch.alt_labels.is_some())
+        {
+            return Err(ConexusError::NotControlledVocabulary);
+        }
+        if let Some(sent) = &patch.concept_id {
+            if filled(Some(sent)) != current.concept_id.as_deref() {
+                return Err(ConexusError::ConceptIdFixed);
+            }
+        }
+        let word = patch.word.as_deref().unwrap_or(&current.word);
+        let definition = patch.definition.as_deref().unwrap_or(&current.definition);
+        let lifecycle_status_id = patch
+            .lifecycle_status_id
+            .as_deref()
+            .unwrap_or(&current.lifecycle_status_id);
+        let notation = match &patch.notation {
+            None => current.notation.clone(),
+            Some(sent) => {
+                optional("notation", sent, LIMIT_NOTATION)?;
+                filled(Some(sent)).map(str::to_string)
+            }
+        };
+        let alt_labels = match &patch.alt_labels {
+            None => current.alt_labels.clone(),
+            Some(sent) => clean_alt_labels(sent)?,
+        };
+        if vocabulary && (patch.word.is_some() || patch.alt_labels.is_some()) {
+            self.check_labels(system_id, Some(term_id), word, &alt_labels)?;
+        }
+        let parent_id = match &patch.parent_id {
+            None => current.parent_id.clone(),
+            Some(sent) => {
+                let parent_id = filled(Some(sent)).map(str::to_string);
+                if let Some(parent_id) = &parent_id {
+                    self.check_parent(system_id, Some(term_id), parent_id)?;
+                }
+                parent_id
+            }
+        };
+        let tx = self.conn.unchecked_transaction()?;
         let update = self.conn.execute(
-            "UPDATE term SET word = ?1, definition = ?2, lifecycle_status_id = ?3
-             WHERE id = ?4 AND system_id = ?5",
-            params![word, definition, lifecycle_status_id, term_id, system_id],
+            "UPDATE term
+             SET word = ?1, definition = ?2, lifecycle_status_id = ?3,
+                 notation = ?4, alt_labels = ?5, parent_id = ?6
+             WHERE id = ?7 AND system_id = ?8",
+            params![
+                word,
+                definition,
+                lifecycle_status_id,
+                notation,
+                serde_json::to_string(&alt_labels)?,
+                parent_id,
+                term_id,
+                system_id
+            ],
         );
         match update {
             Ok(0) => return Err(ConexusError::NotFound),
@@ -638,26 +904,221 @@ FROM knowledge_based_system_version
             serde_json::to_string(&term)?,
             user_id,
         )?;
+        if patch.parent_id.is_some() {
+            self.sync_tree_type(system_id, user_id)?;
+        }
+        tx.commit()?;
         Ok(term)
     }
 
+    /// Can this term go below that parent? The parent must be a term of the
+    /// same list. A term cannot be its own parent, and it cannot go below one
+    /// of the terms that are below it, because that makes a circle.
+    fn check_parent(&self, system_id: &str, term_id: Option<&str>, parent_id: &str) -> Result<()> {
+        let parent = match self.get_term(system_id, parent_id) {
+            Ok(parent) => parent,
+            Err(ConexusError::NotFound) => {
+                return Err(ConexusError::Invalid(
+                    "parent_id",
+                    "the parent is not a term in this list".into(),
+                ))
+            }
+            Err(err) => return Err(err),
+        };
+        let Some(term_id) = term_id else {
+            return Ok(());
+        };
+        if parent.id == term_id {
+            return Err(ConexusError::Invalid(
+                "parent_id",
+                "a term cannot be its own parent".into(),
+            ));
+        }
+        let mut above = parent.parent_id;
+        // A tree is never deeper than its number of terms. The count stops
+        // the walk if stored data ever holds a circle.
+        let mut steps = 0;
+        while let Some(id) = above {
+            if id == term_id {
+                return Err(ConexusError::Invalid(
+                    "parent_id",
+                    "a term cannot go below a term that is below it".into(),
+                ));
+            }
+            steps += 1;
+            if steps > 10_000 {
+                break;
+            }
+            above = self.get_term(system_id, &id)?.parent_id;
+        }
+        Ok(())
+    }
+
+    /// Keep the type of a list true to its terms. A glossary where a term has
+    /// a parent is a taxonomy. A taxonomy where no term has a parent is a
+    /// glossary again. A controlled vocabulary keeps its type: it may have a
+    /// tree or not.
+    fn sync_tree_type(&self, system_id: &str, user_id: Option<&str>) -> Result<()> {
+        let system = self.get_system(system_id)?;
+        let with_parent: i64 = self.conn.query_row(
+            "SELECT COUNT(*) FROM term WHERE system_id = ?1 AND parent_id IS NOT NULL",
+            params![system_id],
+            |row| row.get(0),
+        )?;
+        let next = match (system.system_type.as_str(), with_parent > 0) {
+            (TYPE_GLOSSARY, true) => TYPE_TAXONOMY,
+            (TYPE_TAXONOMY, false) => TYPE_GLOSSARY,
+            _ => return Ok(()),
+        };
+        self.conn.execute(
+            "UPDATE knowledge_based_system SET type = ?1 WHERE id = ?2",
+            params![next, system_id],
+        )?;
+        let system = self.get_system(system_id)?;
+        self.record_version(
+            &system.id,
+            OBJECT_KNOWLEDGE_BASED_SYSTEM,
+            serde_json::to_string(&system)?,
+            user_id,
+        )?;
+        Ok(())
+    }
+
+    /// Delete a term. The terms below it move up to its parent, or to the top
+    /// of the tree if it had none. On a controlled vocabulary its concept id stays in the
+    /// list of used ids, so no other term can ever take it.
     pub fn delete_term(
         &self,
         system_id: &str,
         term_id: &str,
         user_id: Option<&str>,
     ) -> Result<()> {
-        self.require_terms_list(system_id)?;
+        self.require_holds_terms(system_id)?;
         let term = self.get_term(system_id, term_id)?;
+        let tx = self.conn.unchecked_transaction()?;
         self.record_version(&term.id, OBJECT_TERM, serde_json::to_string(&term)?, user_id)?;
+        self.conn.execute(
+            "UPDATE term SET parent_id = ?1 WHERE system_id = ?2 AND parent_id = ?3",
+            params![term.parent_id, system_id, term_id],
+        )?;
         self.conn.execute(
             "DELETE FROM term WHERE id = ?1 AND system_id = ?2",
             params![term_id, system_id],
         )?;
+        self.sync_tree_type(system_id, user_id)?;
+        tx.commit()?;
         Ok(())
     }
 
-    fn record_version(
+    /* ---------- concept ids and other names ---------- */
+
+    /// Has this list ever given this concept id to a term? `except` names a
+    /// term that may have it: a term keeps its own id, also after a delete and
+    /// a restore.
+    pub(crate) fn concept_id_used(
+        &self,
+        system_id: &str,
+        concept_id: &str,
+        except: Option<&str>,
+    ) -> Result<bool> {
+        let owner: Option<String> = self
+            .conn
+            .query_row(
+                "SELECT term_id FROM used_concept_id WHERE system_id = ?1 AND concept_id = ?2",
+                params![system_id, concept_id],
+                |row| row.get(0),
+            )
+            .optional()?;
+        Ok(match owner {
+            None => false,
+            Some(owner) => Some(owner.as_str()) != except,
+        })
+    }
+
+    pub(crate) fn mark_concept_id_used(
+        &self,
+        system_id: &str,
+        concept_id: &str,
+        term_id: &str,
+    ) -> Result<()> {
+        self.conn.execute(
+            "INSERT OR IGNORE INTO used_concept_id (system_id, concept_id, term_id)
+             VALUES (?1, ?2, ?3)",
+            params![system_id, concept_id, term_id],
+        )?;
+        Ok(())
+    }
+
+    /// The concept id Conexus suggests for a word on a controlled vocabulary:
+    /// the word in lowercase with underscores, and a number on the end if that
+    /// id was used before. A word with nothing to make an id from is refused,
+    /// and the caller must send one.
+    pub fn suggest_concept_id(
+        &self,
+        system_id: &str,
+        word: &str,
+        except: Option<&str>,
+    ) -> Result<String> {
+        let base = concept_id_from_word(word);
+        if check_concept_id(&base).is_err() {
+            return Err(ConexusError::Invalid(
+                "concept_id",
+                format!(
+                    "the word {word} cannot make a concept id. Send one: lowercase letters, \\
+                     digits and underscores, starting with a letter"
+                ),
+            ));
+        }
+        if !self.concept_id_used(system_id, &base, except)? {
+            return Ok(base);
+        }
+        let mut number = 2;
+        loop {
+            let suffix = format!("_{number}");
+            let room = crate::models::LIMIT_CONCEPT_ID - suffix.len();
+            let stem: String = base.chars().take(room).collect();
+            let candidate = format!("{stem}{suffix}");
+            if !self.concept_id_used(system_id, &candidate, except)? {
+                return Ok(candidate);
+            }
+            number += 1;
+        }
+    }
+
+    /// The rule for other names: one may not repeat the word of its own term,
+    /// or the word of any other term in the list. The check runs both ways, so
+    /// a word cannot be changed to something that is already another name.
+    fn check_labels(
+        &self,
+        system_id: &str,
+        term_id: Option<&str>,
+        word: &str,
+        alt_labels: &[String],
+    ) -> Result<()> {
+        for label in alt_labels {
+            if same_label(label, word) {
+                return Err(ConexusError::LabelTaken(label.clone()));
+            }
+        }
+        for other in self.list_terms(system_id)? {
+            if Some(other.id.as_str()) == term_id {
+                continue;
+            }
+            for label in alt_labels {
+                if same_label(label, &other.word) {
+                    return Err(ConexusError::LabelTaken(label.clone()));
+                }
+            }
+            for label in &other.alt_labels {
+                if same_label(label, word) {
+                    return Err(ConexusError::LabelTaken(word.to_string()));
+                }
+            }
+        }
+        Ok(())
+    }
+
+    pub(crate) fn record_version(
         &self,
         object_id: &str,
         object_type: &str,
@@ -747,36 +1208,117 @@ FROM knowledge_based_system_version
         match object_type.as_str() {
             OBJECT_TERM => {
                 let term: Term = serde_json::from_str(&state_json)?;
-                self.require_terms_list(&term.system_id)?;
+                let system = self.require_holds_terms(&term.system_id)?;
+                let vocabulary = system.system_type == TYPE_CONTROLLED_VOCABULARY;
+                // A restore puts back what that version held: the word, the
+                // definition, the status and the other names. A version from
+                // before promotion held no other names, so the term goes back
+                // to none. The notation goes back only when the version is
+                // from after promotion, because before that there was none to
+                // put back and the term must keep the one it has.
+                let knows_concept = vocabulary && term.concept_id.is_some();
                 match self.get_term(&term.system_id, &term.id) {
                     Ok(_) => {
-                        self.update_term(
+                        // The concept id is fixed, so a restore never moves it.
+                        self.update_term_with(
                             &term.system_id,
                             &term.id,
-                            Some(&term.word),
-                            Some(&term.definition),
-                            Some(&term.lifecycle_status_id),
+                            &TermPatch {
+                                word: Some(term.word.clone()),
+                                definition: Some(term.definition.clone()),
+                                lifecycle_status_id: Some(term.lifecycle_status_id.clone()),
+                                concept_id: None,
+                                notation: knows_concept
+                                    .then(|| term.notation.clone().unwrap_or_default()),
+                                alt_labels: vocabulary.then(|| term.alt_labels.clone()),
+                                // A restore does not move a term in the tree.
+                                parent_id: None,
+                            },
                             user_id,
                         )?;
                     }
                     Err(ConexusError::NotFound) => {
-                        self.conn.execute(
-                            "INSERT INTO term (id, system_id, word, definition, lifecycle_status_id)
-                             VALUES (?1, ?2, ?3, ?4, ?5)",
+                        // The term was deleted. Put it back as a new row with
+                        // its old id.
+                        let mut restored = term.clone();
+                        // It comes back at the top of the tree.
+                        restored.parent_id = None;
+                        if vocabulary {
+                            // It keeps the concept id it had. A term deleted
+                            // before promotion never had one, so it gets one
+                            // now, the same way a new term does.
+                            let kept = term.concept_id.as_deref().filter(|id| {
+                                check_concept_id(id).is_ok()
+                                    && !self
+                                        .concept_id_used(&term.system_id, id, Some(&term.id))
+                                        .unwrap_or(true)
+                            });
+                            let concept_id = match kept {
+                                Some(id) => id.to_string(),
+                                None => self.suggest_concept_id(
+                                    &term.system_id,
+                                    &term.word,
+                                    Some(&term.id),
+                                )?,
+                            };
+                            if !knows_concept {
+                                restored.notation = Some(default_notation(&system, &concept_id));
+                            }
+                            restored.alt_labels = clean_alt_labels(&restored.alt_labels)?;
+                            self.check_labels(
+                                &term.system_id,
+                                Some(&term.id),
+                                &restored.word,
+                                &restored.alt_labels,
+                            )?;
+                            restored.concept_id = Some(concept_id);
+                        } else {
+                            restored.concept_id = None;
+                            restored.notation = None;
+                            restored.alt_labels = Vec::new();
+                        }
+                        let tx = self.conn.unchecked_transaction()?;
+                        let insert = self.conn.execute(
+                            "INSERT INTO term
+                                (id, system_id, word, definition, lifecycle_status_id,
+                                 concept_id, notation, alt_labels)
+                             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
                             params![
-                                term.id,
-                                term.system_id,
-                                term.word,
-                                term.definition,
-                                term.lifecycle_status_id
+                                restored.id,
+                                restored.system_id,
+                                restored.word,
+                                restored.definition,
+                                restored.lifecycle_status_id,
+                                restored.concept_id,
+                                restored.notation,
+                                serde_json::to_string(&restored.alt_labels)?
                             ],
-                        )?;
+                        );
+                        match insert {
+                            Ok(_) => {}
+                            // The word was given to another term while this
+                            // one was deleted.
+                            Err(rusqlite::Error::SqliteFailure(info, _))
+                                if info.code == rusqlite::ErrorCode::ConstraintViolation =>
+                            {
+                                return Err(ConexusError::DuplicateWord);
+                            }
+                            Err(err) => return Err(err.into()),
+                        }
+                        if let Some(concept_id) = &restored.concept_id {
+                            self.mark_concept_id_used(
+                                &restored.system_id,
+                                concept_id,
+                                &restored.id,
+                            )?;
+                        }
                         self.record_version(
-                            &term.id,
+                            &restored.id,
                             OBJECT_TERM,
-                            serde_json::to_string(&term)?,
+                            serde_json::to_string(&restored)?,
                             user_id,
                         )?;
+                        tx.commit()?;
                     }
                     Err(err) => return Err(err),
                 }

@@ -16,11 +16,14 @@ use std::sync::{Arc, Mutex};
 
 use conexus::extract::{self, KeySource, ProviderConfig};
 use conexus::http::{router, AppState};
-use conexus::models::{LIFECYCLE_DRAFT_ID, TYPE_TERMS_LIST};
-use conexus::{default_db_path, Conexus, ConexusError};
+use conexus::models::{
+    holds_terms, LIFECYCLE_DRAFT_ID, TYPE_CONTROLLED_VOCABULARY, TYPE_GLOSSARY,
+};
+use conexus::{default_db_path, Conexus, ConexusError, PromotionPreview, PromotionRequest};
 
 const USAGE: &str = "\
-conexus: a local knowledge-based system. The first knowledge type is a terms list.
+conexus: a local knowledge-based system. The first knowledge type is a terms
+list. A glossary can be promoted to a controlled vocabulary.
 
   conexus serve [--bind HOST:PORT] [--name PROJECT]
       Run the editor and the REST API. No authentication: anything on this
@@ -31,6 +34,17 @@ conexus: a local knowledge-based system. The first knowledge type is a terms lis
 
   conexus terms <list>
       Every term on one list. <list> is a name or the start of an id.
+
+  conexus promote <list> --namespace URL --prefix NAME [--dry-run]
+                         [--id WORD=CONCEPT_ID]
+      Promote a glossary to a controlled vocabulary. The list gets a
+      namespace, and every term gets a fixed concept id made from its word.
+      Add --dry-run to see the concept ids and any problem, and change
+      nothing. Use --id to choose the concept id of one term, as many times
+      as needed. Promotion only goes up: it cannot be undone.
+
+  conexus export <list> [--format turtle]
+      Print a controlled vocabulary as a SKOS file in Turtle.
 
   conexus read <file> [--into <list>] [--no-model] [--yes] [--replace] [--json]
       Find the terms a document defines. Prints what it found and writes
@@ -137,6 +151,8 @@ fn run() -> Done {
         Some("serve") => serve(&common),
         Some("lists") => lists(&common),
         Some("terms") => terms(&common, rest.next()),
+        Some("promote") => promote(&common),
+        Some("export") => export(&common),
         Some("read") => read(&common),
         Some("model") => model(&common, rest.next()),
         Some(other) => Err(Trouble::Usage(format!("There is no `{other}` command."))),
@@ -212,12 +228,161 @@ fn terms(common: &Common, which: Option<&str>) -> Done {
         println!("{} has no terms yet.", system.knowledge_based_system_name);
         return Ok(());
     }
+    let vocabulary = system.system_type == TYPE_CONTROLLED_VOCABULARY;
     for term in terms {
         let status = db
             .lifecycle_name(&term.lifecycle_status_id)
             .unwrap_or_else(|_| "unknown".into());
-        println!("{:<24} {:<12} {}", cut(&term.word, 24), status, term.definition);
+        if vocabulary {
+            // A controlled vocabulary names each term, so show the name.
+            println!(
+                "{:<24} {:<28} {:<12} {}",
+                cut(&term.word, 24),
+                cut(term.notation.as_deref().or(term.concept_id.as_deref()).unwrap_or(""), 28),
+                status,
+                term.definition
+            );
+        } else {
+            println!("{:<24} {:<12} {}", cut(&term.word, 24), status, term.definition);
+        }
     }
+    Ok(())
+}
+
+/* ---------- promote and export ---------- */
+
+/// Every value given for a flag that may be given more than once.
+fn flags<'a>(args: &'a [String], name: &str) -> Vec<&'a str> {
+    args.iter()
+        .enumerate()
+        .filter(|(_, arg)| *arg == name)
+        .filter_map(|(at, _)| args.get(at + 1).map(String::as_str))
+        .collect()
+}
+
+/// The first argument after the command that is not a flag or the value of
+/// one. For `promote` and `export` that is the list.
+fn list_argument<'a>(args: &'a [String], takes_value: &[&str]) -> Option<&'a str> {
+    let mut at = 1;
+    while let Some(arg) = args.get(at) {
+        if takes_value.contains(&arg.as_str()) {
+            at += 2;
+        } else if arg.starts_with("--") {
+            at += 1;
+        } else {
+            return Some(arg);
+        }
+    }
+    None
+}
+
+fn print_preview(preview: &PromotionPreview) {
+    println!("namespace  {}", preview.namespace);
+    println!("prefix     {}", preview.prefix);
+    println!();
+    if preview.concepts.is_empty() {
+        println!("This list has no terms yet.");
+    }
+    for concept in &preview.concepts {
+        println!(
+            "{:<24} {:<28} {}",
+            cut(&concept.word, 24),
+            cut(&concept.concept_id, 28),
+            concept.notation
+        );
+    }
+    if !preview.problems.is_empty() {
+        println!();
+        for problem in &preview.problems {
+            println!("Problem: {}", problem.message);
+        }
+    }
+}
+
+fn promote(common: &Common) -> Done {
+    let args = &common.rest;
+    let usage = "Say which list, and its namespace and prefix: \
+                 `conexus promote <list> --namespace URL --prefix NAME [--dry-run]`.";
+    let which = list_argument(args, &["--namespace", "--prefix", "--id"])
+        .ok_or_else(|| Trouble::Usage(usage.into()))?;
+    let namespace = flag(args, "--namespace").ok_or_else(|| Trouble::Usage(usage.into()))?;
+    let prefix = flag(args, "--prefix").ok_or_else(|| Trouble::Usage(usage.into()))?;
+
+    let db = open(common)?;
+    let system = find_list(&db, which)?;
+
+    // --id "Bank transaction=bank_line" picks the concept id of one term.
+    let mut request = PromotionRequest {
+        namespace: namespace.to_string(),
+        prefix: prefix.to_string(),
+        ..PromotionRequest::default()
+    };
+    for pair in flags(args, "--id") {
+        let (word, concept_id) = pair.split_once('=').ok_or_else(|| {
+            Trouble::Usage(format!("--id needs WORD=CONCEPT_ID, and got {pair}."))
+        })?;
+        let term = db.get_term_by_word(&system.id, word.trim()).map_err(|_| {
+            Trouble::Failed(format!(
+                "{} has no term called {}.",
+                system.knowledge_based_system_name,
+                word.trim()
+            ))
+        })?;
+        request.concept_ids.insert(term.id, concept_id.trim().to_string());
+    }
+
+    let preview = db.preview_promotion(&system.id, &request)?;
+    print_preview(&preview);
+
+    if has(args, "--dry-run") {
+        eprintln!(
+            "\nNothing was changed. {}",
+            if preview.can_promote {
+                "Run it again without --dry-run to promote."
+            } else {
+                "Fix the problems first."
+            }
+        );
+        return Ok(());
+    }
+    if !preview.can_promote {
+        return Err(Trouble::Failed(format!(
+            "\n{} was not promoted. Fix the problems above. A concept id for one term \
+             is set with --id WORD=CONCEPT_ID.",
+            system.knowledge_based_system_name
+        )));
+    }
+    let promoted = db.promote_to_controlled_vocabulary(&system.id, &request, author().as_deref())?;
+    eprintln!(
+        "\n{} is now a controlled vocabulary with {} terms.",
+        promoted.knowledge_based_system_name,
+        preview.concepts.len()
+    );
+    Ok(())
+}
+
+fn export(common: &Common) -> Done {
+    let args = &common.rest;
+    let which = list_argument(args, &["--format"]).ok_or_else(|| {
+        Trouble::Usage("Say which list: `conexus export <list> --format turtle`.".into())
+    })?;
+    match flag(args, "--format") {
+        None | Some("turtle") | Some("ttl") => {}
+        Some(other) => {
+            return Err(Trouble::Usage(format!(
+                "There is no {other} export. The one format is turtle."
+            )))
+        }
+    }
+    let db = open(common)?;
+    let system = find_list(&db, which)?;
+    if system.system_type != TYPE_CONTROLLED_VOCABULARY {
+        return Err(Trouble::Failed(format!(
+            "{} is a {}, not a controlled vocabulary. Promote it first with `conexus promote`.",
+            system.knowledge_based_system_name, system.system_type
+        )));
+    }
+    print!("{}", db.export_turtle(&system.id)?);
     Ok(())
 }
 
@@ -272,9 +437,9 @@ fn read(common: &Common) -> Done {
         None => None,
     };
     if let Some(system) = &into {
-        if system.system_type != TYPE_TERMS_LIST {
+        if !holds_terms(&system.system_type) {
             return Err(Trouble::Failed(format!(
-                "{} is a {}, not a terms list.",
+                "{} is a {}, which does not hold terms.",
                 system.knowledge_based_system_name, system.system_type
             )));
         }
@@ -380,7 +545,7 @@ fn read(common: &Common) -> Done {
             let made = db.create_system(
                 &name,
                 &format!("Terms read out of {path}."),
-                TYPE_TERMS_LIST,
+                TYPE_GLOSSARY,
                 "en",
                 LIFECYCLE_DRAFT_ID,
                 author().as_deref(),

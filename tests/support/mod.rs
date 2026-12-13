@@ -26,9 +26,12 @@ pub enum Fault {
     /// No such system, term, version, or report.
     NotFound,
     /// The request made sense but the store will not take it: a word that is
-    /// already there, or items on a system that does not hold items.
+    /// already there, items on a system that does not hold items, a list that
+    /// is already promoted, a promotion with a problem, or a concept id that
+    /// was used before.
     Conflict,
-    /// The caller sent something the server will not hold: blank, or too long.
+    /// The caller sent something the server will not hold: blank, too long,
+    /// or in the wrong form.
     Refused,
     Other(String),
 }
@@ -38,8 +41,18 @@ pub type Answer = Result<Value, Fault>;
 fn from_error(error: ConexusError) -> Fault {
     match error {
         ConexusError::NotFound => Fault::NotFound,
-        ConexusError::NotTermsList | ConexusError::DuplicateWord => Fault::Conflict,
-        ConexusError::Blank(_) | ConexusError::TooLong(_, _) => Fault::Refused,
+        ConexusError::NotGlossary
+        | ConexusError::DuplicateWord
+        | ConexusError::NotControlledVocabulary
+        | ConexusError::AlreadyPromoted
+        | ConexusError::PromotionBlocked(_)
+        | ConexusError::ConceptIdTaken(_)
+        | ConexusError::ConceptIdFixed
+        | ConexusError::LabelTaken(_) => Fault::Conflict,
+        ConexusError::Blank(_)
+        | ConexusError::TooLong(_, _)
+        | ConexusError::TooMany(_, _)
+        | ConexusError::Invalid(_, _) => Fault::Refused,
         other => Fault::Other(other.to_string()),
     }
 }
@@ -265,6 +278,28 @@ impl Api {
         }
     }
 
+    /// Add a term with everything a caller may say about it: the body is the
+    /// same JSON either way. This is how a caller names its own concept id.
+    pub async fn add_term_with(&self, system: &str, body: Value) -> Answer {
+        match self {
+            Api::Library { db, .. } => {
+                let new: conexus::NewTerm = serde_json::from_value(body)
+                    .map_err(|error| Fault::Other(error.to_string()))?;
+                db.create_term_with(system, &new, Some(self.user()))
+                    .map(|row| serde_json::to_value(row).unwrap())
+                    .map_err(from_error)
+            }
+            Api::Rest { .. } => {
+                self.json(
+                    "POST",
+                    &format!("/v1/knowledge-based-systems/{system}/items"),
+                    Some(body),
+                )
+                .await
+            }
+        }
+    }
+
     pub async fn terms(&self, system: &str) -> Answer {
         match self {
             Api::Library { db, .. } => db
@@ -290,7 +325,9 @@ impl Api {
                 .map_err(from_error),
             Api::Rest { .. } => {
                 // The list route with ?word= is the lookup, and it answers with
-                // a list of one so the shape never changes.
+                // a list of one so the shape never changes. A word may hold a
+                // space, and a space cannot go into an address as it is.
+                let word = word.replace(' ', "%20");
                 let rows = self
                     .json(
                         "GET",
@@ -308,17 +345,13 @@ impl Api {
 
     pub async fn change_term(&self, system: &str, term: &str, patch: Value) -> Answer {
         match self {
-            Api::Library { db, .. } => db
-                .update_term(
-                    system,
-                    term,
-                    pick(&patch, "word"),
-                    pick(&patch, "definition"),
-                    pick(&patch, "lifecycle_status_id"),
-                    Some(self.user()),
-                )
-                .map(|row| serde_json::to_value(row).unwrap())
-                .map_err(from_error),
+            Api::Library { db, .. } => {
+                let patch: conexus::TermPatch = serde_json::from_value(patch)
+                    .map_err(|error| Fault::Other(error.to_string()))?;
+                db.update_term_with(system, term, &patch, Some(self.user()))
+                    .map(|row| serde_json::to_value(row).unwrap())
+                    .map_err(from_error)
+            }
             Api::Rest { .. } => {
                 self.json(
                     "PATCH",
@@ -340,6 +373,63 @@ impl Api {
                 self.json(
                     "DELETE",
                     &format!("/v1/knowledge-based-systems/{system}/items/{term}"),
+                    None,
+                )
+                .await
+            }
+        }
+    }
+
+    /* ---------- promotion and export ---------- */
+
+    /// Promote a list, or with `"dry_run": true` ask what that would do. The
+    /// body is the one the REST route takes. A dry run answers with the
+    /// preview, and a real promotion answers with the promoted list.
+    pub async fn promote(&self, system: &str, body: Value) -> Answer {
+        match self {
+            Api::Library { db, .. } => {
+                // The library names the target in the function, and REST names
+                // it in the body. Any other target is refused either way.
+                if pick(&body, "to") != Some(conexus::TYPE_CONTROLLED_VOCABULARY) {
+                    db.get_system(system).map_err(from_error)?;
+                    return Err(Fault::Refused);
+                }
+                let dry_run = body["dry_run"].as_bool().unwrap_or(false);
+                let request: conexus::PromotionRequest = serde_json::from_value(json!({
+                    "namespace": body.get("namespace").cloned().unwrap_or(json!("")),
+                    "prefix": body.get("prefix").cloned().unwrap_or(json!("")),
+                    "concept_ids": body.get("concept_ids").cloned().unwrap_or(json!({})),
+                }))
+                .map_err(|error| Fault::Other(error.to_string()))?;
+                if dry_run {
+                    db.preview_promotion(system, &request)
+                        .map(|preview| serde_json::to_value(preview).unwrap())
+                        .map_err(from_error)
+                } else {
+                    db.promote_to_controlled_vocabulary(system, &request, Some(self.user()))
+                        .map(|row| serde_json::to_value(row).unwrap())
+                        .map_err(from_error)
+                }
+            }
+            Api::Rest { .. } => {
+                self.json(
+                    "POST",
+                    &format!("/v1/knowledge-based-systems/{system}/promote"),
+                    Some(body),
+                )
+                .await
+            }
+        }
+    }
+
+    /// A controlled vocabulary as a SKOS file in Turtle.
+    pub async fn export_turtle(&self, system: &str) -> Result<String, Fault> {
+        match self {
+            Api::Library { db, .. } => db.export_turtle(system).map_err(from_error),
+            Api::Rest { .. } => {
+                self.call(
+                    "GET",
+                    &format!("/v1/knowledge-based-systems/{system}/export?format=turtle"),
                     None,
                 )
                 .await

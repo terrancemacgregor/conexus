@@ -4,7 +4,7 @@ use std::ffi::{CStr, CString};
 use std::os::raw::c_char;
 use std::path::PathBuf;
 
-use crate::models::{LIFECYCLE_DRAFT_ID, TYPE_TERMS_LIST};
+use crate::models::{LIFECYCLE_DRAFT_ID, TYPE_GLOSSARY};
 use crate::store::Conexus;
 
 #[no_mangle]
@@ -39,7 +39,7 @@ pub extern "C" fn conexus_free(ptr: *mut Conexus) {
 }
 
 #[no_mangle]
-pub extern "C" fn conexus_create_terms_list(
+pub extern "C" fn conexus_create_glossary(
     ptr: *mut Conexus,
     name: *const c_char,
 ) -> *mut c_char {
@@ -51,7 +51,7 @@ pub extern "C" fn conexus_create_terms_list(
     let Ok(name) = name.to_str() else {
         return std::ptr::null_mut();
     };
-    match conexus.create_system(name, "", TYPE_TERMS_LIST, "en", LIFECYCLE_DRAFT_ID, None) {
+    match conexus.create_system(name, "", TYPE_GLOSSARY, "en", LIFECYCLE_DRAFT_ID, None) {
         Ok(system) => CString::new(system.id).unwrap().into_raw(),
         Err(_) => std::ptr::null_mut(),
     }

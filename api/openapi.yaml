@@ -4,7 +4,7 @@ info:
   version: 0.1.0
   description: >
     An HTTP interface in front of a knowledge-based system.
-    The first system type is a terms list. A term is an official word plus a definition.
+    The first system type is a glossary. A term is an official word plus a definition.
     Other system types can be added later.
 
 servers:
@@ -101,7 +101,7 @@ paths:
         "404":
           description: System not found
         "409":
-          description: This system is not a terms list
+          description: This system is not a glossary
     post:
       summary: Create a term
       operationId: createTerm
@@ -121,7 +121,7 @@ paths:
         "404":
           description: System not found
         "409":
-          description: This system is not a terms list
+          description: This system is not a glossary
 
   /knowledge-based-systems/{systemId}/terms/{termId}:
     parameters:
@@ -184,9 +184,9 @@ components:
   schemas:
     SystemType:
       type: string
-      description: The kind of knowledge-based system. Only terms-list is supported in this version.
+      description: The kind of knowledge-based system. Only glossary is supported in this version.
       enum:
-        - terms-list
+        - glossary
 
     KnowledgeBasedSystem:
       type: object

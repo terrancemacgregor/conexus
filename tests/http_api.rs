@@ -29,7 +29,7 @@ async fn http_crud_and_lookup() {
             Request::post("/v1/knowledge-based-systems")
                 .header("content-type", "application/json")
                 .body(Body::from(
-                    json!({"name":"Glossary","type":"terms-list"}).to_string(),
+                    json!({"name":"Glossary","type":"glossary"}).to_string(),
                 ))
                 .unwrap(),
         )
@@ -88,7 +88,7 @@ async fn http_crud_and_lookup() {
         .oneshot(
             Request::post("/v1/knowledge-based-systems")
                 .header("content-type", "application/json")
-                .body(Body::from(json!({"name":"Tax","type":"taxonomy"}).to_string()))
+                .body(Body::from(json!({"name":"Onto","type":"ontology"}).to_string()))
                 .unwrap(),
         )
         .await
@@ -119,7 +119,7 @@ async fn ffi_lookup_matches_library() {
     let handle = conexus::ffi::conexus_open(c_path.as_ptr());
     assert!(!handle.is_null());
     let name = CString::new("Glossary").unwrap();
-    let system_id_ptr = conexus::ffi::conexus_create_terms_list(handle, name.as_ptr());
+    let system_id_ptr = conexus::ffi::conexus_create_glossary(handle, name.as_ptr());
     assert!(!system_id_ptr.is_null());
     let system_id = unsafe { CStr::from_ptr(system_id_ptr) }
         .to_str()
@@ -156,7 +156,7 @@ async fn http_serves_versions_and_editor_deep_links() {
             Request::post("/v1/knowledge-based-systems")
                 .header("content-type", "application/json")
                 .body(Body::from(
-                    json!({"name":"Glossary","type":"terms-list"}).to_string(),
+                    json!({"name":"Glossary","type":"glossary"}).to_string(),
                 ))
                 .unwrap(),
         )
@@ -238,6 +238,22 @@ async fn http_serves_versions_and_editor_deep_links() {
         .await
         .unwrap();
     assert_eq!(logo.status(), StatusCode::OK);
+    // The words of the tutorial come from a file of their own, and every step
+    // the editor shows has a card in it.
+    let words = app
+        .clone()
+        .oneshot(Request::get("/tutorial.md").body(Body::empty()).unwrap())
+        .await
+        .unwrap();
+    assert_eq!(words.status(), StatusCode::OK);
+    let words = axum::body::to_bytes(words.into_body(), usize::MAX).await.unwrap();
+    let words = String::from_utf8(words.to_vec()).unwrap();
+    for card in [
+        "start", "glossary", "beyond", "practice", "open", "namespace", "prefix", "problems",
+        "fix", "promote", "promoted", "export", "done", "paused", "ended",
+    ] {
+        assert!(words.contains(&format!("\n## {card}\n")), "tutorial card {card}");
+    }
     let systems = app
         .oneshot(
             Request::get("/v1/knowledge-based-systems")
@@ -272,7 +288,7 @@ async fn http_lists_and_draws_reports() {
             Request::post("/v1/knowledge-based-systems")
                 .header("content-type", "application/json")
                 .body(Body::from(
-                    json!({"name":"Glossary","type":"terms-list"}).to_string(),
+                    json!({"name":"Glossary","type":"glossary"}).to_string(),
                 ))
                 .unwrap(),
         )
@@ -414,7 +430,7 @@ async fn http_states_and_holds_field_limits() {
             Request::post("/v1/knowledge-based-systems")
                 .header("content-type", "application/json")
                 .body(Body::from(
-                    json!({"name": long, "type": "terms-list"}).to_string(),
+                    json!({"name": long, "type": "glossary"}).to_string(),
                 ))
                 .unwrap(),
         )
@@ -433,7 +449,7 @@ async fn http_states_and_holds_field_limits() {
             Request::post("/v1/knowledge-based-systems")
                 .header("content-type", "application/json")
                 .body(Body::from(
-                    json!({"name": "   ", "type": "terms-list"}).to_string(),
+                    json!({"name": "   ", "type": "glossary"}).to_string(),
                 ))
                 .unwrap(),
         )
@@ -451,7 +467,7 @@ async fn http_states_and_holds_field_limits() {
                     json!({
                         "name": "Glossary",
                         "description": "The words the workshop agreed on.",
-                        "type": "terms-list"
+                        "type": "glossary"
                     })
                     .to_string(),
                 ))
@@ -545,7 +561,7 @@ async fn http_states_and_holds_field_limits() {
         .all(|e| !e["summary"].as_str().unwrap().is_empty()));
 
     // Every documentation address serves the editor, old names included.
-    for path in ["/docs", "/docs/api", "/docs/terms-list", "/help", "/api"] {
+    for path in ["/docs", "/docs/api", "/docs/glossary", "/docs/brand-kit", "/docs/brand-characters", "/docs/character-term", "/help", "/api"] {
         let page = app
             .clone()
             .oneshot(Request::get(path).body(Body::empty()).unwrap())
@@ -574,7 +590,7 @@ async fn extract_reads_a_document_and_imports_what_was_picked() {
             Request::post("/v1/knowledge-based-systems")
                 .header("content-type", "application/json")
                 .body(Body::from(
-                    json!({"name":"Workshop","type":"terms-list"}).to_string(),
+                    json!({"name":"Workshop","type":"glossary"}).to_string(),
                 ))
                 .unwrap(),
         )

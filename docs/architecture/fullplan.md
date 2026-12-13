@@ -10,11 +10,19 @@ This is the working plan for Conexus. [[plans]] is the short product brief. This
 
 Conexus is an embeddable open-source library. It sits in front of a local knowledge organization system. Agents and programs talk to it through a REST API described in OpenAPI. 
 
-A knowledge type is a way of organizing and structuring information for the semantic web.  While there are many types of knowledge, the first knowledge type that we will implement is a terms list type. A term is an official word plus a definition, similar to a glossary. 
+A knowledge type is a way of organizing and structuring information for the semantic web.  While there are many types of knowledge, the first knowledge type that we will implement is a glossary type. A term is an official word plus a definition. The type id in the API and in the database is `glossary`. This type was called a terms list before, with the id `terms-list`. A caller that still sends the old id gets a glossary, and a database that holds it is moved over when it is opened. 
+
+The knowledge types make a ladder. Each type adds one thing to the type before it. A list moves up one step at a time and never moves down.
+
+1. Glossary: a word plus a definition. Done.
+2. Controlled vocabulary: adds a namespace, and a fixed id for each term. Still a flat list. Follows W3C SKOS. Done.
+3. Taxonomy: adds parent and child links. Not built.
+4. Thesaurus: adds related terms and links to other vocabularies. Not built.
+5. Ontology: adds formal classes and properties. Not built.
 
 The library includes a reporting engine for generating branded outputs like training materials and glossaries.
 
-A project would embed a version of this library to build their own local terms list. Users include team members, training teams, software teams, marketers, other Conexus knowledge based systems  and agents.
+A project would embed a version of this library to build their own local glossary. Users include team members, training teams, software teams, marketers, other Conexus knowledge based systems  and agents.
 
 ## 2. Why it exists
 
@@ -52,8 +60,10 @@ A container. Fields:
 
 - `id` (uuid_v4) 
 - `knowledge_based_system_name` (string) 
-- `type` (example `terms-list`)
+- `type` (`glossary` or `controlled-vocabulary`)
 - `supported_language`  (example: en for english)
+- `namespace` (controlled vocabulary only. An absolute http or https address that ends in `/` or `#`. Set by promotion and never changed after that)
+- `prefix` (controlled vocabulary only. Lowercase letters, digits and underscores, and the first one is a letter)
 
 ## LifeCycle Status
 Both knowledge base systems and their deliverables will use life cycle status ID.  It is a common status throughout many published objects.
@@ -63,12 +73,30 @@ Both knowledge base systems and their deliverables will use life cycle status ID
 ## Versioning
 We version every item, not only knowledge-based systems. Terms, systems, and later types all use one `version` table. Each change gets a row with the object id, object type, version number, timestamp, the full state stored as a JSON blob, and an optional user ID.
 
-### Term  KnowledgeBasedSystem (only when `type` is `terms-list`)
+### Term  KnowledgeBasedSystem (only when `type` is `glossary` or `controlled-vocabulary`)
 
 - `id` (uuid_v4)
 - `word` (official word, unique inside that system)
 - `definition` (what this project means by that word)
 - `lifecycle_status_id`
+
+A term on a controlled vocabulary also has:
+
+- `concept_id` (same character rule as the prefix, unique inside that system. It comes from the word: "Bank transaction" gives `bank_transaction`. It never changes, and it is never used again, even after its term is deleted)
+- `notation` (optional. Starts as the prefix, a dot, and the concept id)
+- `alt_labels` (optional. Other names for the term. One may not repeat the word of its own term or the word of another term in that system)
+
+### Promotion
+
+A controlled vocabulary is not created directly. A glossary is promoted to one.
+
+- Promotion changes the list in place. The list keeps its id and every term keeps its id.
+- Promotion is a saved change. The list and every term get a new version with the name of the user.
+- No lifecycle status changes. A draft stays a draft.
+- A dry run comes first. It changes nothing. It returns the concept id and notation for every term, and every problem that blocks the promotion: two terms with the same concept id, two terms with the same word, a namespace or a prefix that is not valid.
+- A promotion is refused while a problem remains.
+- A term added after promotion must have a concept id. Conexus suggests one from the word.
+- There is no demotion.
 
 ## 8. API
 
@@ -80,6 +108,8 @@ Resources:
 - `GET/PATCH/DELETE /v1/knowledge-based-systems/{systemId}`
 - `GET/POST /v1/knowledge-based-systems/{systemId}/items`
 - `GET/PATCH/DELETE /v1/knowledge-based-systems/{systemId}/items/{itemId}`
+- `POST /v1/knowledge-based-systems/{systemId}/promote`
+- `GET /v1/knowledge-based-systems/{systemId}/export?format=turtle`
 
 Behavior:
 
@@ -87,6 +117,8 @@ Behavior:
 - Create, read, update, delete items inside a knowledge-based system
 - If the knowledge-based system type does not support items, item routes return 409. 
 - Missing knowledge-based system or item returns 404.
+- Promote a glossary to a controlled vocabulary, with a dry run. A second promotion, or a blocked one, returns 409.
+- Export a controlled vocabulary as SKOS in Turtle. Labels and definitions carry the language of the list.
 
 
 
@@ -189,7 +221,7 @@ Core stays one Rust codebase. Bindings wrap it. They do not fork the model.
 ## Milestone 4: Business Logic Layer
   
 - In-process create / read / update / delete for systems and terms.
-- Reject term writes when type is not terms-list.
+- Reject term writes when the type does not hold terms.
 - Lookup a term by word inside a system.
 - 
 - Tests around Car, Engine, Tire.

@@ -1,5 +1,6 @@
 //! Conexus: a local knowledge-based system library.
-//! The first knowledge type is a terms list.
+//! The first knowledge type is a glossary. The second is a controlled
+//! vocabulary, which a glossary is promoted to.
 
 pub mod error;
 pub mod extract;
@@ -8,12 +9,15 @@ pub mod http;
 pub mod models;
 pub mod report;
 pub mod store;
+pub mod vocabulary;
 
 pub use error::{ConexusError, Result};
 pub use extract::{Candidate, ProviderConfig, PROVIDERS};
 pub use models::{
-    KnowledgeBasedSystem, LifecycleStatus, Term, TestData, VersionRow, LIFECYCLE_DEPRECATION_ID,
-    LIFECYCLE_DRAFT_ID, LIFECYCLE_PUBLISHED_ID, TYPE_TERMS_LIST,
+    KnowledgeBasedSystem, LifecycleStatus, NewTerm, PromotionPreview, PromotionProblem,
+    PromotionRequest, ProposedConcept, Term, TermPatch, TestData, VersionRow,
+    LIFECYCLE_DEPRECATION_ID, LIFECYCLE_DRAFT_ID, LIFECYCLE_PUBLISHED_ID,
+    TYPE_CONTROLLED_VOCABULARY, TYPE_GLOSSARY,
 };
 pub use report::{ReportFragment, ReportHeader, ReportInfo, ReportOutput, ReportScope, REPORTS};
 pub use store::{default_db_path, Conexus};
@@ -34,7 +38,7 @@ mod tests {
     #[test]
     fn creates_database_and_schema() {
         let (conexus, _dir) = open_temp();
-        assert_eq!(conexus.schema_version().unwrap(), 5);
+        assert_eq!(conexus.schema_version().unwrap(), 8);
         let statuses = conexus.list_lifecycle_statuses().unwrap();
         let names: Vec<_> = statuses
             .iter()
@@ -62,7 +66,7 @@ mod tests {
     fn sprint_loop_car_engine_tire() {
         let (conexus, _dir) = open_temp();
         let system = conexus
-            .create_system("Glossary", "What we call things.", TYPE_TERMS_LIST, "en", LIFECYCLE_DRAFT_ID, Some("tester"))
+            .create_system("Glossary", "What we call things.", TYPE_GLOSSARY, "en", LIFECYCLE_DRAFT_ID, Some("tester"))
             .unwrap();
 
         let car = conexus
@@ -133,17 +137,17 @@ mod tests {
         assert!(conexus.latest_version_number(&tire.id).unwrap() >= 2);
 
         let other = conexus
-            .create_system("Other", "", "taxonomy", "en", LIFECYCLE_DRAFT_ID, None)
+            .create_system("Other", "", "ontology", "en", LIFECYCLE_DRAFT_ID, None)
             .unwrap();
         let rejected = conexus.create_term(&other.id, "Car", "Should fail.", LIFECYCLE_DRAFT_ID, None);
-        assert!(matches!(rejected, Err(ConexusError::NotTermsList)));
+        assert!(matches!(rejected, Err(ConexusError::NotGlossary)));
     }
 
     #[test]
     fn system_rename_and_delete() {
         let (conexus, _dir) = open_temp();
         let system = conexus
-            .create_system("Old", "", TYPE_TERMS_LIST, "en", LIFECYCLE_DRAFT_ID, None)
+            .create_system("Old", "", TYPE_GLOSSARY, "en", LIFECYCLE_DRAFT_ID, None)
             .unwrap();
         let renamed = conexus
             .update_system(&system.id, Some("New"), None, None, None, None, Some("tester"))
@@ -160,10 +164,10 @@ mod tests {
     fn lookup_stays_inside_one_system() {
         let (conexus, _dir) = open_temp();
         let a = conexus
-            .create_system("A", "", TYPE_TERMS_LIST, "en", LIFECYCLE_DRAFT_ID, None)
+            .create_system("A", "", TYPE_GLOSSARY, "en", LIFECYCLE_DRAFT_ID, None)
             .unwrap();
         let b = conexus
-            .create_system("B", "", TYPE_TERMS_LIST, "en", LIFECYCLE_DRAFT_ID, None)
+            .create_system("B", "", TYPE_GLOSSARY, "en", LIFECYCLE_DRAFT_ID, None)
             .unwrap();
         conexus
             .create_term(&a.id, "Car", "From A.", LIFECYCLE_DRAFT_ID, None)
@@ -188,14 +192,154 @@ mod tests {
         let conexus = Conexus::open_path(&path).unwrap();
         conexus.seed_lookups().unwrap();
         assert!(path.exists());
-        assert_eq!(conexus.schema_version().unwrap(), 5);
+        assert_eq!(conexus.schema_version().unwrap(), 8);
+    }
+
+    /// A database from before the glossary got its name holds the old type
+    /// id. Opening it moves the list and its saved versions to the new id.
+    #[test]
+    fn old_type_id_is_moved_to_glossary_when_a_database_opens() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("old.sqlite");
+        let id = {
+            let conexus = Conexus::open_path(&path).unwrap();
+            conexus.seed_lookups().unwrap();
+            let system = conexus
+                .create_system("Old", "", TYPE_GLOSSARY, "en", LIFECYCLE_DRAFT_ID, None)
+                .unwrap();
+            // Put the database back to how it was before the rename.
+            conexus
+                .conn
+                .execute_batch(
+                    r#"
+UPDATE knowledge_based_system SET type = 'terms-list';
+UPDATE version SET state_json = replace(state_json, '"type":"glossary"', '"type":"terms-list"');
+DROP INDEX term_parent_id;
+ALTER TABLE term DROP COLUMN parent_id;
+DELETE FROM schema_migrations WHERE version >= 7;
+"#,
+                )
+                .unwrap();
+            system.id
+        };
+        let conexus = Conexus::open_path(&path).unwrap();
+        assert_eq!(conexus.schema_version().unwrap(), 8);
+        assert_eq!(conexus.get_system(&id).unwrap().system_type, TYPE_GLOSSARY);
+        let versions = conexus.list_versions(&id).unwrap();
+        assert!(!versions.is_empty());
+        assert!(versions.iter().all(|v| v.state_json.contains(r#""type":"glossary""#)));
+    }
+
+    /// A caller that still sends the old id gets a glossary.
+    #[test]
+    fn old_type_id_still_makes_a_glossary() {
+        let (conexus, _dir) = open_temp();
+        let system = conexus
+            .create_system("Old caller", "", "terms-list", "en", LIFECYCLE_DRAFT_ID, None)
+            .unwrap();
+        assert_eq!(system.system_type, TYPE_GLOSSARY);
+    }
+
+    /// A glossary becomes a taxonomy when the first term gets a parent, and
+    /// goes back to a glossary when the last parent is taken off.
+    #[test]
+    fn a_parent_makes_a_glossary_a_taxonomy_and_back() {
+        use crate::models::{TermPatch, TYPE_TAXONOMY};
+        let (conexus, _dir) = open_temp();
+        let system = conexus
+            .create_system("Car parts", "", TYPE_GLOSSARY, "en", LIFECYCLE_DRAFT_ID, None)
+            .unwrap();
+        let car = conexus
+            .create_term(&system.id, "Car", "A road vehicle.", LIFECYCLE_DRAFT_ID, None)
+            .unwrap();
+        let engine = conexus
+            .create_term(&system.id, "Engine", "Makes the power.", LIFECYCLE_DRAFT_ID, None)
+            .unwrap();
+        let piston = conexus
+            .create_term(&system.id, "Piston", "Moves in the engine.", LIFECYCLE_DRAFT_ID, None)
+            .unwrap();
+        let below = |term: &str, parent: &str| {
+            conexus.update_term_with(
+                &system.id,
+                term,
+                &TermPatch { parent_id: Some(parent.to_string()), ..TermPatch::default() },
+                None,
+            )
+        };
+
+        let moved = below(&engine.id, &car.id).unwrap();
+        assert_eq!(moved.parent_id.as_deref(), Some(car.id.as_str()));
+        assert_eq!(conexus.get_system(&system.id).unwrap().system_type, TYPE_TAXONOMY);
+        below(&piston.id, &engine.id).unwrap();
+
+        // No circle, no term below itself, no parent from nowhere.
+        assert!(below(&car.id, &piston.id).is_err());
+        assert!(below(&car.id, &car.id).is_err());
+        assert!(below(&car.id, "no-such-term").is_err());
+
+        // A deleted term gives its children to its own parent.
+        conexus.delete_term(&system.id, &engine.id, None).unwrap();
+        let piston = conexus.get_term(&system.id, &piston.id).unwrap();
+        assert_eq!(piston.parent_id.as_deref(), Some(car.id.as_str()));
+        assert_eq!(conexus.get_system(&system.id).unwrap().system_type, TYPE_TAXONOMY);
+
+        // Blank takes the parent off. The last one off makes a glossary again.
+        below(&piston.id, "").unwrap();
+        assert_eq!(conexus.get_system(&system.id).unwrap().system_type, TYPE_GLOSSARY);
+    }
+
+    /// A taxonomy is promoted the same way a glossary is. The tree stays, and
+    /// the SKOS file names the parent as the broader concept.
+    #[test]
+    fn a_promoted_taxonomy_keeps_its_tree() {
+        use crate::models::{NewTerm, PromotionRequest, TYPE_CONTROLLED_VOCABULARY, TYPE_TAXONOMY};
+        let (conexus, _dir) = open_temp();
+        let system = conexus
+            .create_system("Car parts", "", TYPE_GLOSSARY, "en", LIFECYCLE_DRAFT_ID, None)
+            .unwrap();
+        let car = conexus
+            .create_term(&system.id, "Car", "A road vehicle.", LIFECYCLE_DRAFT_ID, None)
+            .unwrap();
+        conexus
+            .create_term_with(
+                &system.id,
+                &NewTerm {
+                    word: "Engine".into(),
+                    definition: "Makes the power.".into(),
+                    parent_id: Some(car.id.clone()),
+                    ..NewTerm::default()
+                },
+                None,
+            )
+            .unwrap();
+        assert_eq!(conexus.get_system(&system.id).unwrap().system_type, TYPE_TAXONOMY);
+        assert!(conexus
+            .create_system("Direct", "", TYPE_TAXONOMY, "en", LIFECYCLE_DRAFT_ID, None)
+            .is_err());
+
+        let promoted = conexus
+            .promote_to_controlled_vocabulary(
+                &system.id,
+                &PromotionRequest {
+                    namespace: "https://example.com/vocab/car/".into(),
+                    prefix: "car".into(),
+                    ..PromotionRequest::default()
+                },
+                None,
+            )
+            .unwrap();
+        assert_eq!(promoted.system_type, TYPE_CONTROLLED_VOCABULARY);
+        let turtle = conexus.export_turtle(&system.id).unwrap();
+        assert!(turtle.contains("skos:broader car:car"), "{turtle}");
+        assert!(turtle.contains("skos:hasTopConcept car:car .") || turtle.contains("skos:hasTopConcept car:car\n"), "{turtle}");
+        assert!(!turtle.contains("car:engine a skos:Concept ;\n    skos:inScheme car: ;\n    skos:topConceptOf"), "{turtle}");
     }
 
     #[test]
     fn restore_term_from_earlier_version() {
         let (conexus, _dir) = open_temp();
         let system = conexus
-            .create_system("Glossary", "What we call things.", TYPE_TERMS_LIST, "en", LIFECYCLE_DRAFT_ID, Some("tester"))
+            .create_system("Glossary", "What we call things.", TYPE_GLOSSARY, "en", LIFECYCLE_DRAFT_ID, Some("tester"))
             .unwrap();
         let tire = conexus
             .create_term(&system.id, "Tire", "Original.", LIFECYCLE_PUBLISHED_ID, None)
@@ -247,7 +391,7 @@ mod tests {
                 logo_src: None,
             })
             .unwrap();
-        assert!(overview.contains("terms-list"));
+        assert!(overview.contains("glossary"));
         assert!(overview.contains("Test terms"));
     }
 }

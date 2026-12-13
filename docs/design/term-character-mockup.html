@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Conexus - term and taxonomy characters mockup</title>
+<style>
+  body { font-family: -apple-system, "Segoe UI", sans-serif; background: #f4f6f9; color: #16202b; margin: 0; padding: 32px 40px; }
+  h1 { font-size: 22px; margin: 0 0 4px; } p { color: #6b7785; margin: 0 0 22px; max-width: 720px; line-height: 1.5; }
+  h2 { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: #6b7785; margin: 30px 0 10px; }
+  .row { display: flex; gap: 18px; flex-wrap: wrap; }
+  .tile { background: #fff; border: 1px solid #dde3ea; border-radius: 12px; padding: 16px; width: 250px; }
+  .tile svg { width: 100%; height: 230px; }
+  .tile b { display: block; font-size: 16px; margin-top: 6px; } .tile span { font-size: 13px; color: #6b7785; line-height: 1.45; }
+  .pick { border: 2px solid #ff751f; }
+  .tag { display: inline-block; background: #ff751f; color: #fff; font-size: 11px; font-weight: 700; border-radius: 9px; padding: 2px 8px; margin-left: 6px; }
+  .family { background: #fff; border: 1px solid #dde3ea; border-radius: 12px; padding: 10px 20px; max-width: 1120px; }
+  .family svg { width: 100%; height: auto; }
+</style></head><body>
+<h1>The term and taxonomy characters</h1>
+<p>A term is one word and its definition. The character is a child of the same family: the same face, the same blue line, but smaller than the glossary book. Three ideas are below.</p>
+<h2>Three ideas</h2>
+<div class="row" id="ideas"></div>
+<h2>Taxonomy and SKOS</h2>
+<div class="row" id="taxo"></div>
+<h2>The family</h2>
+<div class="family" id="family"></div>
+<script>
+const PIC_BOOK =
+  '<path d="M62 168 v20 M98 168 v20 M52 190 h14 M94 190 h14" stroke="#0a4c86" stroke-width="5" stroke-linecap="round" fill="none"/>' +
+  '<rect x="30" y="40" width="100" height="130" rx="12" fill="#ffffff" stroke="#0a4c86" stroke-width="5"/>' +
+  '<path d="M30 52 a12 12 0 0 1 12 -12 h8 v130 h-8 a12 12 0 0 1 -12 -12 z" fill="#0a4c86"/>' +
+  '<circle cx="76" cy="84" r="5.5" fill="#16202b"/><circle cx="106" cy="84" r="5.5" fill="#16202b"/>' +
+  '<circle cx="78" cy="82" r="1.8" fill="#fff"/><circle cx="108" cy="82" r="1.8" fill="#fff"/>' +
+  '<circle cx="66" cy="98" r="6" fill="#ff751f" opacity="0.28"/><circle cx="116" cy="98" r="6" fill="#ff751f" opacity="0.28"/>' +
+  '<path d="M78 98 q13 13 26 0" fill="none" stroke="#16202b" stroke-width="4" stroke-linecap="round"/>';
+
+const PIC_SPARK = (x, y, k) =>
+  '<path transform="translate(' + x + " " + y + ") scale(" + k + ')" ' +
+  'd="M0 -9 L2.4 -2.4 L9 0 L2.4 2.4 L0 9 L-2.4 2.4 L-9 0 L-2.4 -2.4 Z" fill="#ff751f"/>';
+
+/* The crown of a prince: small and plain, with one jewel. SKOS is a step up
+   from a glossary, but it is not the top of the ladder. The large crown of a
+   king is kept for the ontology, when Conexus has that type. */
+const PIC_PRINCE =
+  '<g transform="rotate(-6 80 40)">' +
+  '<path d="M57 39 l-4 -17 l12 9 l15 -15 l15 15 l12 -9 l-4 17 z" fill="#f5b301" stroke="#b97f00" stroke-width="3" stroke-linejoin="round"/>' +
+  '<circle cx="80" cy="14" r="3.5" fill="#ff751f"/></g>';
+
+// The glossary: a word in dark, what it means in grey, and the arms down.
+const PIC_BEFORE =
+  PIC_BOOK +
+  '<path d="M62 124 h22 M62 138 h16 M62 152 h26" stroke="#16202b" stroke-width="4" stroke-linecap="round"/>' +
+  '<path d="M90 124 h28 M84 138 h34 M94 152 h24" stroke="#c9d1da" stroke-width="4" stroke-linecap="round"/>' +
+  '<path d="M30 110 q-16 8 -18 24 M130 110 q16 8 18 24" fill="none" stroke="#0a4c86" stroke-width="5" stroke-linecap="round"/>';
+
+// Promoted: the crown of a prince, the arms up, and a fixed name on each term.
+const PIC_AFTER =
+  PIC_BOOK +
+  PIC_PRINCE +
+  '<path d="M30 104 q-18 -10 -22 -30 M130 104 q18 -10 22 -30" fill="none" stroke="#0a4c86" stroke-width="5" stroke-linecap="round"/>' +
+  '<rect x="58" y="114" width="64" height="15" rx="7.5" fill="#e8f0f8"/>' +
+  '<text x="90" y="125" text-anchor="middle" font-size="9.5" font-family="ui-monospace, Menlo, Consolas, monospace" fill="#0a4c86">car.engine</text>' +
+  '<rect x="58" y="133" width="54" height="15" rx="7.5" fill="#e8f0f8"/>' +
+  '<text x="85" y="144" text-anchor="middle" font-size="9.5" font-family="ui-monospace, Menlo, Consolas, monospace" fill="#0a4c86">car.tire</text>' +
+  '<rect x="58" y="152" width="48" height="13" rx="6.5" fill="#e8f0f8"/>' +
+  '<text x="82" y="162" text-anchor="middle" font-size="9" font-family="ui-monospace, Menlo, Consolas, monospace" fill="#0a4c86">car.car</text>' +
+  PIC_SPARK(-14, 30, 1) + PIC_SPARK(176, 44, 0.7) + PIC_SPARK(168, -6, 0.55);
+
+/* "before" is the glossary alone.
+   "both" is the two side by side with the Promote arrow, for a card.
+   "wide" is the same with a caption under each, for the help page.
+   "after" is the promoted one alone. */
+const PIC_NAME = (x, y, name) =>
+  '<text x="' + x + '" y="' + y + '" text-anchor="middle" font-size="26" font-weight="700" fill="#16202b">' + name + "</text>";
+
+
+const BLUE = "#0a4c86", INK = "#16202b", ORANGE = "#ff751f";
+const LIMBS =
+  '<path d="M66 168 v18 M94 168 v18 M57 188 h13 M90 188 h13" stroke="' + BLUE + '" stroke-width="5" stroke-linecap="round" fill="none"/>' +
+  '<path d="M34 136 q-14 4 -16 18 M126 136 q14 4 16 18" stroke="' + BLUE + '" stroke-width="5" stroke-linecap="round" fill="none"/>';
+const FACE = (y) =>
+  '<circle cx="65" cy="' + y + '" r="5" fill="' + INK + '"/><circle cx="95" cy="' + y + '" r="5" fill="' + INK + '"/>' +
+  '<circle cx="66.8" cy="' + (y - 1.8) + '" r="1.6" fill="#fff"/><circle cx="96.8" cy="' + (y - 1.8) + '" r="1.6" fill="#fff"/>' +
+  '<circle cx="55" cy="' + (y + 13) + '" r="5.5" fill="' + ORANGE + '" opacity="0.28"/><circle cx="105" cy="' + (y + 13) + '" r="5.5" fill="' + ORANGE + '" opacity="0.28"/>' +
+  '<path d="M68 ' + (y + 12) + ' q12 11 24 0" fill="none" stroke="' + INK + '" stroke-width="4" stroke-linecap="round"/>';
+
+// A: a card. The blue band at the top holds the word. The face is the definition side.
+const TERM_CARD = LIMBS +
+  '<rect x="34" y="84" width="92" height="86" rx="12" fill="#fff" stroke="' + BLUE + '" stroke-width="5"/>' +
+  '<path d="M34 96 a12 12 0 0 1 12 -12 h68 a12 12 0 0 1 12 12 v12 h-92 z" fill="' + BLUE + '"/>' +
+  '<rect x="48" y="92" width="46" height="7" rx="3.5" fill="#fff"/>' + FACE(130);
+
+// B: a label tag with a hole and a string.
+const TERM_TAG = LIMBS +
+  '<path d="M90 52 q-16 6 -10 30" fill="none" stroke="' + ORANGE + '" stroke-width="4" stroke-linecap="round"/>' +
+  '<path d="M80 62 L126 98 v60 a12 12 0 0 1 -12 12 h-68 a12 12 0 0 1 -12 -12 v-60 z" fill="#fff" stroke="' + BLUE + '" stroke-width="5" stroke-linejoin="round"/>' +
+  '<circle cx="80" cy="86" r="6" fill="#f4f6f9" stroke="' + BLUE + '" stroke-width="4"/>' + FACE(124) +
+  '<rect x="58" y="153" width="44" height="6" rx="3" fill="' + BLUE + '"/>';
+
+// C: one page out of the book, with a folded corner.
+const TERM_PAGE = LIMBS +
+  '<path d="M46 76 h48 l32 32 v50 a12 12 0 0 1 -12 12 h-68 a12 12 0 0 1 -12 -12 v-70 a12 12 0 0 1 12 -12 z" fill="#fff" stroke="' + BLUE + '" stroke-width="5" stroke-linejoin="round"/>' +
+  '<path d="M94 76 v20 a12 12 0 0 0 12 12 h20 z" fill="#e8f0f8" stroke="' + BLUE + '" stroke-width="5" stroke-linejoin="round"/>' +
+  '<rect x="48" y="92" width="32" height="7" rx="3.5" fill="' + BLUE + '"/>' + FACE(132);
+
+const tile = (svg, name, about, pick) =>
+  '<div class="tile' + (pick ? " pick" : "") + '"><svg viewBox="-20 40 200 170">' + svg +
+  "</svg><b>" + name + (pick ? '<span class="tag" style="color:#fff">my choice</span>' : "") + "</b><span>" + about + "</span></div>";
+document.getElementById("ideas").innerHTML =
+  tile(TERM_CARD, "A. Card", "One card from the list. The blue band at the top holds the word, as the spine of the book holds the glossary.", true) +
+  tile(TERM_TAG, "B. Tag", "A label on a string. It says that a term is a name you attach to a thing.") +
+  tile(TERM_PAGE, "C. Page", "One page out of the book, with a folded corner.");
+
+// Taxonomy: the same book. The page shows a tree: one parent term and its children.
+// It keeps the small crown, with a jewel on each point, and holds its arms wide.
+const NODE = (x, y, w, root) => '<rect x="' + (x - w / 2) + '" y="' + y + '" width="' + w + '" height="13" rx="6.5" fill="' + (root ? BLUE : "#e8f0f8") + '" stroke="' + BLUE + '" stroke-width="2.5"/>';
+const PIC_TAXO =
+  PIC_BOOK + '<g transform="translate(80 40) scale(0.72) translate(-80 -40)">' + PIC_PRINCE + "</g>" +
+  '<path d="M30 108 q-20 -2 -26 -18 M130 108 q20 -2 26 -18" fill="none" stroke="' + BLUE + '" stroke-width="5" stroke-linecap="round"/>' +
+  '<path d="M90 126 v10 M64 148 v-12 h52 v12 M90 136 v12" fill="none" stroke="' + BLUE + '" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>' +
+  NODE(90, 113, 38, true) + NODE(64, 148, 22, false) + NODE(90, 148, 22, false) + NODE(116, 148, 22, false) +
+  PIC_SPARK(176, 44, 0.7);
+// SKOS, one step higher: the full crown of a prince, and a sceptre in the hand.
+const PIC_SKOS = PIC_AFTER +
+  '<path d="M16 122 L3 58" stroke="#b97f00" stroke-width="7" stroke-linecap="round"/>' +
+  '<path d="M16 122 L3 58" stroke="#f5b301" stroke-width="3.5" stroke-linecap="round"/>' +
+  '<circle cx="2" cy="50" r="8.5" fill="#f5b301" stroke="#b97f00" stroke-width="3"/>' +
+  '<circle cx="2" cy="50" r="3" fill="' + ORANGE + '"/>';
+document.getElementById("taxo").innerHTML =
+  '<div class="tile"><svg viewBox="-40 -20 240 262">' + PIC_TAXO + PIC_NAME(80, 232, "Taxonomy") +
+  "</svg><b>Taxonomy</b><span>The same book. Its page shows a tree: one parent term at the top and its children below. It gets a small crown.</span></div>" +
+  '<div class="tile"><svg viewBox="-40 -20 240 262">' + PIC_SKOS + PIC_NAME(80, 232, "SKOS") +
+  "</svg><b>SKOS</b><span>One step higher. The crown is larger, and the character holds a sceptre. The large crown of the king stays for the ontology.</span></div>";
+
+const arrow = (x) =>
+  '<path d="M' + x + " 150 h60" + '" stroke="' + ORANGE + '" stroke-width="6" stroke-linecap="round"/>' +
+  '<path d="M' + (x + 44) + " 134 L" + (x + 66) + " 150 L" + (x + 44) + ' 166" fill="none" stroke="' + ORANGE + '" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>';
+const note = (x, y, t) => '<text x="' + x + '" y="' + y + '" text-anchor="middle" font-size="13" fill="#6b7785">' + t + "</text>";
+document.getElementById("family").innerHTML =
+  '<svg viewBox="0 0 1120 300">' +
+  '<g transform="translate(20 52)">' + TERM_CARD + PIC_NAME(80, 222, "Term") + "</g>" + note(100, 296, "one word and its definition") +
+  arrow(215) + note(248, 128, "many terms") +
+  '<g transform="translate(330 40)">' + PIC_BEFORE + PIC_NAME(80, 232, "Glossary") + "</g>" + note(410, 296, "a list of terms") +
+  arrow(525) + note(558, 128, "add parents") +
+  '<g transform="translate(640 40)">' + PIC_TAXO + PIC_NAME(80, 232, "Taxonomy") + "</g>" + note(720, 296, "terms in a tree") +
+  arrow(825) + note(858, 128, "promote") +
+  '<g transform="translate(940 40)">' + PIC_SKOS + PIC_NAME(80, 232, "SKOS") + "</g>" + note(1020, 296, "each term has a fixed name") +
+  "</svg>";
+</script></body></html>

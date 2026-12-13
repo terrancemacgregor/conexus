@@ -1,6 +1,37 @@
 use serde::{Deserialize, Serialize};
 
-pub const TYPE_TERMS_LIST: &str = "terms-list";
+pub const TYPE_GLOSSARY: &str = "glossary";
+/// The id the glossary had before it was called a glossary. A caller that
+/// still sends it gets a glossary, and a database that still holds it is moved
+/// over when it is opened.
+pub const TYPE_GLOSSARY_OLD_ID: &str = "terms-list";
+
+/// The type id to store for the one a caller sent.
+pub fn current_type_id(system_type: &str) -> &str {
+    if system_type == TYPE_GLOSSARY_OLD_ID {
+        TYPE_GLOSSARY
+    } else {
+        system_type
+    }
+}
+/// The next knowledge type after the glossary. A glossary is promoted to
+/// one. It is still a flat list, but the list has a namespace and every term
+/// has a fixed id, so other software can name a term and not only read it.
+pub const TYPE_CONTROLLED_VOCABULARY: &str = "controlled-vocabulary";
+
+/// A glossary where at least one term has a parent. Nobody makes a taxonomy
+/// directly and nobody promotes to one. A glossary becomes a taxonomy when the
+/// first term gets a parent, and goes back to a glossary when the last parent
+/// is taken off.
+pub const TYPE_TAXONOMY: &str = "taxonomy";
+
+/// Every knowledge type that exists holds terms. A type that is not on this
+/// list answers the term routes with a conflict.
+pub fn holds_terms(system_type: &str) -> bool {
+    system_type == TYPE_GLOSSARY
+        || system_type == TYPE_TAXONOMY
+        || system_type == TYPE_CONTROLLED_VOCABULARY
+}
 
 pub const OBJECT_KNOWLEDGE_BASED_SYSTEM: &str = "knowledge-based-system";
 pub const OBJECT_TERM: &str = "term";
@@ -26,6 +57,16 @@ pub const LIMIT_LONG_DESCRIPTION: usize = 100_000;
 pub const LIMIT_LANGUAGE: usize = 32;
 pub const LIMIT_WORD: usize = 120;
 pub const LIMIT_DEFINITION: usize = 4000;
+/// What a controlled vocabulary adds. The namespace is a web address, the
+/// prefix is the short name that stands for it, and a concept id is the last
+/// part of the address of one term.
+pub const LIMIT_NAMESPACE: usize = 400;
+pub const LIMIT_PREFIX: usize = 32;
+pub const LIMIT_CONCEPT_ID: usize = 120;
+pub const LIMIT_NOTATION: usize = 160;
+/// One other name for a term, and how many of them one term holds.
+pub const LIMIT_ALT_LABEL: usize = 120;
+pub const LIMIT_ALT_LABELS: usize = 20;
 pub const LIMIT_USER: usize = 120;
 /// How much of a document the extract tool will read at once. About 100 pages.
 /// A bigger file is refused before any of it is sent to a model, so nobody pays
@@ -63,6 +104,15 @@ pub struct KnowledgeBasedSystem {
     pub system_type: String,
     pub supported_language: String,
     pub lifecycle_status_id: String,
+    /// The web address every term address starts with, and the address of the
+    /// list itself. Set once, by promotion, and never changed after that. A
+    /// glossary has none.
+    #[serde(default)]
+    pub namespace: Option<String>,
+    /// The short name that stands for the namespace in a notation and in
+    /// Turtle. A glossary has none.
+    #[serde(default)]
+    pub prefix: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -72,6 +122,123 @@ pub struct Term {
     pub word: String,
     pub definition: String,
     pub lifecycle_status_id: String,
+    /// The fixed id of this term inside a controlled vocabulary. The address
+    /// of the term is the namespace of its list plus this. A term on a terms
+    /// list has none. Versions written before this field existed read back
+    /// with none too.
+    #[serde(default)]
+    pub concept_id: Option<String>,
+    /// A short code for the term, such as `quickbooks.account`. Starts as the
+    /// prefix, a dot, and the concept id.
+    #[serde(default)]
+    pub notation: Option<String>,
+    /// Other names people use for the same term.
+    #[serde(default)]
+    pub alt_labels: Vec<String>,
+    /// The term this one sits below in the tree, if it has one. The parent is
+    /// a term in the same list.
+    #[serde(default)]
+    pub parent_id: Option<String>,
+}
+
+/// What a caller sends to add a term. Only the word and the definition are
+/// needed. The last three exist only on a controlled vocabulary.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct NewTerm {
+    pub word: String,
+    pub definition: String,
+    #[serde(default)]
+    pub lifecycle_status_id: Option<String>,
+    /// Left out, Conexus makes one from the word.
+    #[serde(default)]
+    pub concept_id: Option<String>,
+    /// Left out, it starts as the prefix, a dot, and the concept id.
+    #[serde(default)]
+    pub notation: Option<String>,
+    #[serde(default)]
+    pub alt_labels: Option<Vec<String>>,
+    /// The term to put this one below. Left out, the term has no parent.
+    #[serde(default)]
+    pub parent_id: Option<String>,
+}
+
+/// What a caller sends to change a term. Only the fields that are sent change.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TermPatch {
+    #[serde(default)]
+    pub word: Option<String>,
+    #[serde(default)]
+    pub definition: Option<String>,
+    #[serde(default)]
+    pub lifecycle_status_id: Option<String>,
+    /// The concept id of a term is fixed. Sending the one it has is accepted,
+    /// and sending a different one is refused.
+    #[serde(default)]
+    pub concept_id: Option<String>,
+    /// Blank takes the notation off the term.
+    #[serde(default)]
+    pub notation: Option<String>,
+    /// The whole list of other names. It replaces the list that was there.
+    #[serde(default)]
+    pub alt_labels: Option<Vec<String>>,
+    /// The term to put this one below. Blank takes the parent off the term.
+    #[serde(default)]
+    pub parent_id: Option<String>,
+}
+
+/// What a caller sends to promote a glossary to a controlled vocabulary.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PromotionRequest {
+    pub namespace: String,
+    pub prefix: String,
+    /// A concept id to use for a term in place of the one made from its word.
+    /// The key is the id of the term.
+    #[serde(default)]
+    pub concept_ids: std::collections::BTreeMap<String, String>,
+}
+
+/// One term as it will be after promotion.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ProposedConcept {
+    pub item_id: String,
+    pub word: String,
+    pub concept_id: String,
+    pub notation: String,
+    /// The full address of the term: the namespace plus the concept id.
+    pub uri: String,
+}
+
+/// One thing that stops a promotion. `kind` is a fixed word a program can
+/// test, `message` is the sentence a person reads, and `item_ids` names every
+/// term that is part of the problem.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PromotionProblem {
+    pub kind: String,
+    pub message: String,
+    #[serde(default)]
+    pub item_ids: Vec<String>,
+    #[serde(default)]
+    pub words: Vec<String>,
+}
+
+pub const PROBLEM_NAMESPACE: &str = "bad_namespace";
+pub const PROBLEM_PREFIX: &str = "bad_prefix";
+pub const PROBLEM_CONCEPT_ID: &str = "bad_concept_id";
+pub const PROBLEM_SAME_CONCEPT_ID: &str = "same_concept_id";
+pub const PROBLEM_SAME_WORD: &str = "same_word";
+pub const PROBLEM_UNKNOWN_ITEM: &str = "unknown_item";
+
+/// What a promotion would do. A dry run returns this and changes nothing.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PromotionPreview {
+    pub system_id: String,
+    pub to: String,
+    pub namespace: String,
+    pub prefix: String,
+    pub concepts: Vec<ProposedConcept>,
+    pub problems: Vec<PromotionProblem>,
+    /// True when there are no problems, so the promotion can go ahead.
+    pub can_promote: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

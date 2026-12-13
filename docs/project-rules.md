@@ -16,18 +16,26 @@ described in OpenAPI, and a host project can also call it in process.
 
 A knowledge type is a way of organizing and structuring information for the
 semantic web. There are many knowledge types. The first one Conexus implements
-is a **terms list**: a flat set of agreed terms, with no relationships between
-them. A term inside it is an official word plus a definition, similar to a
-glossary, and the word is unique inside one list.
+is a **glossary**: a flat set of agreed terms, with no relationships between
+them. A term inside it is an official word plus a definition, and the word is unique
+inside one list.
+
+The second type is a **controlled vocabulary**. A glossary is promoted to one.
+It is still a flat list, but the list has a namespace and each term has a fixed
+concept id. Taxonomy, thesaurus and ontology come after it and are not built.
 
 The plan defines a term. It does not define the container, so the wording above
 is the one this project uses for the list itself. Keep it consistent everywhere:
-a terms list is the set, a term is one word plus its meaning.
+a glossary is the set, a term is one word plus its meaning. Every screen,
+document and message says glossary, and the type id in the API and in the
+database is `glossary`. The type was called a terms list before, with the id
+`terms-list`. A caller that still sends the old id gets a glossary, and a
+database that holds it is moved over when it is opened.
 
 Conexus also includes a reporting engine that produces branded output, such as
 training material and glossaries.
 
-A project embeds a version of the library to build its own local terms list. The
+A project embeds a version of the library to build its own local glossary. The
 people and things that use it are team members, training teams, software teams,
 marketers, agents, and other Conexus knowledge-based systems.
 
@@ -50,7 +58,7 @@ products to sell, and better agentic development.
 
 - Not a cloud service and not an account. It runs on one machine, on one project.
 - Not a dictionary of general English. It holds what **this** project means.
-- Not a schema for the whole semantic web yet. Only the terms list type exists.
+- Not a schema for the whole semantic web yet. Only the glossary and the controlled vocabulary exist.
 
 ## Shape of the code
 
@@ -91,7 +99,14 @@ These hold for every screen in the editor. They are not suggestions.
 
 - Describe the product in the words of the plan. Do not invent a new definition
   of Conexus, a knowledge type, or a term.
-- Plain words, grade 10 reading level, ASD-STE100 where it fits.
+- Plain words, grade 10 reading level.
+- Write all documentation and all tutorials in ASD-STE100, Simplified Technical
+  English. This includes the README, the files in `docs`, the `/docs` pages in
+  the app, and the words of the tutorial in `src/ui/tutorial.md`. Use short
+  sentences: 20 words at most for an instruction, 25 at most for a description.
+  Use the active voice and the present tense. Give one instruction in one
+  sentence, and start it with the verb. Use the same word for the same thing
+  each time. Write one topic in one paragraph.
 - No em dashes, en dashes, curly quotes, ellipsis characters, or non-breaking
   spaces anywhere: code, docs, HTML, commit messages.
 - The documentation pages inside the app (`/docs`) are part of the product. When
