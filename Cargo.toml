@@ -1,6 +1,6 @@
 [package]
 name = "conexus"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 description = "Local knowledge-based system library. Types: glossary, SKOS list."
 license = "MIT"
