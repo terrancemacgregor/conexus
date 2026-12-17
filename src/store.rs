@@ -5,7 +5,8 @@ use uuid::Uuid;
 
 use crate::error::{ConexusError, Result};
 use crate::models::{
-    holds_terms, KnowledgeBasedSystem, LifecycleStatus, NewTerm, Term, TermPatch, TestData,
+    holds_terms, KnowledgeBasedSystem, LifecycleStatus, NewTerm, SearchHit, Term, TermPatch,
+    TestData,
     LIFECYCLE_DEPRECATION, LIFECYCLE_DEPRECATION_ID, LIFECYCLE_DRAFT, LIFECYCLE_DRAFT_ID,
     LIFECYCLE_PUBLISHED, LIFECYCLE_PUBLISHED_ID, LIMIT_ALT_LABEL, LIMIT_ALT_LABELS,
     LIMIT_DEFINITION, LIMIT_DESCRIPTION, LIMIT_LANGUAGE, LIMIT_LONG_DESCRIPTION, LIMIT_NAME,
@@ -1223,6 +1224,67 @@ FROM knowledge_based_system_version
             }
         }
         Ok(out)
+    }
+
+    /// Find a text in every list that is not archived. The search looks in
+    /// the word, the other names and the definition of each term. Case does
+    /// not matter. A taxonomy holds no terms of its own, so each term is
+    /// found one time, in the glossary or the SKOS list that holds it.
+    ///
+    /// The best hits come first: the same word, then a word that starts with
+    /// the text, then a word that has the text, then an other name, then a
+    /// definition.
+    pub fn search_terms(&self, text: &str) -> Result<Vec<SearchHit>> {
+        let needle = text.trim().to_lowercase();
+        if needle.is_empty() {
+            return Err(ConexusError::Invalid("q", "type the text to find".into()));
+        }
+        let columns = TERM_COLUMNS
+            .split(", ")
+            .map(|column| format!("t.{}", column.trim()))
+            .collect::<Vec<_>>()
+            .join(", ");
+        let mut stmt = self.conn.prepare(&format!(
+            "SELECT {columns}, s.knowledge_based_system_name, s.type
+             FROM term t JOIN knowledge_based_system s ON s.id = t.system_id
+             WHERE s.archived = 0"
+        ))?;
+        let rows = stmt.query_map([], |row| {
+            Ok((term_from_row(row)?, row.get::<_, String>(9)?, row.get::<_, String>(10)?))
+        })?;
+        let mut ranked = Vec::new();
+        for row in rows {
+            let (term, list_name, list_type) = row?;
+            let word = term.word.to_lowercase();
+            let (rank, matched_in) = if word == needle {
+                (0, "word")
+            } else if word.starts_with(&needle) {
+                (1, "word")
+            } else if word.contains(&needle) {
+                (2, "word")
+            } else if term.alt_labels.iter().any(|name| name.to_lowercase().contains(&needle)) {
+                (3, "alt_label")
+            } else if term.definition.to_lowercase().contains(&needle) {
+                (4, "definition")
+            } else {
+                continue;
+            };
+            ranked.push((
+                rank,
+                word,
+                SearchHit {
+                    term,
+                    knowledge_based_system_name: list_name,
+                    system_type: list_type,
+                    matched_in: matched_in.into(),
+                },
+            ));
+        }
+        ranked.sort_by(|a, b| {
+            (a.0, &a.1, &a.2.knowledge_based_system_name)
+                .cmp(&(b.0, &b.1, &b.2.knowledge_based_system_name))
+        });
+        Ok(ranked.into_iter().map(|(_, _, hit)| hit).collect())
     }
 
     /// Change the word, the definition, or the status of a term.
