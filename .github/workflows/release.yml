@@ -48,10 +48,10 @@ jobs:
       matrix:
         include:
           - target: aarch64-apple-darwin
-            runner: macos-14
+            runner: macos-15
             what: macOS, Apple silicon
           - target: x86_64-apple-darwin
-            runner: macos-14
+            runner: macos-15
             what: macOS, Intel
           - target: x86_64-unknown-linux-gnu
             runner: ubuntu-22.04
