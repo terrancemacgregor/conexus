@@ -401,6 +401,94 @@ on_both_drivers!(
 const NAMESPACE: &str = "https://periscoped.io/vocab/quickbooks/";
 const PREFIX: &str = "quickbooks";
 
+/* ---------- search over every list ---------- */
+
+on_both_drivers!(
+    search_looks_in_every_list,
+    search_looks_in_every_list_over_the_library,
+    search_looks_in_every_list_over_rest
+);
+
+/// One search finds a text in every list, with the best hits first, and
+/// says which list holds each term.
+async fn search_looks_in_every_list(api: &Api) {
+    let who = api.name();
+    let cars = id_of(&api.make_system("Car parts", "", "glossary").await.unwrap());
+    api.add_term(&cars, "Tire", "The rubber cover on a wheel.").await.unwrap();
+    api.add_term(&cars, "Tire pressure", "How hard the air pushes inside a tire.")
+        .await
+        .unwrap();
+    api.add_term(&cars, "Spare wheel", "A fifth wheel with its own TIRE, kept in the trunk.")
+        .await
+        .unwrap();
+    let shop = id_of(&api.make_system("Shop words", "", "glossary").await.unwrap());
+    api.add_term(&shop, "Retire", "Take a product off sale.").await.unwrap();
+    api.add_term(&shop, "Invoice", "A bill that a business sends to a customer.")
+        .await
+        .unwrap();
+
+    let hits = api.search("tire").await.unwrap();
+    let found: Vec<(String, String, String)> = hits
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|hit| {
+            (
+                text(&hit["term"], "word"),
+                text(hit, "knowledge_based_system_name"),
+                text(hit, "matched_in"),
+            )
+        })
+        .collect();
+    let row = |word: &str, list: &str, place: &str| (word.to_string(), list.to_string(), place.to_string());
+    assert_eq!(
+        found,
+        vec![
+            row("Tire", "Car parts", "word"),
+            row("Tire pressure", "Car parts", "word"),
+            row("Retire", "Shop words", "word"),
+            row("Spare wheel", "Car parts", "definition"),
+        ],
+        "{who}: the same word first, then a word that starts with it, then a word that has it, then a definition"
+    );
+
+    // An other name is found too. Only a SKOS list has other names.
+    let books = quickbooks_list(api).await;
+    api.promote(&books, promotion(false)).await.unwrap();
+    let bank = api.term_by_word(&books, "Bank transaction").await.unwrap();
+    let bank = bank.as_array().map(|rows| rows[0].clone()).unwrap_or(bank);
+    api.change_term(&books, &id_of(&bank), json!({ "alt_labels": ["Bank feed line"] }))
+        .await
+        .unwrap();
+    let hits = api.search("FEED").await.unwrap();
+    assert_eq!(count(&hits), 1, "{who}: case does not matter");
+    assert_eq!(text(&hits[0], "matched_in"), "alt_label", "{who}: found in an other name");
+    assert_eq!(text(&hits[0], "type"), "skos", "{who}: the hit says the type of its list");
+
+    // A taxonomy shows the terms of its glossary. The search finds each term
+    // one time, in the glossary.
+    api.make_taxonomy("Car parts by assembly", &cars).await.unwrap();
+    let hits = api.search("tire").await.unwrap();
+    assert_eq!(count(&hits), 4, "{who}: a taxonomy adds no second hit");
+    assert!(
+        hits.as_array().unwrap().iter().all(|hit| text(hit, "type") == "glossary"),
+        "{who}: each hit is in the glossary that holds the term"
+    );
+
+    // An archived list is not searched, and comes back when it is restored.
+    api.archive(&shop, true).await.unwrap();
+    let hits = api.search("tire").await.unwrap();
+    assert_eq!(count(&hits), 3, "{who}: the archived list is not searched");
+    api.archive(&shop, false).await.unwrap();
+    assert_eq!(count(&api.search("tire").await.unwrap()), 4, "{who}: a restored list is searched again");
+
+    assert_eq!(count(&api.search("zebra").await.unwrap()), 0, "{who}: no hit is an empty list");
+    assert!(
+        matches!(api.search("  ").await, Err(Fault::Refused)),
+        "{who}: a blank search is refused"
+    );
+}
+
 /// The things QuickBooks keeps track of, as a glossary with three terms.
 /// Returns the id of the list.
 async fn quickbooks_list(api: &Api) -> String {

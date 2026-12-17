@@ -15,7 +15,7 @@ pub use error::{ConexusError, Result};
 pub use extract::{Candidate, ProviderConfig, PROVIDERS};
 pub use models::{
     KnowledgeBasedSystem, LifecycleStatus, NewTerm, PromotionPreview, PromotionProblem,
-    PromotionRequest, ProposedConcept, Term, TermPatch, TestData, VersionRow,
+    PromotionRequest, ProposedConcept, SearchHit, Term, TermPatch, TestData, VersionRow,
     LIFECYCLE_DEPRECATION_ID, LIFECYCLE_DRAFT_ID, LIFECYCLE_PUBLISHED_ID,
     TYPE_SKOS, TYPE_GLOSSARY,
 };

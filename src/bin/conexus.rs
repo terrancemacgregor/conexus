@@ -35,6 +35,11 @@ list. A glossary can be promoted to a SKOS list.
   conexus terms <list>
       Every term on one list. <list> is a name or the start of an id.
 
+  conexus search <text> [--json]
+      Find a text in every list. Looks in the word, the other names and the
+      definition of each term. Case does not matter. Archived lists are not
+      searched.
+
   conexus promote <list> --namespace URL --prefix NAME [--dry-run]
                          [--id WORD=CONCEPT_ID]
       Promote a glossary to a SKOS list. The list gets a
@@ -151,6 +156,7 @@ fn run() -> Done {
         Some("serve") => serve(&common),
         Some("lists") => lists(&common),
         Some("terms") => terms(&common, rest.next()),
+        Some("search") => search(&common),
         Some("promote") => promote(&common),
         Some("export") => export(&common),
         Some("read") => read(&common),
@@ -246,6 +252,72 @@ fn terms(common: &Common, which: Option<&str>) -> Done {
             println!("{:<24} {:<12} {}", cut(&term.word, 24), status, term.definition);
         }
     }
+    Ok(())
+}
+
+/// Find a text in every list, and print one line for each term found.
+fn search(common: &Common) -> Done {
+    let json = common.rest.iter().any(|arg| arg == "--json");
+    let text = common
+        .rest
+        .iter()
+        .skip(1)
+        .filter(|arg| *arg != "--json")
+        .map(String::as_str)
+        .collect::<Vec<_>>()
+        .join(" ");
+    if text.trim().is_empty() {
+        return Err(Trouble::Usage("Say what to find: `conexus search <text>`.".into()));
+    }
+    let db = open(common)?;
+    let hits = db.search_terms(&text)?;
+    if json {
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&hits).map_err(|error| Trouble::Failed(error.to_string()))?
+        );
+        return Ok(());
+    }
+    if hits.is_empty() {
+        println!("No term in any list has \"{}\".", text.trim());
+        return Ok(());
+    }
+    let mut lists: Vec<&str> = hits.iter().map(|hit| hit.knowledge_based_system_name.as_str()).collect();
+    lists.sort_unstable();
+    lists.dedup();
+    for hit in &hits {
+        let status = db
+            .lifecycle_name(&hit.term.lifecycle_status_id)
+            .unwrap_or_else(|_| "unknown".into());
+        // A hit in an other name is not in the word, so say which name.
+        let needle = text.trim().to_lowercase();
+        let note = match hit.matched_in.as_str() {
+            "alt_label" => hit
+                .term
+                .alt_labels
+                .iter()
+                .find(|name| name.to_lowercase().contains(&needle))
+                .map(|name| format!("Other name: {name}. "))
+                .unwrap_or_default(),
+            _ => String::new(),
+        };
+        // One line for each term, so a long definition is cut. Add --json to
+        // read all of it.
+        println!(
+            "{:<24} {:<24} {:<12} {}",
+            cut(&hit.term.word, 24),
+            cut(&hit.knowledge_based_system_name, 24),
+            status,
+            cut(&format!("{note}{}", hit.term.definition), 70)
+        );
+    }
+    println!(
+        "\n{} {} in {} {}.",
+        hits.len(),
+        if hits.len() == 1 { "term" } else { "terms" },
+        lists.len(),
+        if lists.len() == 1 { "list" } else { "lists" }
+    );
     Ok(())
 }
 

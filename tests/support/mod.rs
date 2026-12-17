@@ -317,6 +317,63 @@ impl Api {
         }
     }
 
+    /// Find a text in every list.
+    pub async fn search(&self, text: &str) -> Answer {
+        match self {
+            Api::Library { db, .. } => db
+                .search_terms(text)
+                .map(|rows| serde_json::to_value(rows).unwrap())
+                .map_err(from_error),
+            Api::Rest { .. } => {
+                let query: String = url_escape(text);
+                self.json("GET", &format!("/v1/search?q={query}"), None).await
+            }
+        }
+    }
+
+    /// Make a taxonomy over a glossary.
+    pub async fn make_taxonomy(&self, name: &str, glossary: &str) -> Answer {
+        let strategy = "Each term sits below the term it is a part of.";
+        match self {
+            Api::Library { db, user, .. } => db
+                .create_taxonomy(name, "", glossary, strategy, conexus::LIFECYCLE_DRAFT_ID, Some(user))
+                .map(|row| serde_json::to_value(row).unwrap())
+                .map_err(from_error),
+            Api::Rest { .. } => {
+                self.json(
+                    "POST",
+                    "/v1/knowledge-based-systems",
+                    Some(json!({
+                        "name": name,
+                        "type": "taxonomy",
+                        "glossary_id": glossary,
+                        "taxonomy_hierarchy_strategy": strategy,
+                    })),
+                )
+                .await
+            }
+        }
+    }
+
+    /// Put a list away, or bring it back.
+    pub async fn archive(&self, system: &str, archived: bool) -> Answer {
+        match self {
+            Api::Library { db, user, .. } => db
+                .set_system_archived(system, archived, Some(user))
+                .map(|row| serde_json::to_value(row).unwrap())
+                .map_err(from_error),
+            Api::Rest { .. } => {
+                let step = if archived { "archive" } else { "restore" };
+                self.json(
+                    "POST",
+                    &format!("/v1/knowledge-based-systems/{system}/{step}"),
+                    None,
+                )
+                .await
+            }
+        }
+    }
+
     pub async fn term_by_word(&self, system: &str, word: &str) -> Answer {
         match self {
             Api::Library { db, .. } => db
@@ -525,5 +582,17 @@ pub fn words(value: &Value) -> Vec<String> {
         .unwrap_or(&vec![])
         .iter()
         .map(|row| text(row, "word"))
+        .collect()
+}
+
+/// A text made safe to put in a query string.
+fn url_escape(text: &str) -> String {
+    text.bytes()
+        .map(|byte| match byte {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => {
+                (byte as char).to_string()
+            }
+            _ => format!("%{byte:02X}"),
+        })
         .collect()
 }
