@@ -572,21 +572,21 @@ FROM knowledge_based_system_version
         let car = self.create_term(
             &system.id,
             "Car",
-            "A road vehicle with four wheels that carries people.",
+            "A wheeled vehicle that moves independently, with at least three wheels, powered mechanically, steered by a driver and mostly for personal transportation.",
             LIFECYCLE_PUBLISHED_ID,
             Some("seed"),
         )?;
         let engine = self.create_term(
             &system.id,
             "Engine",
-            "The machine that makes a car move.",
+            "A complex mechanical device which converts energy into useful motion or physical effects.",
             LIFECYCLE_PUBLISHED_ID,
             Some("seed"),
         )?;
         let tire = self.create_term(
             &system.id,
             "Tire",
-            "The rubber covering on a wheel that meets the road.",
+            "The rubber covering on a wheel.",
             LIFECYCLE_PUBLISHED_ID,
             Some("seed"),
         )?;
@@ -656,6 +656,51 @@ FROM knowledge_based_system_version
             name: name.trim().to_string(),
             sentence: sentence.trim().to_string(),
         })
+    }
+
+    /// Change the name or the sentence of a ready-made strategy. A taxonomy
+    /// that used the old sentence keeps the sentence it has.
+    pub fn update_strategy_choice(
+        &self,
+        id: &str,
+        name: &str,
+        sentence: &str,
+    ) -> Result<crate::models::StrategyChoice> {
+        needed("name", name, LIMIT_NAME)?;
+        needed("taxonomy hierarchy strategy", sentence, LIMIT_STRATEGY)?;
+        let update = self.conn.execute(
+            "UPDATE strategy_choice SET name = ?1, sentence = ?2 WHERE id = ?3",
+            params![name.trim(), sentence.trim(), id],
+        );
+        match update {
+            Ok(0) => Err(ConexusError::NotFound),
+            Ok(_) => Ok(crate::models::StrategyChoice {
+                id: id.to_string(),
+                name: name.trim().to_string(),
+                sentence: sentence.trim().to_string(),
+            }),
+            Err(rusqlite::Error::SqliteFailure(info, _))
+                if info.code == rusqlite::ErrorCode::ConstraintViolation =>
+            {
+                Err(ConexusError::Invalid(
+                    "name",
+                    "a strategy choice with this name is in the list already".into(),
+                ))
+            }
+            Err(err) => Err(err.into()),
+        }
+    }
+
+    /// Take a ready-made strategy off the list. A taxonomy that used its
+    /// sentence keeps the sentence.
+    pub fn delete_strategy_choice(&self, id: &str) -> Result<()> {
+        let gone = self
+            .conn
+            .execute("DELETE FROM strategy_choice WHERE id = ?1", params![id])?;
+        if gone == 0 {
+            return Err(ConexusError::NotFound);
+        }
+        Ok(())
     }
 
     pub fn list_lifecycle_statuses(&self) -> Result<Vec<LifecycleStatus>> {
