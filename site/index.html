@@ -64,11 +64,36 @@
   .copy.done { background: #d6f2df; }
   .fine { font-size: 14px; color: var(--muted); margin: 14px 0 0; }
 
-  .shot { margin: 56px auto 0; max-width: 1040px; border-radius: 14px; overflow: hidden; background: #fff; border: 1px solid var(--edge); box-shadow: 0 30px 80px rgba(10, 40, 80, 0.2), 0 4px 14px rgba(10, 40, 80, 0.08); }
+  .shot { margin: 34px 0 0; max-width: 1040px; border-radius: 14px; overflow: hidden; background: #fff; border: 1px solid var(--edge); box-shadow: 0 30px 80px rgba(10, 40, 80, 0.2), 0 4px 14px rgba(10, 40, 80, 0.08); }
   .shot .chrome { display: flex; gap: 7px; align-items: center; padding: 11px 14px; background: #eef1f5; border-bottom: 1px solid var(--edge); }
   .shot .chrome i { width: 11px; height: 11px; border-radius: 50%; background: #cfd6de; }
   .shot .chrome span { margin: 0 auto; font-size: 12.5px; color: var(--muted); font-family: var(--mono); transform: translateX(-27px); }
   .shot img { display: block; width: 100%; height: auto; }
+
+  /* the picture at the top */
+  .vizbox { margin: 40px auto 0; max-width: 1080px; background: var(--panel); border: 1px solid var(--edge); border-radius: 18px; padding: 30px 26px 22px; box-shadow: 0 24px 60px rgba(10, 40, 80, 0.1); }
+  .viz { display: block; width: 100%; height: auto; }
+  .viz-tall { display: none; max-width: 400px; margin: 0 auto; }
+  .viz text { font-family: inherit; text-anchor: middle; }
+  .viz .vh { font-size: 12.5px; font-weight: 700; letter-spacing: 1.3px; fill: var(--brand); }
+  .viz .vc { font-size: 14.5px; fill: var(--muted); }
+  .viz .chip { fill: #f1f3f6; stroke: #c9d0d9; stroke-width: 1.5; stroke-dasharray: 4 4; }
+  .viz .chip-t { font-size: 15px; fill: var(--muted); }
+  .viz .pill-w { font-size: 16px; font-weight: 700; fill: #fff; }
+  .viz .pill-b { font-size: 13px; font-weight: 700; fill: var(--brand); }
+  .viz .pc { fill: #fff; stroke: var(--edge); stroke-width: 1.5; }
+  .viz .pn { font-size: 17px; font-weight: 700; fill: var(--text); text-anchor: start; }
+  .viz .win { font-size: 16.5px; font-weight: 700; fill: #fff; text-anchor: start; }
+  .viz .ic { fill: none; stroke: var(--brand); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .viz .lk { fill: none; stroke-width: 2.5; stroke-linecap: round; }
+  .viz .lk-g { stroke: #c9d0d9; stroke-dasharray: 3 6; }
+  .viz .lk-o { stroke: var(--accent); }
+  .viz .lk-b { stroke: var(--brand); }
+  .viz .flow { stroke-dasharray: 7 7; animation: flow 1.4s linear infinite; }
+  @keyframes flow { to { stroke-dashoffset: -14; } }
+  @media (prefers-reduced-motion: reduce) { .viz .flow { animation: none; } }
+  .vizbox figcaption { margin-top: 14px; font-size: 17px; font-weight: 600; color: var(--text); }
+  .shot { margin-top: 34px; }
 
   /* sections */
   section { padding: 92px 0 0; }
@@ -111,6 +136,10 @@
   footer .wrap { display: flex; flex-wrap: wrap; gap: 10px 30px; justify-content: space-between; }
   footer p { margin: 0; max-width: 640px; }
 
+  @media (max-width: 760px) {
+    .viz-wide { display: none; }
+    .viz-tall { display: block; }
+  }
   @media (max-width: 900px) {
     .g3, .g4 { grid-template-columns: repeat(2, 1fr); }
     .bar nav a:not(.gh) { display: none; }
@@ -121,6 +150,7 @@
     .hero { padding-top: 48px; }
     section { padding-top: 64px; }
     .install { padding-left: 14px; }
+    .vizbox { padding: 20px 12px 16px; }
   }
 </style>
 </head>
@@ -131,6 +161,7 @@
     <a class="name" href="#top"><img src="assets/conexus-logo.svg" alt=""><span>Con<em>e</em>xus</span></a>
     <nav>
       <a href="#why">Why</a>
+      <a href="#editor">The editor</a>
       <a href="#types">What it holds</a>
       <a href="#download">Download</a>
       <a href="#start">First use</a>
@@ -146,16 +177,18 @@
     <h1>The edge hiding in plain sight: <span>your connected terms.</span></h1>
     <p class="lede">Conexus keeps the agreed terms of one project in one place. It is a library, a command line tool, a REST API and an editor, and all the data stays in one file on your machine.</p>
 
+    <figure class="vizbox">
+      <svg class="viz viz-wide" viewBox="0 0 1080 400" role="img"><title>How Conexus connects your projects</title><desc>Your domain has many words for one thing. Conexus holds one agreed term. The app, the training, the marketing and the agents all use that term. The result for the business model is more sales, fewer mistakes and new opportunities.</desc><text class="vh" x="120" y="22">YOUR DOMAIN</text><text class="vh" x="400" y="22">CONEXUS</text><text class="vh" x="665" y="22">YOUR PROJECTS</text><text class="vh" x="960" y="22">YOUR BUSINESS MODEL</text><path class="lk lk-g" d="M130 85 C 200 85, 270 200, 330 200"/><path class="lk lk-g" d="M200 150 C 270 150, 270 200, 330 200"/><path class="lk lk-g" d="M150 220 C 220 220, 270 200, 330 200"/><path class="lk lk-g" d="M220 290 C 290 290, 270 200, 330 200"/><g transform="rotate(-6 80 85)"><rect class="chip" x="30" y="66" width="100" height="38" rx="19"/><text class="chip-t" x="80" y="91">tire</text></g><g transform="rotate(5 155 150)"><rect class="chip" x="110" y="131" width="90" height="38" rx="19"/><text class="chip-t" x="155" y="156">tyre</text></g><g transform="rotate(4 80 220)"><rect class="chip" x="10" y="201" width="140" height="38" rx="19"/><text class="chip-t" x="80" y="226">wheel cover</text></g><g transform="rotate(-5 155 290)"><rect class="chip" x="90" y="271" width="130" height="38" rx="19"/><text class="chip-t" x="155" y="296">rubber</text></g><path class="lk lk-o flow" d="M470 200 C 520 200, 510 74, 560 74"/><path class="lk lk-b flow" d="M770 74 C 815 74, 805 200, 850 200"/><path class="lk lk-o flow" d="M470 200 C 520 200, 510 158, 560 158"/><path class="lk lk-b flow" d="M770 158 C 815 158, 805 200, 850 200"/><path class="lk lk-o flow" d="M470 200 C 520 200, 510 242, 560 242"/><path class="lk lk-b flow" d="M770 242 C 815 242, 805 200, 850 200"/><path class="lk lk-o flow" d="M470 200 C 520 200, 510 326, 560 326"/><path class="lk lk-b flow" d="M770 326 C 815 326, 805 200, 850 200"/><circle cx="400" cy="200" r="70" fill="#fff" stroke="#0a4c86" stroke-width="5"/><image href="assets/conexus-logo.svg" x="358" y="152" width="84" height="84"/><rect x="356" y="252" width="88" height="38" rx="19" fill="#0a4c86"/><text class="pill-w" x="400" y="277">Tire</text><rect class="pc" x="560" y="44" width="210" height="60" rx="12"/><g class="ic" transform="translate(578 62)"><rect x="0" y="3" width="24" height="18" rx="3"/><path d="M0 9h24"/></g><text class="pn" x="614" y="80">App</text><rect x="706" y="61" width="52" height="26" rx="13" fill="#e8f0f8"/><text class="pill-b" x="732" y="79">Tire</text><rect class="pc" x="560" y="128" width="210" height="60" rx="12"/><g class="ic" transform="translate(578 146)"><path d="M12 6c-3-2-7-2-10-1v14c3-1 7-1 10 1 3-2 7-2 10-1V5c-3-1-7-1-10 1zM12 6v14"/></g><text class="pn" x="614" y="164">Training</text><rect x="706" y="145" width="52" height="26" rx="13" fill="#e8f0f8"/><text class="pill-b" x="732" y="163">Tire</text><rect class="pc" x="560" y="212" width="210" height="60" rx="12"/><g class="ic" transform="translate(578 230)"><path d="M3 10v4h4l9 5V5l-9 5H3zM19 9c1.5 1.5 1.5 4.5 0 6"/></g><text class="pn" x="614" y="248">Marketing</text><rect x="706" y="229" width="52" height="26" rx="13" fill="#e8f0f8"/><text class="pill-b" x="732" y="247">Tire</text><rect class="pc" x="560" y="296" width="210" height="60" rx="12"/><g class="ic" transform="translate(578 314)"><rect x="3" y="8" width="18" height="12" rx="3"/><path d="M12 8V4M8.5 14h.01M15.5 14h.01"/><circle cx="12" cy="3" r="1"/></g><text class="pn" x="614" y="332">Agents</text><rect x="706" y="313" width="52" height="26" rx="13" fill="#e8f0f8"/><text class="pill-b" x="732" y="331">Tire</text><rect x="850" y="44" width="220" height="312" rx="16" fill="#0a4c86"/><circle cx="884" cy="110" r="11" fill="#ff751f"/><path d="M879 110l3.5 3.5 6.5-7" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><text class="win" x="906" y="116">More sales</text><circle cx="884" cy="200" r="11" fill="#ff751f"/><path d="M879 200l3.5 3.5 6.5-7" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><text class="win" x="906" y="206">Fewer mistakes</text><circle cx="884" cy="290" r="11" fill="#ff751f"/><path d="M879 290l3.5 3.5 6.5-7" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><text class="win" x="906" y="296">New opportunities</text><text class="vc" x="120" y="386">Many words for one thing</text><text class="vc" x="400" y="386">One agreed term</text><text class="vc" x="665" y="386">The same word in each project</text><text class="vc" x="960" y="386">Your advantage</text></svg>
+      <svg class="viz viz-tall" viewBox="0 0 360 716" role="img"><title>How Conexus connects your projects</title><desc>Your domain has many words for one thing. Conexus holds one agreed term. The app, the training, the marketing and the agents all use that term. The result for the business model is more sales, fewer mistakes and new opportunities.</desc><text class="vh" x="180" y="18">YOUR DOMAIN</text><path class="lk lk-g" d="M38 70 C 38 100, 180 95, 180 122"/><rect class="chip" x="6" y="34" width="64" height="36" rx="18"/><text class="chip-t" x="38" y="58">tire</text><path class="lk lk-g" d="M110 70 C 110 100, 180 95, 180 122"/><rect class="chip" x="78" y="34" width="64" height="36" rx="18"/><text class="chip-t" x="110" y="58">tyre</text><path class="lk lk-g" d="M208 70 C 208 100, 180 95, 180 122"/><rect class="chip" x="150" y="34" width="116" height="36" rx="18"/><text class="chip-t" x="208" y="58">wheel cover</text><path class="lk lk-g" d="M314 70 C 314 100, 180 95, 180 122"/><rect class="chip" x="274" y="34" width="80" height="36" rx="18"/><text class="chip-t" x="314" y="58">rubber</text><path class="lk lk-o flow" d="M180 246 V268"/><path class="lk lk-o flow" d="M180 300 V548"/><circle cx="180" cy="177" r="55" fill="#fff" stroke="#0a4c86" stroke-width="5"/><image href="assets/conexus-logo.svg" x="147" y="139" width="66" height="66"/><rect x="138" y="214" width="84" height="36" rx="18" fill="#0a4c86"/><text class="pill-w" x="180" y="238">Tire</text><text class="vh" x="180" y="288">YOUR PROJECTS</text><rect class="pc" x="40" y="300" width="280" height="50" rx="12"/><g class="ic" transform="translate(58 313)"><rect x="0" y="3" width="24" height="18" rx="3"/><path d="M0 9h24"/></g><text class="pn" x="94" y="331">App</text><rect x="256" y="312" width="52" height="26" rx="13" fill="#e8f0f8"/><text class="pill-b" x="282" y="330">Tire</text><rect class="pc" x="40" y="360" width="280" height="50" rx="12"/><g class="ic" transform="translate(58 373)"><path d="M12 6c-3-2-7-2-10-1v14c3-1 7-1 10 1 3-2 7-2 10-1V5c-3-1-7-1-10 1zM12 6v14"/></g><text class="pn" x="94" y="391">Training</text><rect x="256" y="372" width="52" height="26" rx="13" fill="#e8f0f8"/><text class="pill-b" x="282" y="390">Tire</text><rect class="pc" x="40" y="420" width="280" height="50" rx="12"/><g class="ic" transform="translate(58 433)"><path d="M3 10v4h4l9 5V5l-9 5H3zM19 9c1.5 1.5 1.5 4.5 0 6"/></g><text class="pn" x="94" y="451">Marketing</text><rect x="256" y="432" width="52" height="26" rx="13" fill="#e8f0f8"/><text class="pill-b" x="282" y="450">Tire</text><rect class="pc" x="40" y="480" width="280" height="50" rx="12"/><g class="ic" transform="translate(58 493)"><rect x="3" y="8" width="18" height="12" rx="3"/><path d="M12 8V4M8.5 14h.01M15.5 14h.01"/><circle cx="12" cy="3" r="1"/></g><text class="pn" x="94" y="511">Agents</text><rect x="256" y="492" width="52" height="26" rx="13" fill="#e8f0f8"/><text class="pill-b" x="282" y="510">Tire</text><text class="vh" x="180" y="568">YOUR BUSINESS MODEL</text><rect x="40" y="580" width="280" height="126" rx="16" fill="#0a4c86"/><circle cx="72" cy="610" r="11" fill="#ff751f"/><path d="M67 610l3.5 3.5 6.5-7" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><text class="win" x="94" y="616">More sales</text><circle cx="72" cy="643" r="11" fill="#ff751f"/><path d="M67 643l3.5 3.5 6.5-7" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><text class="win" x="94" y="649">Fewer mistakes</text><circle cx="72" cy="676" r="11" fill="#ff751f"/><path d="M67 676l3.5 3.5 6.5-7" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><text class="win" x="94" y="682">New opportunities</text></svg>
+      <figcaption>Every project uses the same words. That is your advantage.</figcaption>
+    </figure>
+
     <div class="install">
       <code id="install-command">curl -fsSL https://raw.githubusercontent.com/terrancemacgregor/conexus/main/install.sh <b>|</b> sh</code>
       <button class="copy" id="copy-install" type="button" aria-label="Copy the install command">Copy</button>
     </div>
     <p class="fine">For macOS and Linux. The installer checks the download against its checksum. It does not run as root.</p>
 
-    <figure class="shot" style="margin-bottom:0">
-      <div class="chrome"><i></i><i></i><i></i><span>127.0.0.1:8787/terms</span></div>
-      <img src="assets/editor-terms.png" width="2720" height="1640" alt="The Conexus editor. The Terms page shows five car terms, each with its definition, its glossary and its status.">
-    </figure>
   </div>
 
   <section id="why">
@@ -168,6 +201,18 @@
         <div class="card"><div class="num">2</div><h3>Bad definitions cause expensive mistakes and misunderstanding.</h3><p>Two teams use one word with two meanings. Each team builds a different thing.</p></div>
         <div class="card"><div class="num">3</div><h3>You miss opportunities because your knowledge stays disconnected.</h3><p>Terms that are not connected cannot train a person, and they cannot guide an agent.</p></div>
       </div>
+    </div>
+  </section>
+
+  <section id="editor">
+    <div class="wrap">
+      <p class="eyebrow">The editor</p>
+      <h2>See each term and its definition.</h2>
+      <p class="sub">The editor is in the binary. It shows the terms of all your glossaries on one page.</p>
+  <figure class="shot">
+      <div class="chrome"><i></i><i></i><i></i><span>127.0.0.1:8787/terms</span></div>
+      <img src="assets/editor-terms.png" width="2720" height="1640" alt="The Conexus editor. The Terms page shows five car terms, each with its definition, its glossary and its status.">
+  </figure>
     </div>
   </section>
 
