@@ -366,6 +366,10 @@
   }
   .rule-picks button:hover { border-color: var(--brand); }
   .rule-picks button.on { background: var(--brand); border-color: var(--brand); color: #fff; }
+  .rule-picks button.manage { border-style: dashed; color: var(--muted); }
+  .rule-rows { display: grid; gap: 6px; margin-bottom: 10px; }
+  .rule-row { display: grid; grid-template-columns: 150px 1fr auto auto; gap: 6px; align-items: center; }
+  .rule-row input { padding: 6px 8px; border: 1px solid var(--edge); border-radius: 6px; min-width: 0; }
   .rule-keep { display: flex; align-items: center; gap: 8px; margin-top: 6px; font-size: 13px; text-transform: none; letter-spacing: 0; font-weight: 400; color: var(--text); }
   .rule-keep[hidden] { display: none; }
   .rule-keep input[type="checkbox"] { width: auto; }
@@ -1363,7 +1367,7 @@ const SYSTEM_TYPES = [
     label: "Glossary",
     blurb: "A flat set of agreed terms, with nothing above or below anything else. Each term in it is one official word plus the one definition this project agreed on, the way a glossary works.",
     plural: "Glossaries",
-    example: { word: "Tire", definition: "The rubber covering on a wheel that meets the road." },
+    example: { word: "Tire", definition: "The rubber covering on a wheel." },
     icon: "bookOpen",
     items: true,
     creatable: true,
@@ -1387,7 +1391,7 @@ const SYSTEM_TYPES = [
     label: "Thesaurus",
     blurb: "A list of terms that also knows the other words people use. Each term has one correct word, and the thesaurus tells you which word that is. A thesaurus can have a tree, as a taxonomy has.",
     plural: "Thesauri",
-    example: { word: "Tire", definition: "The rubber covering on a wheel that meets the road. People also say tyre." },
+    example: { word: "Tire", definition: "The rubber covering on a wheel. People also say tyre." },
     icon: "glasses",
     items: true,
     creatable: true,
@@ -4300,7 +4304,7 @@ function addTermDialog() {
   const meaningInput = document.createElement("textarea");
   meaningInput.rows = 3;
   meaningInput.style.width = "100%";
-  meaningInput.placeholder = "The rubber covering on a wheel that meets the road.";
+  meaningInput.placeholder = "The rubber covering on a wheel.";
   cap(meaningInput, "definition");
   meaningLabel.appendChild(counterFor(meaningInput, "definition"));
   meaningField.append(meaningLabel, meaningInput);
@@ -4344,6 +4348,75 @@ function addTermDialog() {
     }
   });
   wordInput.focus();
+}
+
+/* Change a term from the Terms page. The change goes to the list that holds
+   the term. */
+function editAllTermDialog({ term, system }) {
+  const wrap = node("div", "");
+
+  const wordField = node("div", "field");
+  const wordLabel = node("label", "", "Term");
+  const wordInput = document.createElement("input");
+  wordInput.value = term.word;
+  cap(wordInput, "word");
+  wordLabel.appendChild(counterFor(wordInput, "word"));
+  wordField.append(wordLabel, wordInput);
+
+  const meaningField = node("div", "field");
+  const meaningLabel = node("label", "", "Definition");
+  const meaningInput = document.createElement("textarea");
+  meaningInput.rows = 4;
+  meaningInput.style.width = "100%";
+  meaningInput.value = term.definition;
+  cap(meaningInput, "definition");
+  meaningLabel.appendChild(counterFor(meaningInput, "definition"));
+  meaningField.append(meaningLabel, meaningInput);
+
+  const statusField = node("div", "field");
+  const statusSelect = fillStatuses(document.createElement("select"), term.lifecycle_status_id);
+  statusField.append(node("label", "", "Status"), statusSelect);
+
+  wrap.append(wordField, meaningField, statusField);
+  openModal("Edit " + term.word, wrap, "Save", async () => {
+    const word = wordInput.value.trim();
+    const definition = meaningInput.value.trim();
+    if (!word) { toast("Type the term.", true); wordInput.focus(); return; }
+    if (!definition) { toast("Type the definition.", true); meaningInput.focus(); return; }
+    try {
+      await api("PATCH", "/v1/knowledge-based-systems/" + system.id + "/items/" + term.id,
+        { word, definition, lifecycle_status_id: statusSelect.value });
+      closeModal();
+      await loadAllTerms();
+      drawAllTerms();
+      toast("Saved " + word);
+    } catch (error) {
+      toast(error.message, true);
+    }
+  });
+  wordInput.focus();
+}
+
+/* Delete a term from the Terms page. The term goes out of the list that
+   holds it. */
+async function deleteAllTerm({ term, system }) {
+  const sure = await confirmPage(
+    'Delete the term "' + term.word + '"?',
+    "The term goes out of the " + kindWord(system) + " " + system.knowledge_based_system_name + ".",
+    "Delete the term",
+    true
+  );
+  if (!sure) return;
+  try {
+    await api("DELETE", "/v1/knowledge-based-systems/" + system.id + "/items/" + term.id);
+    state.allWord = null;
+    await loadAllTerms();
+    drawAllTerms();
+    pushAllTermsAddress();
+    toast("Deleted " + term.word);
+  } catch (error) {
+    toast(error.message, true);
+  }
 }
 
 function pushAllTermsAddress(replace) {
@@ -4444,7 +4517,14 @@ function drawAllTermsDetail(group) {
   const shut = node("button", "btn ghost", "Close");
   shut.title = "Close this panel and show the full table";
   shut.onclick = () => { state.allWord = null; drawAllTerms(); pushAllTermsAddress(); };
-  top.append(node("h2", "", group.word), shut);
+  // Edit and Delete act on the record in the list that holds the term.
+  const edit = node("button", "btn ghost", "Edit");
+  edit.title = "Change the term, the definition or the status";
+  edit.onclick = () => editAllTermDialog(group.entries[0]);
+  const drop = node("button", "btn ghost danger", "Delete");
+  drop.title = "Delete this term from its list";
+  drop.onclick = () => deleteAllTerm(group.entries[0]);
+  top.append(node("h2", "", group.word), edit, drop, shut);
   pane.appendChild(top);
   const home = group.entries[0].system;
   pane.appendChild(node("p", "lede", "This term is in the " + kindWord(home) + " " + home.knowledge_based_system_name + "."));
@@ -4753,9 +4833,9 @@ function explainGlossaryPicture() {
     EXPLAIN_TEXT(322, 52, "GLOSSARY", 10, 700, "#b9d0e6") +
     EXPLAIN_TEXT(322, 80, "Car parts", 26, 700, "#ffffff") +
     EXPLAIN_TEXT(322, 124, "The words a car workshop uses.", 14, 400, "#16202b") +
-    EXPLAIN_ROW(144, "Car", "A road vehicle with four wheels.") +
-    EXPLAIN_ROW(200, "Engine", "The machine that gives a car its power.") +
-    EXPLAIN_ROW(256, "Tire", "A rubber ring around a wheel.") +
+    EXPLAIN_ROW(144, "Car", "A wheeled vehicle that moves independently.") +
+    EXPLAIN_ROW(200, "Engine", "A device which converts energy into motion.") +
+    EXPLAIN_ROW(256, "Tire", "The rubber covering on a wheel.") +
     // the step up
     '<path d="M316 324 H608" stroke="#c9d1da" stroke-width="2" stroke-dasharray="6 6"/>' +
     '<rect x="322" y="344" width="104" height="36" rx="9" fill="#ffffff" stroke="#0a4c86" stroke-width="2.5"/>' +
@@ -5095,13 +5175,14 @@ function explainTermPicture() {
 const TOUR_LIST = "Practice: Car parts";
 const TOUR_NAMESPACE = "https://example.com/vocab/car/";
 const TOUR_PREFIX = "car";
+// The definitions come from Wiktionary (CC BY-SA 4.0). The README has the credit.
 const TOUR_TERMS = [
-  ["Car", "A road vehicle with four wheels that carries a small number of people."],
-  ["Engine", "The part of a car that makes the power to move it."],
-  ["Tire", "The rubber ring on the outside of a wheel."],
-  ["Spare tire", "An extra tire kept in the car, for when a tire fails."],
+  ["Car", "A wheeled vehicle that moves independently, with at least three wheels, powered mechanically, steered by a driver and mostly for personal transportation."],
+  ["Engine", "A complex mechanical device which converts energy into useful motion or physical effects."],
+  ["Tire", "The rubber covering on a wheel."],
+  ["Spare tire", "An extra wheel carried as a replacement in case of a flat tyre."],
   ["Spare-tire", "The same thing, written another way."],
-  ["4 wheel drive", "A system that sends engine power to all four wheels."],
+  ["4 wheel drive", "The state or trait of having four drive wheels."],
 ];
 const TOUR_FIXES = { "Spare-tire": "spare_tire_2", "4 wheel drive": "four_wheel_drive" };
 
@@ -5932,10 +6013,12 @@ function strategyField(initial) {
   keepLine.append(keepBox, node("span", "", "Add this rule to the choices"), keepName);
   keepBox.onchange = () => { keepName.hidden = !keepBox.checked; if (keepBox.checked) keepName.focus(); };
 
+  let managing = false;
+  const choiceRows = node("div", "rule-rows");
   const same = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
   const mark = () => {
     const known = (state.strategyChoices || []).some((choice) => same(choice.sentence, input.value));
-    picks.querySelectorAll("button").forEach((button) =>
+    picks.querySelectorAll("button[data-sentence]").forEach((button) =>
       button.classList.toggle("on", same(button.dataset.sentence, input.value)));
     // A rule that is a choice already has nothing to add.
     keepLine.hidden = known || !input.value.trim();
@@ -5953,6 +6036,54 @@ function strategyField(initial) {
       };
       picks.appendChild(button);
     }
+    if ((state.strategyChoices || []).length) {
+      const manage = node("button", "manage", managing ? "Done" : "Edit the choices");
+      manage.type = "button";
+      manage.title = managing ? "Hide the list of choices" : "Change or delete a choice";
+      manage.onclick = () => { managing = !managing; draw(); };
+      picks.appendChild(manage);
+    }
+    // One row for each choice: change the name or the sentence, or delete it.
+    choiceRows.innerHTML = "";
+    choiceRows.hidden = !managing;
+    if (managing) {
+      for (const choice of state.strategyChoices || []) {
+        const row = node("div", "rule-row");
+        const name = document.createElement("input");
+        name.value = choice.name;
+        name.setAttribute("aria-label", "Name of the choice");
+        cap(name, "name");
+        const sentence = document.createElement("input");
+        sentence.value = choice.sentence;
+        sentence.setAttribute("aria-label", "Rule of the choice");
+        cap(sentence, "strategy");
+        const save = node("button", "btn sm", "Save");
+        save.type = "button";
+        save.onclick = async () => {
+          try {
+            await api("PATCH", "/v1/taxonomy-hierarchy-strategies/" + choice.id,
+              { name: name.value.trim(), sentence: sentence.value.trim() });
+            state.strategyChoices = await api("GET", "/v1/taxonomy-hierarchy-strategies");
+            draw();
+            toast("Saved " + name.value.trim());
+          } catch (error) { toast(error.message, true); }
+        };
+        const drop = node("button", "icon", "");
+        drop.type = "button";
+        drop.title = "Delete the choice " + choice.name;
+        drop.innerHTML = icon("trash", 15);
+        drop.onclick = async () => {
+          try {
+            await api("DELETE", "/v1/taxonomy-hierarchy-strategies/" + choice.id);
+            state.strategyChoices = await api("GET", "/v1/taxonomy-hierarchy-strategies");
+            draw();
+            toast("Deleted " + choice.name);
+          } catch (error) { toast(error.message, true); }
+        };
+        row.append(name, sentence, save, drop);
+        choiceRows.appendChild(row);
+      }
+    }
     mark();
   };
   input.addEventListener("input", mark);
@@ -5964,6 +6095,7 @@ function strategyField(initial) {
   field.append(
     label,
     picks,
+    choiceRows,
     input,
     node("p", "note", "Use one plain sentence that says the rule the terms are grouped by. Do not use special words or short forms. A person must be able to say the rule again."),
     keepLine

@@ -308,7 +308,7 @@ SYSTEM_ID=<the id from above>
 # Add a word
 curl -X POST http://127.0.0.1:8787/v1/knowledge-based-systems/$SYSTEM_ID/items \
   -H 'content-type: application/json' \
-  -d '{"word":"Car","definition":"A road vehicle with four wheels that carries people."}'
+  -d '{"word":"Car","definition":"A wheeled vehicle that moves independently, with at least three wheels, powered mechanically, steered by a driver and mostly for personal transportation."}'
 
 # List the words
 curl http://127.0.0.1:8787/v1/knowledge-based-systems/$SYSTEM_ID/items
@@ -373,7 +373,7 @@ let system = db.create_system("Company glossary", TYPE_GLOSSARY, "en", LIFECYCLE
 db.create_term(
     &system.id,
     "Car",
-    "A road vehicle with four wheels that carries people.",
+    "A wheeled vehicle that moves independently, with at least three wheels, powered mechanically, steered by a driver and mostly for personal transportation.",
     LIFECYCLE_PUBLISHED_ID,
 )?;
 
@@ -428,6 +428,21 @@ The test page in `scripts/test-page` runs the suite in a browser and shows a pas
 
 ---
 
-## 9. License
+## 9. Sample definitions
+
+The sample terms in the tutorial, the editor and the tests are car words.
+Their definitions come from [Wiktionary](https://en.wiktionary.org), under the
+[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) license. Some
+definitions are cut to one sentence.
+
+| Term | Source |
+|---|---|
+| Car | https://en.wiktionary.org/wiki/car |
+| Engine | https://en.wiktionary.org/wiki/engine |
+| Tire | https://en.wiktionary.org/wiki/tire |
+| Spare tire | https://en.wiktionary.org/wiki/spare_tire |
+| 4 wheel drive | https://en.wiktionary.org/wiki/four-wheel_drive |
+
+## 10. License
 
 MIT. See [LICENSE](LICENSE).

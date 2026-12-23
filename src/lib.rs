@@ -73,7 +73,7 @@ mod tests {
             .create_term(
                 &system.id,
                 "Car",
-                "A road vehicle with four wheels that carries people.",
+                "A wheeled vehicle that moves independently, with at least three wheels, powered mechanically, steered by a driver and mostly for personal transportation.",
                 LIFECYCLE_PUBLISHED_ID,
                 Some("tester"),
             )
@@ -82,7 +82,7 @@ mod tests {
             .create_term(
                 &system.id,
                 "Engine",
-                "The machine that makes a car move.",
+                "A complex mechanical device which converts energy into useful motion or physical effects.",
                 LIFECYCLE_PUBLISHED_ID,
                 Some("tester"),
             )
@@ -91,7 +91,7 @@ mod tests {
             .create_term(
                 &system.id,
                 "Tire",
-                "The rubber covering on a wheel that meets the road.",
+                "The rubber covering on a wheel.",
                 LIFECYCLE_PUBLISHED_ID,
                 Some("tester"),
             )
@@ -101,7 +101,7 @@ mod tests {
         assert_eq!(listed.len(), 3);
         assert_eq!(
             conexus.get_term(&system.id, &car.id).unwrap().definition,
-            "A road vehicle with four wheels that carries people."
+            "A wheeled vehicle that moves independently, with at least three wheels, powered mechanically, steered by a driver and mostly for personal transportation."
         );
 
         let updated = conexus

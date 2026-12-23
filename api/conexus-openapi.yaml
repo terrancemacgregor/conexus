@@ -156,6 +156,36 @@ paths:
         "201": { description: Added }
         "400": { description: A field is blank or too long, or the name is in the list already }
 
+  /v1/taxonomy-hierarchy-strategies/{choiceId}:
+    parameters:
+      - in: path
+        name: choiceId
+        required: true
+        schema: { type: string }
+    patch:
+      summary: Change a ready-made strategy
+      description: A taxonomy that used the old sentence keeps the sentence it has.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, sentence]
+              properties:
+                name: { type: string, maxLength: 120 }
+                sentence: { type: string, maxLength: 240 }
+      responses:
+        "200": { description: Changed }
+        "400": { description: A field is blank or too long, or the name is in the list already }
+        "404": { description: Not found }
+    delete:
+      summary: Take a ready-made strategy off the list
+      description: A taxonomy that uses its sentence keeps the sentence.
+      responses:
+        "204": { description: Deleted }
+        "404": { description: Not found }
+
   /v1/search:
     get:
       summary: Find a text in every list

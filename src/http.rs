@@ -470,6 +470,20 @@ pub const ENDPOINTS: &[Endpoint] = &[
         body: "{\n  \"name\": \"By location\",\n  \"sentence\": \"Terms are grouped by the place where each thing is.\"\n}",
     },
     Endpoint {
+        method: "PATCH",
+        path: "/v1/taxonomy-hierarchy-strategies/{id}",
+        group: "Lookups",
+        summary: "Change a ready-made strategy. Body: name and sentence.",
+        body: "{\n  \"name\": \"By place\",\n  \"sentence\": \"Terms are grouped by the place where each thing is.\"\n}",
+    },
+    Endpoint {
+        method: "DELETE",
+        path: "/v1/taxonomy-hierarchy-strategies/{id}",
+        group: "Lookups",
+        summary: "Take a ready-made strategy off the list. A taxonomy that uses its sentence keeps the sentence.",
+        body: "",
+    },
+    Endpoint {
         method: "GET",
         path: "/v1/limits",
         group: "Lookups",
@@ -505,6 +519,10 @@ pub fn router(state: AppState) -> Router {
         .route(
             "/v1/taxonomy-hierarchy-strategies",
             get(list_strategy_choices).post(add_strategy_choice),
+        )
+        .route(
+            "/v1/taxonomy-hierarchy-strategies/{choice_id}",
+            axum::routing::patch(patch_strategy_choice).delete(delete_strategy_choice),
         )
         // What the server will hold, and what it answers. The editor reads
         // both at start up so it can stop bad input early and show the API.
@@ -723,6 +741,24 @@ async fn add_strategy_choice(
     let db = state.db.lock().expect("db lock");
     let choice = db.add_strategy_choice(&body.name, &body.sentence)?;
     Ok((StatusCode::CREATED, Json(choice)))
+}
+
+async fn patch_strategy_choice(
+    State(state): State<AppState>,
+    Path(choice_id): Path<String>,
+    Json(body): Json<StrategyChoiceCreate>,
+) -> Result<impl IntoResponse, ConexusError> {
+    let db = state.db.lock().expect("db lock");
+    Ok(Json(db.update_strategy_choice(&choice_id, &body.name, &body.sentence)?))
+}
+
+async fn delete_strategy_choice(
+    State(state): State<AppState>,
+    Path(choice_id): Path<String>,
+) -> Result<impl IntoResponse, ConexusError> {
+    let db = state.db.lock().expect("db lock");
+    db.delete_strategy_choice(&choice_id)?;
+    Ok(StatusCode::NO_CONTENT)
 }
 
 async fn list_systems(State(state): State<AppState>) -> Result<impl IntoResponse, ConexusError> {
