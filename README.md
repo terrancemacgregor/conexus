@@ -2,6 +2,10 @@
 
 **The edge hiding in plain sight: your connected terms.**
 
+**[See the project page](https://terrancemacgregor.github.io/conexus/)** | **[Download the newest release](https://github.com/terrancemacgregor/conexus/releases/latest)**
+
+![The Conexus editor. The Terms page shows five car terms and their definitions.](site/assets/editor-terms.png)
+
 Conexus is an embeddable open source library. It sits in front of a local knowledge organization system. Agents and programs talk to it through a REST API described in OpenAPI, and a project that embeds it can call the same behaviour in process.
 
 A knowledge type is a way of organizing and structuring information for the semantic web. There are many knowledge types. The first one Conexus implements is a **glossary**: a flat set of agreed terms, with no relationships between them. A term inside it is an official word plus a definition. In the API the type id is `glossary`. The old id, `terms-list`, still works when you make a list.
