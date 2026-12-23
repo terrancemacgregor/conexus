@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Knowledge-based system API
-  version: 0.2.0
+  version: 0.3.0
   description: >
     An HTTP interface in front of a knowledge-based system.
     The first system type is a glossary. A term is an official word plus a definition.
