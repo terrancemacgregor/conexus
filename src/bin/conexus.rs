@@ -22,12 +22,18 @@ use conexus::models::{
 use conexus::{default_db_path, Conexus, ConexusError, PromotionPreview, PromotionRequest};
 
 const USAGE: &str = "\
-conexus: a local knowledge-based system. The first knowledge type is a terms
-list. A glossary can be promoted to a SKOS list.
+conexus: the agreed terms of one project, on this machine.
+
+A glossary holds the terms. A taxonomy puts them in a tree. A SKOS list gives
+each term a fixed id. All of it is in one SQLite file.
+
+  conexus --version
+      Print the version.
 
   conexus serve [--bind HOST:PORT] [--name PROJECT]
-      Run the editor and the REST API. No authentication: anything on this
-      machine can call it.
+      Run the editor and the REST API. The default address is
+      http://127.0.0.1:8787. No authentication: anything on this machine can
+      call it.
 
   conexus lists
       Every knowledge system in this project.
@@ -70,6 +76,8 @@ Every command takes --db PATH. The default is conexus.sqlite in this folder.
 The key is looked for in this order: the CONEXUS_API_KEY environment
 variable, then a keychain item if you named one, then the database. A model
 running on this machine through Ollama or LM Studio needs no key at all.
+
+Documentation: https://github.com/terrancemacgregor/conexus
 ";
 
 fn main() -> ExitCode {
@@ -143,6 +151,11 @@ fn open(common: &Common) -> Result<Conexus, Trouble> {
 
 fn run() -> Done {
     let common = take_common(std::env::args().skip(1).collect())?;
+    // `conexus serve --help` must print the help. It must not start the server.
+    if has(&common.rest, "--help") || has(&common.rest, "-h") {
+        println!("{USAGE}");
+        return Ok(());
+    }
     let mut rest = common.rest.iter().map(String::as_str);
     match rest.next() {
         None | Some("--help") | Some("-h") | Some("help") => {
@@ -193,7 +206,8 @@ fn serve(common: &Common) -> Done {
             .await
             .map_err(|error| Trouble::Failed(format!("cannot listen on {bind}: {error}")))?;
         eprintln!(
-            "conexus listening on http://{bind} (no authentication). db={}",
+            "conexus {} listening on http://{bind} (no authentication). db={}",
+            env!("CARGO_PKG_VERSION"),
             db_path.display()
         );
         eprintln!("the model setup is read only over HTTP. change it with `conexus model set`.");
