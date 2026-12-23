@@ -2,9 +2,18 @@
 name = "conexus"
 version = "0.4.0"
 edition = "2021"
-description = "Local knowledge-based system library. Types: glossary, SKOS list."
+description = "The agreed terms of one project: glossary, taxonomy and SKOS list in one SQLite file, with a library, a CLI, a REST API and an editor."
 license = "MIT"
+authors = ["Terrance MacGregor"]
 repository = "https://github.com/terrancemacgregor/conexus"
+homepage = "https://terrancemacgregor.github.io/conexus/"
+documentation = "https://github.com/terrancemacgregor/conexus#readme"
+readme = "README.md"
+keywords = ["glossary", "taxonomy", "skos", "thesaurus", "vocabulary"]
+categories = ["command-line-utilities", "database", "web-programming::http-server"]
+# Publishing is by git tag through GitHub Actions only. See docs/release-flow.
+publish = false
+exclude = ["docs/", "site/", "scripts/", ".github/"]
 
 [lib]
 name = "conexus"
