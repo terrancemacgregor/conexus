@@ -156,6 +156,32 @@ paths:
         "201": { description: Added }
         "400": { description: A field is blank or too long, or the name is in the list already }
 
+  /v1/search:
+    get:
+      summary: Find a text in every list
+      description: >
+        Looks in the word, the other names (alt_labels) and the definition of
+        each term in every list that is not archived. Case does not matter. A
+        taxonomy holds no terms of its own, so each term is found one time,
+        in the list that holds it. The best hits come first: the same word,
+        then a word that starts with the text, then a word that has the text,
+        then an other name, then a definition.
+      parameters:
+        - in: query
+          name: q
+          required: true
+          schema: { type: string }
+          description: The text to find
+      responses:
+        "200":
+          description: The terms found, best first. Empty when nothing matches.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/SearchHit" }
+        "400": { description: The text is blank }
+
   /v1/knowledge-based-systems/{systemId}/items:
     parameters:
       - in: path
@@ -781,6 +807,16 @@ components:
         namespace: { type: [string, "null"], description: Null on a glossary }
         prefix: { type: [string, "null"], description: Null on a glossary }
         archived: { type: boolean, description: True when a person put the list away. Nothing is deleted }
+    SearchHit:
+      type: object
+      properties:
+        term: { $ref: "#/components/schemas/Item" }
+        knowledge_based_system_name: { type: string, description: The name of the list that holds the term }
+        type: { type: string, description: The type of the list that holds the term }
+        matched_in:
+          type: string
+          enum: [word, alt_label, definition]
+          description: Where the text was found. When it is in more than one place, the first of the three.
     Item:
       type: object
       properties:

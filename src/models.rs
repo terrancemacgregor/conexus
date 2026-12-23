@@ -164,6 +164,21 @@ pub struct KnowledgeBasedSystem {
     pub taxonomy_hierarchy_strategy: Option<String>,
 }
 
+/// One term that a search found, with the list that holds it. A search looks
+/// in every list that is not archived.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SearchHit {
+    pub term: Term,
+    /// The name of the list that holds the term.
+    pub knowledge_based_system_name: String,
+    /// The type of the list that holds the term.
+    #[serde(rename = "type")]
+    pub system_type: String,
+    /// Where the text was found: `word`, `alt_label` or `definition`. When
+    /// the text is in more than one place, this is the first of those three.
+    pub matched_in: String,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Term {
     pub id: String,

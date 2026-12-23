@@ -150,6 +150,11 @@ pub struct ExportQuery {
 }
 
 #[derive(Deserialize)]
+pub struct SearchQuery {
+    pub q: Option<String>,
+}
+
+#[derive(Deserialize)]
 pub struct ItemQuery {
     pub word: Option<String>,
 }
@@ -268,6 +273,13 @@ pub struct Endpoint {
 /// here when you add a route below: the editor draws its API page from this
 /// list, so an endpoint missing here is invisible to anybody reading the app.
 pub const ENDPOINTS: &[Endpoint] = &[
+    Endpoint {
+        method: "GET",
+        path: "/v1/search?q=tire",
+        group: "Search",
+        summary: "Find a text in every list that is not archived. Looks in the word, the other names and the definition. Best hits first.",
+        body: "",
+    },
     Endpoint {
         method: "GET",
         path: "/v1/knowledge-based-systems",
@@ -499,6 +511,8 @@ pub fn router(state: AppState) -> Router {
         .route("/v1/limits", get(limits))
         .route("/v1/endpoints", get(list_endpoints))
         .route("/v1/openapi.yaml", get(openapi))
+        // One search over every list, not one list at a time.
+        .route("/v1/search", get(search_items))
         .route(
             "/v1/knowledge-based-systems",
             get(list_systems).post(create_system),
@@ -796,6 +810,14 @@ async fn list_items(
         return Ok(Json(vec![db.get_term_by_word(&system_id, &word)?]).into_response());
     }
     Ok(Json(db.list_terms(&system_id)?).into_response())
+}
+
+async fn search_items(
+    State(state): State<AppState>,
+    Query(query): Query<SearchQuery>,
+) -> Result<impl IntoResponse, ConexusError> {
+    let db = state.db.lock().expect("db lock");
+    Ok(Json(db.search_terms(query.q.as_deref().unwrap_or(""))?))
 }
 
 async fn create_item(
