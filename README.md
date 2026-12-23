@@ -20,6 +20,7 @@ A project embeds a version of the library and builds its own local glossary agai
 - Project rules: [docs/project-rules.md](docs/project-rules.md)
 - API contract: [api/conexus-openapi.yaml](api/conexus-openapi.yaml)
 - How we test: [docs/testing/testing.md](docs/testing/testing.md)
+- Run Conexus in the container of your app: [docs/same-container.md](docs/same-container.md)
 
 ---
 
@@ -35,7 +36,7 @@ That works out which build fits your machine, checks the download against the pu
 
 | Setting | What it does |
 |---|---|
-| `CONEXUS_VERSION=v0.1.0` | Install that exact version instead of the newest |
+| `CONEXUS_VERSION=v0.3.0` | Install that exact version instead of the newest |
 | `CONEXUS_INSTALL_DIR=/usr/local/bin` | Put it somewhere else |
 | `GITHUB_TOKEN` | Only needed if GitHub rate limits you. `gh auth token` prints one |
 
