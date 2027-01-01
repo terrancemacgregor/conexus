@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 410" width="980" height="410" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
-  <!-- version: 2027-01-01T15:16:30Z -->
+  <!-- version: 2027-01-01T15:17:00Z -->
   <defs>
     <marker id="arrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
       <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#475569"/>
@@ -65,7 +65,7 @@
   <!-- Column 2 & 3: Single Local Binary Container -->
   <g transform="translate(218, 22)">
     <rect x="0" y="0" width="572" height="366" rx="14" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="6,4"/>
-    <text x="18" y="23" font-size="11.5" font-weight="700" fill="#334155" letter-spacing="0.4">WEB VIEW</text>
+    <text x="18" y="23" font-size="11.5" font-weight="700" fill="#334155" letter-spacing="0.4">CONEXUS LOCAL</text>
 
     <!-- Visual Editor: Styled as a Browser Web Page -->
     <g transform="translate(18, 38)">
@@ -90,18 +90,15 @@
       <rect x="54" y="57" width="112" height="7" rx="2" fill="#f1f5f9"/>
       <rect x="54" y="68" width="112" height="7" rx="2" fill="#f1f5f9"/>
       <rect x="54" y="79" width="82" height="7" rx="2" fill="#f1f5f9"/>
-      <text x="87" y="103" text-anchor="middle" font-size="12.5" font-weight="600" fill="#0f172a">Visual Editor</text>
+      <text x="87" y="103" text-anchor="middle" font-size="12.5" font-weight="600" fill="#0f172a">Web Viewer</text>
       <text x="87" y="116" text-anchor="middle" font-size="10.5" fill="#64748b">Embedded Web UI</text>
     </g>
 
     <!-- Local HTTP REST Server (lower middle so CLI passes cleanly above it) -->
     <g transform="translate(226, 232)">
       <rect x="0" y="0" width="144" height="114" rx="10" fill="#ffffff" stroke="#0ea5e9" stroke-width="1.8" filter="url(#shadow)"/>
-      <text x="72" y="38" text-anchor="middle" font-size="13.5" font-weight="700" fill="#0f172a">REST API</text>
-      <text x="72" y="56" text-anchor="middle" font-size="11.5" font-weight="600" fill="#0284c7">Local HTTP Server</text>
-      <line x1="20" y1="70" x2="124" y2="70" stroke="#e2e8f0" stroke-width="1"/>
-      <text x="72" y="88" text-anchor="middle" font-size="10.5" fill="#64748b">OpenAPI Contract</text>
-      <text x="72" y="102" text-anchor="middle" font-size="10" fill="#94a3b8">127.0.0.1:8787</text>
+      <text x="72" y="54" text-anchor="middle" font-size="14.5" font-weight="700" fill="#0f172a">REST API</text>
+      <text x="72" y="74" text-anchor="middle" font-size="10.5" fill="#64748b">127.0.0.1:8787</text>
     </g>
 
     <!-- Core Engine + Reporting -->
