@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Conexus gives a project one local source of truth for its agreed terms and how they relate. The store is one SQLite file. There is no cloud service and no account. People use a visual editor. Agents and programs use a REST API, or they call the library in process.
+The purpose of the project is to help people and software use the same terminology for things in order to improve the quality of human life.
 
 ## The problem
 
