@@ -120,36 +120,7 @@ See [api/conexus-openapi.yaml](api/conexus-openapi.yaml) for the complete, autho
 
 ---
 
-## 5. Embed the Library in a Rust Project
-
-Add the crate, then call it directly. No server needed.
-
-```rust
-use conexus::{Conexus, TYPE_GLOSSARY, LIFECYCLE_PUBLISHED_ID};
-
-let db = Conexus::open_default()?;      // or Conexus::open_path("./my-terms.sqlite")?
-db.seed_lookups()?;
-
-let system = db.create_system("Company glossary", TYPE_GLOSSARY, "en", LIFECYCLE_PUBLISHED_ID)?;
-
-db.create_term(
-    &system.id,
-    "Car",
-    "A wheeled vehicle that moves independently, with at least three wheels, powered mechanically, steered by a driver and mostly for personal transportation.",
-    LIFECYCLE_PUBLISHED_ID,
-)?;
-
-let car = db.get_term_by_word(&system.id, "Car")?;
-println!("{}: {}", car.word, car.definition);
-```
-
-The default database file is `conexus.sqlite` in the current folder. Pass a path to `open_path` to change it.
-
-The in-process path and the HTTP path run the same code. They cannot drift apart.
-
----
-
-## 6. Other Languages
+## 5. Other Languages
 
 | Language | How to call Conexus | File |
 |---|---|---|
@@ -161,7 +132,7 @@ SQLite does not fit inside browser WebAssembly in this version, so browser code 
 
 ---
 
-## 7. Versions
+## 6. Versions
 
 Conexus versions four things on purpose.
 
@@ -174,7 +145,7 @@ Every change to a system or a term writes a snapshot. That is how `POST /v1/obje
 
 ---
 
-## 8. Develop
+## 7. Develop
 
 ```bash
 cargo test                              # run every test
@@ -190,7 +161,7 @@ The test page in `scripts/test-page` runs the suite in a browser and shows a pas
 
 ---
 
-## 9. Sample Definitions
+## 8. Sample Definitions
 
 The sample terms in the tutorial, the editor and the tests are car words.
 Their definitions come from [Wiktionary](https://en.wiktionary.org), under the
@@ -205,6 +176,6 @@ definitions are cut to one sentence.
 | Spare tire | https://en.wiktionary.org/wiki/spare_tire |
 | 4 wheel drive | https://en.wiktionary.org/wiki/four-wheel_drive |
 
-## 10. License
+## 9. License
 
 MIT. See [LICENSE](LICENSE).
