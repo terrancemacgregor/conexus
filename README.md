@@ -8,11 +8,13 @@ People use different words for the same thing, and the same word for different t
 
 ## Core Concepts
 
-A knowledge type is a way of organizing and structuring information so it makes sense to humans. Conexus starts with three:
+A knowledge type is a way of organizing and structuring information so it makes sense to humans.
 
-- **Glossary**: The most basic knowledge type. A flat list of agreed terms and their definitions, with no hierarchy or relationships between them.
-- **Taxonomy**: A tree that organizes the terms from a glossary using one clear grouping rule. One glossary can have many taxonomies, each with its own rule and tree.
-- **SKOS List**: A glossary promoted with a namespace and a fixed ID for every term, so software and AI agents can reference each term directly (following W3C SKOS).
+- **Term**: A word plus a definition, and the simplest knowledge type.
+- **Glossary**: A collection of agreed terms and their definitions.
+- **Taxonomy**: A tree that organizes the terms from a glossary according to one clear grouping rule.
+- **Thesaurus**: A structured vocabulary that connects terms through broader, narrower, related, and preferred-term relationships.
+- **SKOS**: A glossary promoted with a namespace and permanent IDs for every term so software and AI agents can reference each term unambiguously.
 
 ## Technical Philosophy
 
