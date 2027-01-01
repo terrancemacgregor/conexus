@@ -3,15 +3,20 @@ use std::path::{Path, PathBuf};
 use rusqlite::{params, Connection, OptionalExtension};
 use uuid::Uuid;
 
+use crate::dictionary::{
+    connector_by_id, DictionaryEntry, SourceReference, CONNECTOR_PERSONAL,
+};
 use crate::error::{ConexusError, Result};
 use crate::models::{
-    holds_terms, KnowledgeBasedSystem, LifecycleStatus, NewTerm, SearchHit, Term, TermPatch,
-    TestData,
-    LIFECYCLE_DEPRECATION, LIFECYCLE_DEPRECATION_ID, LIFECYCLE_DRAFT, LIFECYCLE_DRAFT_ID,
-    LIFECYCLE_PUBLISHED, LIFECYCLE_PUBLISHED_ID, LIMIT_ALT_LABEL, LIMIT_ALT_LABELS,
-    LIMIT_DEFINITION, LIMIT_DESCRIPTION, LIMIT_LANGUAGE, LIMIT_LONG_DESCRIPTION, LIMIT_NAME,
-    LIMIT_NOTATION, LIMIT_STRATEGY, LIMIT_WORD, OBJECT_KNOWLEDGE_BASED_SYSTEM, OBJECT_TERM,
-    TYPE_SKOS, TYPE_GLOSSARY, TYPE_TAXONOMY, TYPE_THESAURUS,
+    holds_terms, Author, KnowledgeBasedSystem, LifecycleStatus, NewTerm, SearchHit,
+    StoredDictionaryEntry, Term, TermPatch, TestData, AUTHOR_ORGANIZATION, AUTHOR_PERSON,
+    AUTHOR_STANDARDS_BODY, LIFECYCLE_DEPRECATION, LIFECYCLE_DEPRECATION_ID, LIFECYCLE_DRAFT,
+    LIFECYCLE_DRAFT_ID, LIFECYCLE_PUBLISHED, LIFECYCLE_PUBLISHED_ID, LIMIT_ALT_LABEL,
+    LIMIT_ALT_LABELS, LIMIT_AUTHOR_NAME, LIMIT_AUTHOR_NOTES, LIMIT_DEFINITION,
+    LIMIT_DESCRIPTION, LIMIT_LANGUAGE, LIMIT_LONG_DESCRIPTION, LIMIT_NAME, LIMIT_NOTATION,
+    LIMIT_SOURCE_PUBLISHER, LIMIT_SOURCE_REFERENCE, LIMIT_SOURCE_URL, LIMIT_STRATEGY,
+    LIMIT_WORD, OBJECT_AUTHOR, OBJECT_KNOWLEDGE_BASED_SYSTEM, OBJECT_TERM, ORIGIN_EXTERNAL,
+    ORIGIN_INTERNAL, TYPE_GLOSSARY, TYPE_SKOS, TYPE_TAXONOMY, TYPE_THESAURUS,
 };
 use crate::vocabulary::{check_concept_id, concept_id_from_word, same_label};
 
@@ -71,7 +76,8 @@ pub(crate) fn optional(field: &'static str, value: &str, limit: usize) -> Result
 /// `system_from_row` expects.
 const SYSTEM_COLUMNS: &str = "id, knowledge_based_system_name, description, long_description, \
      type, supported_language, lifecycle_status_id, namespace, prefix, archived, \
-     glossary_id, taxonomy_hierarchy_strategy";
+     glossary_id, taxonomy_hierarchy_strategy, origin, author_id, source_url, \
+     source_publisher, source_reference";
 
 fn system_from_row(row: &rusqlite::Row) -> rusqlite::Result<KnowledgeBasedSystem> {
     Ok(KnowledgeBasedSystem {
@@ -87,7 +93,49 @@ fn system_from_row(row: &rusqlite::Row) -> rusqlite::Result<KnowledgeBasedSystem
         archived: row.get(9)?,
         glossary_id: row.get(10)?,
         taxonomy_hierarchy_strategy: row.get(11)?,
+        origin: row.get(12)?,
+        author_id: row.get(13)?,
+        source_url: row.get(14)?,
+        source_publisher: row.get(15)?,
+        source_reference: row.get(16)?,
     })
+}
+
+fn author_from_row(row: &rusqlite::Row) -> rusqlite::Result<Author> {
+    Ok(Author {
+        id: row.get(0)?,
+        name: row.get(1)?,
+        author_type: row.get(2)?,
+        url: row.get(3)?,
+        notes: row.get(4)?,
+    })
+}
+
+fn check_origin(origin: &str) -> Result<&str> {
+    let origin = origin.trim();
+    if origin == ORIGIN_INTERNAL || origin == ORIGIN_EXTERNAL {
+        Ok(origin)
+    } else {
+        Err(ConexusError::Invalid(
+            "origin",
+            "origin must be internal or external".into(),
+        ))
+    }
+}
+
+fn check_author_type(author_type: &str) -> Result<&str> {
+    let author_type = author_type.trim();
+    if author_type == AUTHOR_PERSON
+        || author_type == AUTHOR_ORGANIZATION
+        || author_type == AUTHOR_STANDARDS_BODY
+    {
+        Ok(author_type)
+    } else {
+        Err(ConexusError::Invalid(
+            "author_type",
+            "author_type must be person, organization, or standards-body".into(),
+        ))
+    }
 }
 
 /// The columns a term is read from, in the order `term_from_row` expects.
@@ -391,7 +439,37 @@ CREATE INDEX taxonomy_parent_parent ON taxonomy_parent (taxonomy_id, parent_id);
                     params![glossary_id],
                 )?;
                 for id in [&glossary_id, &taxonomy_id] {
-                    let system = self.get_system(id)?;
+                    // Read only the columns that exist at this point in the
+                    // migration. Later columns (origin, author, source) are
+                    // not on the table yet.
+                    let system = self.conn.query_row(
+                        "SELECT id, knowledge_based_system_name, description, long_description,
+                                type, supported_language, lifecycle_status_id, namespace, prefix,
+                                archived, glossary_id, taxonomy_hierarchy_strategy
+                         FROM knowledge_based_system WHERE id = ?1",
+                        params![id],
+                        |row| {
+                            Ok(KnowledgeBasedSystem {
+                                id: row.get(0)?,
+                                knowledge_based_system_name: row.get(1)?,
+                                description: row.get(2)?,
+                                long_description: row.get(3)?,
+                                system_type: row.get(4)?,
+                                supported_language: row.get(5)?,
+                                lifecycle_status_id: row.get(6)?,
+                                namespace: row.get(7)?,
+                                prefix: row.get(8)?,
+                                archived: row.get(9)?,
+                                glossary_id: row.get(10)?,
+                                taxonomy_hierarchy_strategy: row.get(11)?,
+                                origin: ORIGIN_INTERNAL.to_string(),
+                                author_id: None,
+                                source_url: None,
+                                source_publisher: None,
+                                source_reference: None,
+                            })
+                        },
+                    )?;
                     self.record_version(
                         id,
                         OBJECT_KNOWLEDGE_BASED_SYSTEM,
@@ -431,6 +509,70 @@ CREATE TABLE strategy_choice (
             }
             self.conn
                 .execute("INSERT INTO schema_migrations (version) VALUES (12)", [])?;
+            tx.commit()?;
+            current = 12;
+        }
+        if current < 13 {
+            // Dictionary connectors, imported definition provenance, authors,
+            // and glossary origin or source fields. Existing glossaries stay
+            // internal and keep working with no picker visit.
+            let tx = self.conn.unchecked_transaction()?;
+            self.conn.execute_batch(
+                r#"
+CREATE TABLE author (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    author_type TEXT NOT NULL,
+    url TEXT,
+    notes TEXT NOT NULL DEFAULT ''
+);
+CREATE TABLE glossary_connector (
+    system_id TEXT NOT NULL REFERENCES knowledge_based_system(id) ON DELETE CASCADE,
+    connector_id TEXT NOT NULL,
+    PRIMARY KEY (system_id, connector_id)
+);
+CREATE TABLE dictionary_entry (
+    id TEXT PRIMARY KEY,
+    system_id TEXT NOT NULL REFERENCES knowledge_based_system(id) ON DELETE CASCADE,
+    connector_id TEXT NOT NULL,
+    word TEXT NOT NULL,
+    word_key TEXT NOT NULL,
+    sense_id TEXT NOT NULL,
+    part_of_speech TEXT,
+    ordinal INTEGER NOT NULL,
+    definition TEXT NOT NULL,
+    source_json TEXT NOT NULL,
+    term_id TEXT REFERENCES term(id) ON DELETE SET NULL,
+    UNIQUE (system_id, connector_id, word_key, sense_id)
+);
+CREATE INDEX dictionary_entry_word ON dictionary_entry (system_id, word_key);
+ALTER TABLE knowledge_based_system ADD COLUMN origin TEXT NOT NULL DEFAULT 'internal';
+ALTER TABLE knowledge_based_system ADD COLUMN author_id TEXT;
+ALTER TABLE knowledge_based_system ADD COLUMN source_url TEXT;
+ALTER TABLE knowledge_based_system ADD COLUMN source_publisher TEXT;
+ALTER TABLE knowledge_based_system ADD COLUMN source_reference TEXT;
+"#,
+            )?;
+            // Existing glossaries and thesauri start with the personal
+            // connector so local authoring keeps working without a picker
+            // visit.
+            let systems: Vec<String> = {
+                let mut stmt = self.conn.prepare(
+                    "SELECT id FROM knowledge_based_system
+                     WHERE type IN ('glossary', 'thesaurus', 'skos')",
+                )?;
+                let rows = stmt.query_map([], |row| row.get(0))?;
+                rows.collect::<rusqlite::Result<_>>()?
+            };
+            for system_id in systems {
+                self.conn.execute(
+                    "INSERT OR IGNORE INTO glossary_connector (system_id, connector_id)
+                     VALUES (?1, ?2)",
+                    params![system_id, CONNECTOR_PERSONAL],
+                )?;
+            }
+            self.conn
+                .execute("INSERT INTO schema_migrations (version) VALUES (13)", [])?;
             tx.commit()?;
         }
         Ok(())
@@ -765,6 +907,9 @@ FROM knowledge_based_system_version
             serde_json::to_string(&system)?,
             user_id,
         )?;
+        if system_type == TYPE_GLOSSARY || system_type == TYPE_THESAURUS {
+            self.set_glossary_connectors(&system.id, &[CONNECTOR_PERSONAL.to_string()])?;
+        }
         Ok(system)
     }
 
@@ -955,6 +1100,41 @@ FROM knowledge_based_system_version
         lifecycle_status_id: Option<&str>,
         user_id: Option<&str>,
     ) -> Result<KnowledgeBasedSystem> {
+        self.update_system_details(
+            id,
+            name,
+            description,
+            long_description,
+            language,
+            lifecycle_status_id,
+            None,
+            None,
+            None,
+            None,
+            None,
+            user_id,
+        )
+    }
+
+    /// Change the fields of a list, including origin, author, and source.
+    /// Blank `author_id`, `source_url`, `source_publisher`, or
+    /// `source_reference` clears that field.
+    #[allow(clippy::too_many_arguments)]
+    pub fn update_system_details(
+        &self,
+        id: &str,
+        name: Option<&str>,
+        description: Option<&str>,
+        long_description: Option<&str>,
+        language: Option<&str>,
+        lifecycle_status_id: Option<&str>,
+        origin: Option<&str>,
+        author_id: Option<&str>,
+        source_url: Option<&str>,
+        source_publisher: Option<&str>,
+        source_reference: Option<&str>,
+        user_id: Option<&str>,
+    ) -> Result<KnowledgeBasedSystem> {
         let current = self.get_system(id)?;
         // Check what the caller sent, not what is already stored. A field that
         // was written when a limit was longer stays as it is, and does not
@@ -971,6 +1151,43 @@ FROM knowledge_based_system_version
         if let Some(value) = language {
             needed("language", value, LIMIT_LANGUAGE)?;
         }
+        let origin = match origin {
+            Some(value) => check_origin(value)?.to_string(),
+            None => current.origin.clone(),
+        };
+        let author_id = match author_id {
+            Some(value) => {
+                let value = filled(Some(value));
+                if let Some(author_id) = value {
+                    let _ = self.get_author(author_id)?;
+                    Some(author_id.to_string())
+                } else {
+                    None
+                }
+            }
+            None => current.author_id.clone(),
+        };
+        let source_url = match source_url {
+            Some(value) => {
+                optional("source url", value, LIMIT_SOURCE_URL)?;
+                filled(Some(value)).map(str::to_string)
+            }
+            None => current.source_url.clone(),
+        };
+        let source_publisher = match source_publisher {
+            Some(value) => {
+                optional("source publisher", value, LIMIT_SOURCE_PUBLISHER)?;
+                filled(Some(value)).map(str::to_string)
+            }
+            None => current.source_publisher.clone(),
+        };
+        let source_reference = match source_reference {
+            Some(value) => {
+                optional("source reference", value, LIMIT_SOURCE_REFERENCE)?;
+                filled(Some(value)).map(str::to_string)
+            }
+            None => current.source_reference.clone(),
+        };
         let name = name.unwrap_or(&current.knowledge_based_system_name);
         let description = description.unwrap_or(&current.description);
         let long_description = long_description.unwrap_or(&current.long_description);
@@ -979,14 +1196,20 @@ FROM knowledge_based_system_version
         self.conn.execute(
             "UPDATE knowledge_based_system
              SET knowledge_based_system_name = ?1, description = ?2, long_description = ?3,
-                 supported_language = ?4, lifecycle_status_id = ?5
-             WHERE id = ?6",
+                 supported_language = ?4, lifecycle_status_id = ?5, origin = ?6,
+                 author_id = ?7, source_url = ?8, source_publisher = ?9, source_reference = ?10
+             WHERE id = ?11",
             params![
                 name,
                 description,
                 long_description,
                 language,
                 lifecycle_status_id,
+                origin,
+                author_id,
+                source_url,
+                source_publisher,
+                source_reference,
                 id
             ],
         )?;
@@ -1882,18 +2105,503 @@ FROM knowledge_based_system_version
             }
             OBJECT_KNOWLEDGE_BASED_SYSTEM => {
                 let system: KnowledgeBasedSystem = serde_json::from_str(&state_json)?;
-                self.update_system(
+                self.update_system_details(
                     &system.id,
                     Some(&system.knowledge_based_system_name),
                     Some(&system.description),
                     Some(&system.long_description),
                     Some(&system.supported_language),
                     Some(&system.lifecycle_status_id),
+                    Some(&system.origin),
+                    Some(system.author_id.as_deref().unwrap_or("")),
+                    Some(system.source_url.as_deref().unwrap_or("")),
+                    Some(system.source_publisher.as_deref().unwrap_or("")),
+                    Some(system.source_reference.as_deref().unwrap_or("")),
                     user_id,
                 )?;
+            }
+            OBJECT_AUTHOR => {
+                let author: Author = serde_json::from_str(&state_json)?;
+                match self.get_author(&author.id) {
+                    Ok(_) => {
+                        self.update_author(
+                            &author.id,
+                            Some(&author.name),
+                            Some(&author.author_type),
+                            Some(author.url.as_deref().unwrap_or("")),
+                            Some(&author.notes),
+                            user_id,
+                        )?;
+                    }
+                    Err(ConexusError::NotFound) => {
+                        self.conn.execute(
+                            "INSERT INTO author (id, name, author_type, url, notes)
+                             VALUES (?1, ?2, ?3, ?4, ?5)",
+                            params![
+                                author.id,
+                                author.name,
+                                author.author_type,
+                                author.url,
+                                author.notes
+                            ],
+                        )?;
+                        self.record_version(
+                            &author.id,
+                            OBJECT_AUTHOR,
+                            serde_json::to_string(&author)?,
+                            user_id,
+                        )?;
+                    }
+                    Err(err) => return Err(err),
+                }
             }
             _ => return Err(ConexusError::UnknownObjectType),
         }
         Ok(())
     }
+
+    /* ---------- authors ---------- */
+
+    pub fn list_authors(&self) -> Result<Vec<Author>> {
+        let mut stmt = self.conn.prepare(
+            "SELECT id, name, author_type, url, notes FROM author
+             ORDER BY lower(name), id",
+        )?;
+        let rows = stmt.query_map([], author_from_row)?;
+        let mut out = Vec::new();
+        for row in rows {
+            out.push(row?);
+        }
+        Ok(out)
+    }
+
+    pub fn get_author(&self, id: &str) -> Result<Author> {
+        self.conn
+            .query_row(
+                "SELECT id, name, author_type, url, notes FROM author WHERE id = ?1",
+                params![id],
+                author_from_row,
+            )
+            .optional()?
+            .ok_or(ConexusError::NotFound)
+    }
+
+    pub fn create_author(
+        &self,
+        name: &str,
+        author_type: &str,
+        url: Option<&str>,
+        notes: &str,
+        user_id: Option<&str>,
+    ) -> Result<Author> {
+        needed("name", name, LIMIT_AUTHOR_NAME)?;
+        let author_type = check_author_type(author_type)?;
+        if let Some(url) = url {
+            optional("url", url, LIMIT_SOURCE_URL)?;
+        }
+        optional("notes", notes, LIMIT_AUTHOR_NOTES)?;
+        let id = Uuid::new_v4().to_string();
+        self.conn.execute(
+            "INSERT INTO author (id, name, author_type, url, notes)
+             VALUES (?1, ?2, ?3, ?4, ?5)",
+            params![
+                id,
+                name.trim(),
+                author_type,
+                filled(url).map(str::to_string),
+                notes.trim()
+            ],
+        )?;
+        let author = self.get_author(&id)?;
+        self.record_version(
+            &author.id,
+            OBJECT_AUTHOR,
+            serde_json::to_string(&author)?,
+            user_id,
+        )?;
+        Ok(author)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn update_author(
+        &self,
+        id: &str,
+        name: Option<&str>,
+        author_type: Option<&str>,
+        url: Option<&str>,
+        notes: Option<&str>,
+        user_id: Option<&str>,
+    ) -> Result<Author> {
+        let current = self.get_author(id)?;
+        if let Some(value) = name {
+            needed("name", value, LIMIT_AUTHOR_NAME)?;
+        }
+        let author_type = match author_type {
+            Some(value) => check_author_type(value)?.to_string(),
+            None => current.author_type.clone(),
+        };
+        let url = match url {
+            Some(value) => {
+                optional("url", value, LIMIT_SOURCE_URL)?;
+                filled(Some(value)).map(str::to_string)
+            }
+            None => current.url.clone(),
+        };
+        if let Some(value) = notes {
+            optional("notes", value, LIMIT_AUTHOR_NOTES)?;
+        }
+        let name = name.unwrap_or(&current.name);
+        let notes = notes.unwrap_or(&current.notes);
+        self.conn.execute(
+            "UPDATE author
+             SET name = ?1, author_type = ?2, url = ?3, notes = ?4
+             WHERE id = ?5",
+            params![name.trim(), author_type, url, notes.trim(), id],
+        )?;
+        let author = self.get_author(id)?;
+        self.record_version(
+            &author.id,
+            OBJECT_AUTHOR,
+            serde_json::to_string(&author)?,
+            user_id,
+        )?;
+        Ok(author)
+    }
+
+    pub fn delete_author(&self, id: &str) -> Result<()> {
+        let _ = self.get_author(id)?;
+        // Lists that pointed at this author keep their other fields and lose
+        // only the link.
+        self.conn.execute(
+            "UPDATE knowledge_based_system SET author_id = NULL WHERE author_id = ?1",
+            params![id],
+        )?;
+        self.conn
+            .execute("DELETE FROM author WHERE id = ?1", params![id])?;
+        Ok(())
+    }
+
+    /* ---------- dictionary connectors and stored entries ---------- */
+
+    /// Which dictionary connectors a glossary (or thesaurus / SKOS list) uses.
+    pub fn list_glossary_connectors(&self, system_id: &str) -> Result<Vec<String>> {
+        let system = self.require_holds_terms(system_id)?;
+        if system.system_type == TYPE_TAXONOMY {
+            return Err(ConexusError::Invalid(
+                "system",
+                "a taxonomy takes its definitions from its glossary. Set connectors on the glossary"
+                    .into(),
+            ));
+        }
+        let mut stmt = self.conn.prepare(
+            "SELECT connector_id FROM glossary_connector
+             WHERE system_id = ?1
+             ORDER BY connector_id",
+        )?;
+        let rows = stmt.query_map(params![system_id], |row| row.get(0))?;
+        let mut out = Vec::new();
+        for row in rows {
+            out.push(row?);
+        }
+        Ok(out)
+    }
+
+    /// Replace the connector list for a glossary. Every id must be a known
+    /// connector. An empty list is refused: a glossary always has at least
+    /// the personal connector.
+    pub fn set_glossary_connectors(
+        &self,
+        system_id: &str,
+        connector_ids: &[String],
+    ) -> Result<Vec<String>> {
+        let system = self.require_holds_terms(system_id)?;
+        if system.system_type == TYPE_TAXONOMY {
+            return Err(ConexusError::Invalid(
+                "system",
+                "a taxonomy takes its definitions from its glossary. Set connectors on the glossary"
+                    .into(),
+            ));
+        }
+        if connector_ids.is_empty() {
+            return Err(ConexusError::Blank("connectors"));
+        }
+        let mut cleaned = Vec::new();
+        for id in connector_ids {
+            let id = id.trim();
+            if id.is_empty() {
+                return Err(ConexusError::Blank("connector"));
+            }
+            let Some(info) = connector_by_id(id) else {
+                return Err(ConexusError::Invalid(
+                    "connector",
+                    format!("unknown connector `{id}`"),
+                ));
+            };
+            if !info.available {
+                return Err(ConexusError::Invalid(
+                    "connector",
+                    format!("connector `{id}` is not available yet"),
+                ));
+            }
+            if !cleaned.iter().any(|kept: &String| kept == id) {
+                cleaned.push(id.to_string());
+            }
+        }
+        let tx = self.conn.unchecked_transaction()?;
+        self.conn.execute(
+            "DELETE FROM glossary_connector WHERE system_id = ?1",
+            params![system_id],
+        )?;
+        for id in &cleaned {
+            self.conn.execute(
+                "INSERT INTO glossary_connector (system_id, connector_id) VALUES (?1, ?2)",
+                params![system_id, id],
+            )?;
+        }
+        tx.commit()?;
+        Ok(cleaned)
+    }
+
+    /// Look up stored dictionary entries for a word on one list. With no word,
+    /// every stored entry on the list is returned.
+    pub fn list_dictionary_entries(
+        &self,
+        system_id: &str,
+        word: Option<&str>,
+    ) -> Result<Vec<StoredDictionaryEntry>> {
+        let _ = self.require_holds_terms(system_id)?;
+        let word_key = word.map(|w| w.trim().to_lowercase()).filter(|w| !w.is_empty());
+        let sql = if word_key.is_some() {
+            "SELECT id, system_id, connector_id, word, sense_id, part_of_speech, ordinal,
+                    definition, source_json, term_id
+             FROM dictionary_entry
+             WHERE system_id = ?1 AND word_key = ?2
+             ORDER BY connector_id, ordinal"
+        } else {
+            "SELECT id, system_id, connector_id, word, sense_id, part_of_speech, ordinal,
+                    definition, source_json, term_id
+             FROM dictionary_entry
+             WHERE system_id = ?1
+             ORDER BY word_key, connector_id, ordinal"
+        };
+        let mut stmt = self.conn.prepare(sql)?;
+        let mapped = match word_key {
+            Some(key) => stmt.query_map(params![system_id, key], stored_entry_from_row)?,
+            None => stmt.query_map(params![system_id], stored_entry_from_row)?,
+        };
+        let mut out = Vec::new();
+        for row in mapped {
+            out.push(row?);
+        }
+        Ok(out)
+    }
+
+    /// Store one dictionary entry for a list. Replaces an existing row with
+    /// the same connector, word and sense id.
+    pub fn upsert_dictionary_entry(
+        &self,
+        system_id: &str,
+        connector_id: &str,
+        entry: &DictionaryEntry,
+        term_id: Option<&str>,
+    ) -> Result<StoredDictionaryEntry> {
+        let _ = self.require_holds_terms(system_id)?;
+        let info = connector_by_id(connector_id).ok_or_else(|| {
+            ConexusError::Invalid(
+                "connector",
+                format!("unknown connector `{connector_id}`"),
+            )
+        })?;
+        if !info.available {
+            return Err(ConexusError::Invalid(
+                "connector",
+                format!("connector `{connector_id}` is not available yet"),
+            ));
+        }
+        needed("word", &entry.word, LIMIT_WORD)?;
+        needed("definition", &entry.definition, LIMIT_DEFINITION)?;
+        if entry.sense.id.trim().is_empty() {
+            return Err(ConexusError::Blank("sense id"));
+        }
+        if let Some(term_id) = term_id {
+            let _ = self.get_term(system_id, term_id)?;
+        }
+        let word_key = entry.word.trim().to_lowercase();
+        let source_json = serde_json::to_string(&entry.source)?;
+        let existing: Option<String> = self
+            .conn
+            .query_row(
+                "SELECT id FROM dictionary_entry
+                 WHERE system_id = ?1 AND connector_id = ?2 AND word_key = ?3 AND sense_id = ?4",
+                params![system_id, connector_id, word_key, entry.sense.id],
+                |row| row.get(0),
+            )
+            .optional()?;
+        let id = existing.unwrap_or_else(|| Uuid::new_v4().to_string());
+        self.conn.execute(
+            "INSERT INTO dictionary_entry
+                (id, system_id, connector_id, word, word_key, sense_id, part_of_speech, ordinal,
+                 definition, source_json, term_id)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)
+             ON CONFLICT (system_id, connector_id, word_key, sense_id) DO UPDATE SET
+                word = excluded.word,
+                part_of_speech = excluded.part_of_speech,
+                ordinal = excluded.ordinal,
+                definition = excluded.definition,
+                source_json = excluded.source_json,
+                term_id = COALESCE(excluded.term_id, dictionary_entry.term_id)",
+            params![
+                id,
+                system_id,
+                connector_id,
+                entry.word.trim(),
+                word_key,
+                entry.sense.id,
+                entry.sense.part_of_speech,
+                entry.sense.ordinal as i64,
+                entry.definition.trim(),
+                source_json,
+                term_id
+            ],
+        )?;
+        let linked: Option<String> = self
+            .conn
+            .query_row(
+                "SELECT term_id FROM dictionary_entry WHERE id = ?1",
+                params![id],
+                |row| row.get(0),
+            )
+            .optional()?
+            .flatten();
+        Ok(StoredDictionaryEntry {
+            id,
+            system_id: system_id.to_string(),
+            connector_id: connector_id.to_string(),
+            entry: entry.clone(),
+            term_id: linked,
+        })
+    }
+
+    /// Look up a word through a connector. For `personal`, answers come from
+    /// the stored entries on this list. For external connectors, the live
+    /// adapter is called.
+    pub fn lookup_dictionary(
+        &self,
+        system_id: Option<&str>,
+        connector_id: &str,
+        word: &str,
+        language: &str,
+    ) -> Result<Vec<DictionaryEntry>> {
+        let info = connector_by_id(connector_id).ok_or_else(|| {
+            ConexusError::Invalid(
+                "connector",
+                format!("unknown connector `{connector_id}`"),
+            )
+        })?;
+        if !info.available {
+            return Err(ConexusError::Invalid(
+                "connector",
+                format!("connector `{connector_id}` is not available yet"),
+            ));
+        }
+        if connector_id == CONNECTOR_PERSONAL {
+            let system_id = system_id.ok_or_else(|| {
+                ConexusError::Invalid(
+                    "system",
+                    "a personal lookup needs a glossary so it knows which definitions to read"
+                        .into(),
+                )
+            })?;
+            let stored = self.list_dictionary_entries(system_id, Some(word))?;
+            return Ok(stored
+                .into_iter()
+                .filter(|row| row.connector_id == CONNECTOR_PERSONAL)
+                .map(|row| row.entry)
+                .collect());
+        }
+        let connector = crate::dictionary::open_connector(connector_id)?;
+        connector.lookup(word, language)
+    }
+
+    /// Import one dictionary entry into a glossary as a term, and keep the
+    /// source reference beside it. A new word becomes a draft. An existing
+    /// word gets its definition updated.
+    pub fn import_dictionary_entry(
+        &self,
+        system_id: &str,
+        connector_id: &str,
+        entry: &DictionaryEntry,
+        user_id: Option<&str>,
+    ) -> Result<(Term, StoredDictionaryEntry)> {
+        let _ = self.require_holds_terms(system_id)?;
+        needed("word", &entry.word, LIMIT_WORD)?;
+        needed("definition", &entry.definition, LIMIT_DEFINITION)?;
+
+        // Remember this connector on the list when the person imports from it.
+        let mut connectors = self.list_glossary_connectors(system_id)?;
+        if !connectors.iter().any(|id| id == connector_id) {
+            connectors.push(connector_id.to_string());
+            self.set_glossary_connectors(system_id, &connectors)?;
+        }
+
+        let term = match self.get_term_by_word(system_id, entry.word.trim()) {
+            Ok(existing) => self.update_term(
+                system_id,
+                &existing.id,
+                None,
+                Some(entry.definition.trim()),
+                None,
+                user_id,
+            )?,
+            Err(ConexusError::NotFound) => self.create_term(
+                system_id,
+                entry.word.trim(),
+                entry.definition.trim(),
+                LIFECYCLE_DRAFT_ID,
+                user_id,
+            )?,
+            Err(err) => return Err(err),
+        };
+        let stored =
+            self.upsert_dictionary_entry(system_id, connector_id, entry, Some(&term.id))?;
+        Ok((term, stored))
+    }
+
+    /// Add or replace a personal definition on a list and import it as a term.
+    pub fn add_personal_definition(
+        &self,
+        system_id: &str,
+        word: &str,
+        definition: &str,
+        part_of_speech: Option<&str>,
+        ordinal: u32,
+        user_id: Option<&str>,
+    ) -> Result<(Term, StoredDictionaryEntry)> {
+        let personal = crate::dictionary::PersonalConnector::new();
+        let entry = personal.upsert(word, definition, part_of_speech, ordinal, user_id)?;
+        self.import_dictionary_entry(system_id, CONNECTOR_PERSONAL, &entry, user_id)
+    }
+}
+
+fn stored_entry_from_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<StoredDictionaryEntry> {
+    let source_json: String = row.get(8)?;
+    let source: SourceReference = serde_json::from_str(&source_json).map_err(|err| {
+        rusqlite::Error::FromSqlConversionFailure(8, rusqlite::types::Type::Text, Box::new(err))
+    })?;
+    Ok(StoredDictionaryEntry {
+        id: row.get(0)?,
+        system_id: row.get(1)?,
+        connector_id: row.get(2)?,
+        entry: DictionaryEntry::new(
+            row.get::<_, String>(3)?,
+            crate::dictionary::Sense {
+                id: row.get(4)?,
+                part_of_speech: row.get(5)?,
+                ordinal: row.get::<_, i64>(6)? as u32,
+            },
+            row.get::<_, String>(7)?,
+            source,
+        ),
+        term_id: row.get(9)?,
+    })
 }

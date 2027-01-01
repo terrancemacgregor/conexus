@@ -10,8 +10,7 @@ use serde::{Deserialize, Serialize};
 /// Built-in connector id for user-authored definitions.
 pub const CONNECTOR_PERSONAL: &str = "personal";
 
-/// Reserved id for the future Wiktionary adapter. Not implemented yet; listed
-/// so hosts and docs can name the next plug-in without renaming later.
+/// Built-in connector id for the Wiktionary adapter.
 pub const CONNECTOR_WIKTIONARY: &str = "wiktionary";
 
 /// What kind of work the citation points at.
@@ -161,7 +160,7 @@ mod tests {
     }
 
     #[test]
-    fn reserved_wiktionary_id_is_stable_for_later_adapters() {
+    fn wiktionary_id_is_stable() {
         assert_eq!(CONNECTOR_WIKTIONARY, "wiktionary");
         assert_ne!(CONNECTOR_PERSONAL, CONNECTOR_WIKTIONARY);
     }

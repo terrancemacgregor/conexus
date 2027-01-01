@@ -65,6 +65,28 @@ list. A glossary can be promoted to a SKOS list.
   conexus model forget          Take the whole setup off this machine.
   conexus model providers       The services Conexus knows how to call.
 
+  conexus connectors
+      Every dictionary connector, and whether it is available.
+
+  conexus lookup <word> --from personal|wiktionary [--language LANG]
+                        [--into <list>] [--json]
+      Look up a word through a dictionary connector. --into is required
+      for personal, so Conexus knows which list to read.
+
+  conexus define <word> --into <list> [--from wiktionary]
+                        [--sense ID | --ordinal N] [--language LANG]
+                        [--definition TEXT] [--pos POS]
+      Import a definition into a glossary. With --from wiktionary, look
+      the word up and save one sense. With --definition, save a personal
+      definition.
+
+  conexus authors
+  conexus author add <name> [--type person|organization|standards-body]
+                            [--url URL] [--notes TEXT]
+  conexus author set <author> [--name NAME] [--type TYPE] [--url URL]
+                              [--notes TEXT]
+  conexus author delete <author>
+
 Every command takes --db PATH. The default is conexus.sqlite in this folder.
 
 The key is looked for in this order: the CONEXUS_API_KEY environment
@@ -161,6 +183,11 @@ fn run() -> Done {
         Some("export") => export(&common),
         Some("read") => read(&common),
         Some("model") => model(&common, rest.next()),
+        Some("connectors") => connectors(&common),
+        Some("lookup") => lookup_word(&common, rest.next()),
+        Some("define") => define_word(&common, rest.next()),
+        Some("authors") => authors(&common),
+        Some("author") => author_cmd(&common, rest.next()),
         Some(other) => Err(Trouble::Usage(format!("There is no `{other}` command."))),
     }
 }
@@ -906,4 +933,240 @@ fn model_forget(common: &Common) -> Done {
         );
     }
     Ok(())
+}
+
+/* ---------- dictionary connectors ---------- */
+
+fn connectors(_common: &Common) -> Done {
+    for info in conexus::CONNECTORS {
+        let state = if info.available { "available" } else { "reserved" };
+        println!(
+            "{:<14} {:<24} {:<16} {}",
+            info.id,
+            cut(info.label, 24),
+            info.license,
+            state
+        );
+    }
+    Ok(())
+}
+
+fn lookup_word(common: &Common, word: Option<&str>) -> Done {
+    let word = word.ok_or_else(|| {
+        Trouble::Usage("Say the word: `conexus lookup <word> --from wiktionary`.".into())
+    })?;
+    let from = flag(&common.rest, "--from").unwrap_or(conexus::CONNECTOR_PERSONAL);
+    let language = flag(&common.rest, "--language").unwrap_or("en");
+    let into = flag(&common.rest, "--into");
+    let json = has(&common.rest, "--json");
+    let db = open(common)?;
+    let system_id = if let Some(which) = into {
+        Some(find_list(&db, which)?.id)
+    } else {
+        None
+    };
+    let entries = db.lookup_dictionary(system_id.as_deref(), from, word, language)?;
+    if json {
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&entries)
+                .map_err(|error| Trouble::Failed(error.to_string()))?
+        );
+        return Ok(());
+    }
+    if entries.is_empty() {
+        println!("No senses for \"{word}\" in {from}.");
+        return Ok(());
+    }
+    for entry in entries {
+        let pos = entry
+            .sense
+            .part_of_speech
+            .as_deref()
+            .unwrap_or("-");
+        println!(
+            "{:<4} {:<10} {:<28} {}",
+            entry.sense.ordinal,
+            cut(pos, 10),
+            cut(&entry.sense.id, 28),
+            entry.definition
+        );
+        println!(
+            "     source: {} ({})",
+            entry.source.title, entry.source.identifier
+        );
+    }
+    Ok(())
+}
+
+fn define_word(common: &Common, word: Option<&str>) -> Done {
+    let word = word.ok_or_else(|| {
+        Trouble::Usage(
+            "Say the word: `conexus define <word> --into <list> --definition \"...\"`.".into(),
+        )
+    })?;
+    let into = flag(&common.rest, "--into").ok_or_else(|| {
+        Trouble::Usage("Say which list: `conexus define <word> --into <list>`.".into())
+    })?;
+    let from = flag(&common.rest, "--from");
+    let language = flag(&common.rest, "--language").unwrap_or("en");
+    let definition = flag(&common.rest, "--definition");
+    let sense_id = flag(&common.rest, "--sense");
+    let ordinal = flag(&common.rest, "--ordinal")
+        .map(|value| {
+            value
+                .parse::<u32>()
+                .map_err(|_| Trouble::Usage("--ordinal needs a number.".into()))
+        })
+        .transpose()?;
+    let pos = flag(&common.rest, "--pos");
+    let db = open(common)?;
+    let system = find_list(&db, into)?;
+    let (term, stored) = if let Some(definition) = definition {
+        if from.is_some_and(|value| value != conexus::CONNECTOR_PERSONAL) {
+            return Err(Trouble::Usage(
+                "A typed --definition is a personal entry. Leave --from out, or set --from personal."
+                    .into(),
+            ));
+        }
+        db.add_personal_definition(
+            &system.id,
+            word,
+            definition,
+            pos,
+            ordinal.unwrap_or(1),
+            None,
+        )?
+    } else {
+        let from = from.ok_or_else(|| {
+            Trouble::Usage(
+                "Say --from wiktionary, or give --definition for a personal entry.".into(),
+            )
+        })?;
+        let entries = db.lookup_dictionary(Some(&system.id), from, word, language)?;
+        let entry = if let Some(sense_id) = sense_id {
+            entries
+                .into_iter()
+                .find(|entry| entry.sense.id == sense_id)
+                .ok_or_else(|| Trouble::Failed(format!("No sense `{sense_id}` for {word}.")))?
+        } else if let Some(ordinal) = ordinal {
+            entries
+                .into_iter()
+                .find(|entry| entry.sense.ordinal == ordinal)
+                .ok_or_else(|| Trouble::Failed(format!("No sense {ordinal} for {word}.")))?
+        } else {
+            entries
+                .into_iter()
+                .next()
+                .ok_or_else(|| Trouble::Failed(format!("No senses for {word} in {from}.")))?
+        };
+        db.import_dictionary_entry(&system.id, from, &entry, None)?
+    };
+    println!(
+        "Saved {} on {} (term {}, connector {}).",
+        term.word,
+        system.knowledge_based_system_name,
+        &term.id[..8],
+        stored.connector_id
+    );
+    Ok(())
+}
+
+/* ---------- authors ---------- */
+
+fn authors(common: &Common) -> Done {
+    let db = open(common)?;
+    let authors = db.list_authors()?;
+    if authors.is_empty() {
+        println!("No authors yet. Add one with `conexus author add <name>`.");
+        return Ok(());
+    }
+    for author in authors {
+        println!(
+            "{}  {:<28} {:<16} {}",
+            &author.id[..8],
+            cut(&author.name, 28),
+            author.author_type,
+            author.url.as_deref().unwrap_or("")
+        );
+    }
+    Ok(())
+}
+
+fn author_cmd(common: &Common, action: Option<&str>) -> Done {
+    match action {
+        Some("add") => author_add(common),
+        Some("set") => author_set(common),
+        Some("delete") | Some("rm") => author_delete(common),
+        Some(other) => Err(Trouble::Usage(format!(
+            "There is no `author {other}` command. Use add, set, or delete."
+        ))),
+        None => Err(Trouble::Usage(
+            "Say what to do: `conexus author add|set|delete`.".into(),
+        )),
+    }
+}
+
+fn author_add(common: &Common) -> Done {
+    let name = list_argument(&common.rest, &["--type", "--url", "--notes"]).ok_or_else(|| {
+        Trouble::Usage("Say the name: `conexus author add <name>`.".into())
+    })?;
+    let author_type = flag(&common.rest, "--type").unwrap_or(conexus::AUTHOR_PERSON);
+    let url = flag(&common.rest, "--url");
+    let notes = flag(&common.rest, "--notes").unwrap_or("");
+    let db = open(common)?;
+    let author = db.create_author(name, author_type, url, notes, None)?;
+    println!("{}  {}", &author.id[..8], author.name);
+    Ok(())
+}
+
+fn author_set(common: &Common) -> Done {
+    let which = list_argument(
+        &common.rest,
+        &["--name", "--type", "--url", "--notes"],
+    )
+    .ok_or_else(|| Trouble::Usage("Say which author: `conexus author set <author>`.".into()))?;
+    let db = open(common)?;
+    let author = find_author(&db, which)?;
+    let updated = db.update_author(
+        &author.id,
+        flag(&common.rest, "--name"),
+        flag(&common.rest, "--type"),
+        flag(&common.rest, "--url"),
+        flag(&common.rest, "--notes"),
+        None,
+    )?;
+    println!("{}  {}", &updated.id[..8], updated.name);
+    Ok(())
+}
+
+fn author_delete(common: &Common) -> Done {
+    let which = list_argument(&common.rest, &[]).ok_or_else(|| {
+        Trouble::Usage("Say which author: `conexus author delete <author>`.".into())
+    })?;
+    let db = open(common)?;
+    let author = find_author(&db, which)?;
+    db.delete_author(&author.id)?;
+    println!("Deleted {}.", author.name);
+    Ok(())
+}
+
+fn find_author(db: &Conexus, which: &str) -> Result<conexus::Author, Trouble> {
+    let authors = db.list_authors()?;
+    let needle = which.to_lowercase();
+    let mut hits: Vec<_> = authors
+        .into_iter()
+        .filter(|author| {
+            author.id.to_lowercase().starts_with(&needle)
+                || author.name.to_lowercase() == needle
+                || author.name.to_lowercase().starts_with(&needle)
+        })
+        .collect();
+    match hits.len() {
+        0 => Err(Trouble::Failed(format!("No author matches `{which}`."))),
+        1 => Ok(hits.remove(0)),
+        _ => Err(Trouble::Failed(format!(
+            "More than one author matches `{which}`. Use more of the id."
+        ))),
+    }
 }

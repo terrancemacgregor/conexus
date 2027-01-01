@@ -62,6 +62,24 @@ paths:
                   description: >
                     For a taxonomy only. One plain sentence that says the rule
                     the terms are grouped by.
+                origin:
+                  type: string
+                  enum: [internal, external]
+                  description: Whether the list is written inside the project or brought in from outside. Default internal.
+                author_id:
+                  type: string
+                  description: The author of the list, when known.
+                source_url:
+                  type: string
+                  maxLength: 400
+                  description: A link to the upstream source of an external glossary.
+                source_publisher:
+                  type: string
+                  maxLength: 120
+                source_reference:
+                  type: string
+                  maxLength: 400
+                  description: A citation or other reference for the source.
       responses:
         "201":
           description: Created
@@ -105,6 +123,15 @@ paths:
                   type: string
                   maxLength: 240
                   description: Only a taxonomy has one. It cannot be blank.
+                origin:
+                  type: string
+                  enum: [internal, external]
+                author_id:
+                  type: string
+                  description: Blank clears the author link.
+                source_url: { type: string, maxLength: 400 }
+                source_publisher: { type: string, maxLength: 120 }
+                source_reference: { type: string, maxLength: 400 }
       responses:
         "200": { description: Updated }
         "400": { description: A field is blank or longer than its limit }
@@ -822,6 +849,239 @@ paths:
         "204": { description: Restored }
         "404": { description: Not found }
 
+  /v1/authors:
+    get:
+      summary: List authors
+      responses:
+        "200":
+          description: Authors
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Author" }
+    post:
+      summary: Create an author
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string, maxLength: 120 }
+                author_type:
+                  type: string
+                  enum: [person, organization, standards-body]
+                  description: Default person.
+                url: { type: string, maxLength: 400 }
+                notes: { type: string, maxLength: 240 }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Author" }
+        "400": { description: A field is blank, too long, or the type is wrong }
+
+  /v1/authors/{authorId}:
+    parameters:
+      - in: path
+        name: authorId
+        required: true
+        schema: { type: string }
+    get:
+      summary: Get an author
+      responses:
+        "200":
+          description: The author
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Author" }
+        "404": { description: Not found }
+    patch:
+      summary: Update an author
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: string, maxLength: 120 }
+                author_type:
+                  type: string
+                  enum: [person, organization, standards-body]
+                url: { type: string, maxLength: 400, description: Blank clears the url }
+                notes: { type: string, maxLength: 240 }
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Author" }
+        "400": { description: A field is blank, too long, or the type is wrong }
+        "404": { description: Not found }
+    delete:
+      summary: Delete an author
+      description: Lists that pointed at this author keep their other fields and lose only the link.
+      responses:
+        "204": { description: Deleted }
+        "404": { description: Not found }
+
+  /v1/dictionary/connectors:
+    get:
+      summary: List dictionary connectors
+      responses:
+        "200":
+          description: Connectors
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/DictionaryConnector" }
+
+  /v1/dictionary/connectors/{connectorId}/lookup:
+    parameters:
+      - in: path
+        name: connectorId
+        required: true
+        schema: { type: string }
+      - in: query
+        name: word
+        required: true
+        schema: { type: string }
+      - in: query
+        name: language
+        required: false
+        schema: { type: string, default: en }
+      - in: query
+        name: system_id
+        required: false
+        schema: { type: string }
+        description: Required when connectorId is personal.
+    get:
+      summary: Look up a word through one dictionary connector
+      responses:
+        "200":
+          description: Zero or more dictionary entries
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/DictionaryEntry" }
+        "400": { description: Missing word, unknown connector, or personal lookup without system_id }
+        "502": { description: The external dictionary source failed }
+
+  /v1/knowledge-based-systems/{systemId}/dictionary/connectors:
+    parameters:
+      - in: path
+        name: systemId
+        required: true
+        schema: { type: string }
+    get:
+      summary: List the dictionary connectors this list uses
+      responses:
+        "200":
+          description: Connector ids
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { type: string }
+        "404": { description: Not found }
+        "409": { description: System does not hold terms }
+    put:
+      summary: Set the dictionary connectors this list uses
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [connectors]
+              properties:
+                connectors:
+                  type: array
+                  items: { type: string }
+                  minItems: 1
+      responses:
+        "200":
+          description: The connector ids now on the list
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { type: string }
+        "400": { description: Empty list or unknown connector }
+        "404": { description: Not found }
+
+  /v1/knowledge-based-systems/{systemId}/dictionary/entries:
+    parameters:
+      - in: path
+        name: systemId
+        required: true
+        schema: { type: string }
+      - in: query
+        name: word
+        required: false
+        schema: { type: string }
+    get:
+      summary: List stored dictionary entries on this list
+      responses:
+        "200":
+          description: Stored entries
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/StoredDictionaryEntry" }
+        "404": { description: Not found }
+
+  /v1/knowledge-based-systems/{systemId}/dictionary/import:
+    parameters:
+      - in: path
+        name: systemId
+        required: true
+        schema: { type: string }
+    post:
+      summary: Import one dictionary definition into the list
+      description: >
+        Looks up the word through the connector, or uses the personal definition
+        text, then creates or updates a term and stores the source reference.
+        New terms land as drafts.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [connector, word]
+              properties:
+                connector: { type: string, example: wiktionary }
+                word: { type: string, maxLength: 120 }
+                language: { type: string, maxLength: 32, default: en }
+                sense_id: { type: string }
+                ordinal: { type: integer, minimum: 1 }
+                definition:
+                  type: string
+                  maxLength: 4000
+                  description: Required when connector is personal.
+                part_of_speech: { type: string }
+      responses:
+        "200":
+          description: The term and the stored dictionary entry
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  term: { $ref: "#/components/schemas/Item" }
+                  entry: { $ref: "#/components/schemas/StoredDictionaryEntry" }
+        "400": { description: A field is blank or invalid }
+        "404": { description: List or sense not found }
+        "502": { description: The external dictionary source failed }
+
 components:
   schemas:
     System:
@@ -837,6 +1097,68 @@ components:
         namespace: { type: [string, "null"], description: Null on a glossary }
         prefix: { type: [string, "null"], description: Null on a glossary }
         archived: { type: boolean, description: True when a person put the list away. Nothing is deleted }
+        origin:
+          type: string
+          enum: [internal, external]
+          description: Whether the list is written inside the project or brought in from outside
+        author_id: { type: [string, "null"] }
+        source_url: { type: [string, "null"] }
+        source_publisher: { type: [string, "null"] }
+        source_reference: { type: [string, "null"] }
+    Author:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+        author_type:
+          type: string
+          enum: [person, organization, standards-body]
+        url: { type: [string, "null"] }
+        notes: { type: string }
+    DictionaryConnector:
+      type: object
+      properties:
+        id: { type: string, example: wiktionary }
+        label: { type: string }
+        license: { type: string, example: CC BY-SA 4.0 }
+        archivable: { type: boolean }
+        available: { type: boolean }
+    DictionaryEntry:
+      type: object
+      properties:
+        word: { type: string }
+        sense:
+          type: object
+          properties:
+            id: { type: string }
+            part_of_speech: { type: [string, "null"] }
+            ordinal: { type: integer }
+        definition: { type: string }
+        source: { $ref: "#/components/schemas/SourceReference" }
+    SourceReference:
+      type: object
+      properties:
+        kind:
+          type: string
+          enum: [url, book, journal, statute, personal]
+        identifier: { type: string }
+        title: { type: string }
+        accessed_at: { type: [string, "null"] }
+        author: { type: [string, "null"] }
+        publisher: { type: [string, "null"] }
+        storage:
+          type: object
+          properties:
+            mode: { type: string, enum: [payload, pointer] }
+            body: { type: string }
+    StoredDictionaryEntry:
+      type: object
+      properties:
+        id: { type: string }
+        system_id: { type: string }
+        connector_id: { type: string }
+        entry: { $ref: "#/components/schemas/DictionaryEntry" }
+        term_id: { type: [string, "null"] }
     SearchHit:
       type: object
       properties:

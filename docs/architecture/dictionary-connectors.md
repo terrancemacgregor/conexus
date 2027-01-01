@@ -19,9 +19,10 @@ Rust code lives under `src/dictionary/`:
 |---|---|
 | `format` | Shared types: `DictionaryEntry`, `Sense`, `SourceReference`, `SourceKind`, `SourceStorage` |
 | `connector` | `DictionaryConnector` trait, `ConnectorInfo`, `CONNECTORS`, `open_connector` |
-| `personal` | Native personal connector for user-authored definitions (first adapter) |
+| `personal` | Native personal connector for user-authored definitions |
+| `wiktionary` | Wiktionary adapter (CC BY-SA 4.0, archivable payloads) |
 
-External adapters (Wiktionary first) will add their own modules beside `personal` and implement the same trait.
+External adapters add their own modules beside `personal` and implement the same trait.
 
 ## Shared format
 
@@ -43,7 +44,7 @@ Every adapter implements `DictionaryConnector`:
 - `id`, `label`, `license` — facts for pickers and attribution
 - `lookup(word, language)` — returns zero or more `DictionaryEntry` values
 
-Built-in id available now: `personal`. Reserved for later: `wiktionary`.
+Built-in ids available now: `personal`, `wiktionary`.
 
 ## First implementation
 
@@ -54,9 +55,12 @@ Built-in id available now: `personal`. Reserved for later: `wiktionary`.
 
 ### Status
 
-- Shared format, trait, and personal connector are scaffolded in `src/dictionary/`.
-- Wiktionary and other external adapters are not implemented yet; `wiktionary` is reserved in `CONNECTORS` with `available: false`.
-- Not yet wired into glossary storage, the HTTP API, or the editor source picker.
+- Shared format, trait, personal connector, and Wiktionary connector are implemented in `src/dictionary/`.
+- Wiktionary parsing is covered by offline fixtures in `src/dictionary/fixtures/`. Live lookups work when the machine can reach Wiktionary.
+- Glossaries store chosen connector ids and imported `DictionaryEntry` rows with `SourceReference` provenance in SQLite (schema version 13).
+- CLI commands: `connectors`, `lookup`, `define`.
+- HTTP routes and OpenAPI cover connector listing, lookup, glossary connector selection, stored entries, and import.
+- The embedded Web Viewer has a Look up a word page with a connector picker, sense inspection, source attribution, and save into the glossary.
 
 ## Quality note
 
@@ -66,4 +70,3 @@ Prefer human-curated sources (Wiktionary, WordNet 3.1, Century Dictionary) over 
 
 - Sense ID stability across sources (deferred — easy fix later).
 - Whether Oxford live-API references are supported as pointer-only sources given their no-cache license terms.
-- How a glossary persists its chosen connector id and imported payloads in SQLite.

@@ -12,10 +12,10 @@ use crate::error::ConexusError;
 use crate::extract;
 use crate::models::{
     NewTerm, PromotionRequest, TermPatch, LIFECYCLE_DRAFT_ID, LIMIT_ALT_LABEL, LIMIT_ALT_LABELS,
-    LIMIT_API_KEY, LIMIT_BASE_URL, LIMIT_CONCEPT_ID, LIMIT_DEFINITION, LIMIT_DESCRIPTION,
-    LIMIT_DOCUMENT, LIMIT_LANGUAGE, LIMIT_LONG_DESCRIPTION, LIMIT_MODEL, LIMIT_NAME,
-    LIMIT_NAMESPACE, LIMIT_NOTATION, LIMIT_PREFIX, LIMIT_USER, LIMIT_WORD,
-    TYPE_SKOS,
+    LIMIT_API_KEY, LIMIT_AUTHOR_NAME, LIMIT_AUTHOR_NOTES, LIMIT_BASE_URL, LIMIT_CONCEPT_ID,
+    LIMIT_DEFINITION, LIMIT_DESCRIPTION, LIMIT_DOCUMENT, LIMIT_LANGUAGE, LIMIT_LONG_DESCRIPTION,
+    LIMIT_MODEL, LIMIT_NAME, LIMIT_NAMESPACE, LIMIT_NOTATION, LIMIT_PREFIX, LIMIT_SOURCE_PUBLISHER,
+    LIMIT_SOURCE_REFERENCE, LIMIT_SOURCE_URL, LIMIT_USER, LIMIT_WORD, TYPE_SKOS,
 };
 use crate::report::{ReportFragment, ReportHeader, REPORTS};
 use crate::store::Conexus;
@@ -31,15 +31,15 @@ pub struct AppState {
 /// as unknown rather than being turned away.
 pub const USER_HEADER: &str = "x-conexus-user";
 
-pub struct Author(pub Option<String>);
+pub struct Caller(pub Option<String>);
 
-impl Author {
+impl Caller {
     pub fn as_deref(&self) -> Option<&str> {
         self.0.as_deref()
     }
 }
 
-impl<S: Send + Sync> FromRequestParts<S> for Author {
+impl<S: Send + Sync> FromRequestParts<S> for Caller {
     type Rejection = std::convert::Infallible;
 
     async fn from_request_parts(parts: &mut Parts, _state: &S) -> Result<Self, Self::Rejection> {
@@ -50,7 +50,7 @@ impl<S: Send + Sync> FromRequestParts<S> for Author {
             .map(str::trim)
             .filter(|value| !value.is_empty())
             .map(|value| value.chars().take(LIMIT_USER).collect());
-        Ok(Author(name))
+        Ok(Caller(name))
     }
 }
 
@@ -89,6 +89,8 @@ impl IntoResponse for ConexusError {
             // We reached the model service and it failed. That is not this
             // server's fault, and a caller should not retry the same way.
             ConexusError::Provider(_) => StatusCode::BAD_GATEWAY,
+            // An external dictionary source failed the same way.
+            ConexusError::DictionarySource(_) => StatusCode::BAD_GATEWAY,
             _ => StatusCode::INTERNAL_SERVER_ERROR,
         };
         let body = serde_json::json!({ "error": self.to_string() });
@@ -108,6 +110,12 @@ pub struct SystemCreate {
     pub glossary_id: Option<String>,
     /// For a taxonomy: one plain sentence that says the grouping rule.
     pub taxonomy_hierarchy_strategy: Option<String>,
+    /// `internal` or `external`. Default internal.
+    pub origin: Option<String>,
+    pub author_id: Option<String>,
+    pub source_url: Option<String>,
+    pub source_publisher: Option<String>,
+    pub source_reference: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -119,6 +127,55 @@ pub struct SystemPatch {
     pub lifecycle_status_id: Option<String>,
     /// Only a taxonomy has one.
     pub taxonomy_hierarchy_strategy: Option<String>,
+    pub origin: Option<String>,
+    /// Blank clears the author link.
+    pub author_id: Option<String>,
+    pub source_url: Option<String>,
+    pub source_publisher: Option<String>,
+    pub source_reference: Option<String>,
+}
+
+#[derive(Deserialize)]
+pub struct AuthorCreate {
+    pub name: String,
+    pub author_type: Option<String>,
+    pub url: Option<String>,
+    pub notes: Option<String>,
+}
+
+#[derive(Deserialize)]
+pub struct AuthorPatch {
+    pub name: Option<String>,
+    pub author_type: Option<String>,
+    pub url: Option<String>,
+    pub notes: Option<String>,
+}
+
+#[derive(Deserialize)]
+pub struct DictionaryLookupQuery {
+    pub word: Option<String>,
+    pub language: Option<String>,
+    /// Needed for the personal connector so it knows which list to read.
+    pub system_id: Option<String>,
+}
+
+#[derive(Deserialize)]
+pub struct GlossaryConnectorsBody {
+    pub connectors: Vec<String>,
+}
+
+#[derive(Deserialize)]
+pub struct DictionaryImportBody {
+    pub connector: String,
+    pub word: String,
+    pub language: Option<String>,
+    /// Sense id from a prior lookup. When set, that one sense is imported.
+    pub sense_id: Option<String>,
+    /// Sense ordinal from a prior lookup. Used when sense_id is left out.
+    pub ordinal: Option<u32>,
+    /// For the personal connector: the definition text to store.
+    pub definition: Option<String>,
+    pub part_of_speech: Option<String>,
 }
 
 /// The body of a new term and of a change to a term are the same shapes the
@@ -504,6 +561,83 @@ pub const ENDPOINTS: &[Endpoint] = &[
         summary: "The whole contract, as OpenAPI.",
         body: "",
     },
+    Endpoint {
+        method: "GET",
+        path: "/v1/authors",
+        group: "Authors",
+        summary: "Every author, name order.",
+        body: "",
+    },
+    Endpoint {
+        method: "POST",
+        path: "/v1/authors",
+        group: "Authors",
+        summary: "Make an author. Body: name, and optional author_type, url, notes.",
+        body: "{\n  \"name\": \"ISO\",\n  \"author_type\": \"standards-body\",\n  \"url\": \"https://www.iso.org/\"\n}",
+    },
+    Endpoint {
+        method: "GET",
+        path: "/v1/authors/{id}",
+        group: "Authors",
+        summary: "One author.",
+        body: "",
+    },
+    Endpoint {
+        method: "PATCH",
+        path: "/v1/authors/{id}",
+        group: "Authors",
+        summary: "Change the name, type, url, or notes of an author.",
+        body: "{\n  \"notes\": \"Publishes terminology standards.\"\n}",
+    },
+    Endpoint {
+        method: "DELETE",
+        path: "/v1/authors/{id}",
+        group: "Authors",
+        summary: "Delete an author. Lists that pointed at it keep their other fields.",
+        body: "",
+    },
+    Endpoint {
+        method: "GET",
+        path: "/v1/dictionary/connectors",
+        group: "Dictionary",
+        summary: "Every dictionary connector, with license and whether it is available.",
+        body: "",
+    },
+    Endpoint {
+        method: "GET",
+        path: "/v1/dictionary/connectors/{id}/lookup?word=tire&language=en",
+        group: "Dictionary",
+        summary: "Look up a word through one connector. Add system_id for the personal connector.",
+        body: "",
+    },
+    Endpoint {
+        method: "GET",
+        path: "/v1/knowledge-based-systems/{id}/dictionary/connectors",
+        group: "Dictionary",
+        summary: "Which dictionary connectors this list uses.",
+        body: "",
+    },
+    Endpoint {
+        method: "PUT",
+        path: "/v1/knowledge-based-systems/{id}/dictionary/connectors",
+        group: "Dictionary",
+        summary: "Set which dictionary connectors this list uses. Body: connectors.",
+        body: "{\n  \"connectors\": [\"personal\", \"wiktionary\"]\n}",
+    },
+    Endpoint {
+        method: "GET",
+        path: "/v1/knowledge-based-systems/{id}/dictionary/entries?word=tire",
+        group: "Dictionary",
+        summary: "Stored dictionary entries on this list. Add word to filter.",
+        body: "",
+    },
+    Endpoint {
+        method: "POST",
+        path: "/v1/knowledge-based-systems/{id}/dictionary/import",
+        group: "Dictionary",
+        summary: "Import one definition into the list. Body: connector, word, and sense_id or ordinal, or definition for personal.",
+        body: "{\n  \"connector\": \"wiktionary\",\n  \"word\": \"tire\",\n  \"language\": \"en\",\n  \"ordinal\": 1\n}",
+    },
 ];
 
 pub fn router(state: AppState) -> Router {
@@ -570,6 +704,29 @@ pub fn router(state: AppState) -> Router {
             "/v1/knowledge-based-systems/{system_id}/restore",
             post(restore_system),
         )
+        // Authors of glossaries, and dictionary connectors for definitions.
+        .route("/v1/authors", get(list_authors).post(create_author))
+        .route(
+            "/v1/authors/{author_id}",
+            get(get_author).patch(patch_author).delete(delete_author),
+        )
+        .route("/v1/dictionary/connectors", get(list_dictionary_connectors))
+        .route(
+            "/v1/dictionary/connectors/{connector_id}/lookup",
+            get(lookup_dictionary_connector),
+        )
+        .route(
+            "/v1/knowledge-based-systems/{system_id}/dictionary/connectors",
+            get(list_system_dictionary_connectors).put(put_system_dictionary_connectors),
+        )
+        .route(
+            "/v1/knowledge-based-systems/{system_id}/dictionary/entries",
+            get(list_system_dictionary_entries),
+        )
+        .route(
+            "/v1/knowledge-based-systems/{system_id}/dictionary/import",
+            post(import_dictionary_entry),
+        )
         // Tools. The extract tool reads a document and says what it defines.
         // Its setup lives on this machine and never leaves it.
         .route("/v1/tools", get(list_tools))
@@ -604,6 +761,7 @@ pub fn router(state: AppState) -> Router {
         .route("/tools", get(editor))
         .route("/tools/{tool}", get(editor))
         .route("/k/{system_id}/import", get(editor))
+        .route("/k/{system_id}/dictionary", get(editor))
         // The first names for the documentation. Kept so old links work.
         .route("/help", get(editor))
         .route("/api", get(editor))
@@ -624,6 +782,7 @@ pub fn router(state: AppState) -> Router {
             .route(&format!("/{kind}/{{system_id}}/terms/{{term_id}}"), get(editor))
             .route(&format!("/{kind}/{{system_id}}/about"), get(editor))
             .route(&format!("/{kind}/{{system_id}}/import"), get(editor))
+            .route(&format!("/{kind}/{{system_id}}/dictionary"), get(editor))
             .route(&format!("/{kind}/{{system_id}}/reports/{{report_id}}"), get(editor));
     }
     router.with_state(state)
@@ -687,6 +846,11 @@ async fn limits() -> impl IntoResponse {
         "base_url": LIMIT_BASE_URL,
         "model": LIMIT_MODEL,
         "api_key": LIMIT_API_KEY,
+        "author_name": LIMIT_AUTHOR_NAME,
+        "author_notes": LIMIT_AUTHOR_NOTES,
+        "source_url": LIMIT_SOURCE_URL,
+        "source_publisher": LIMIT_SOURCE_PUBLISHER,
+        "source_reference": LIMIT_SOURCE_REFERENCE,
     }))
 }
 
@@ -768,7 +932,7 @@ async fn list_systems(State(state): State<AppState>) -> Result<impl IntoResponse
 
 async fn create_system(
     State(state): State<AppState>,
-    author: Author,
+    caller: Caller,
     Json(body): Json<SystemCreate>,
 ) -> Result<impl IntoResponse, ConexusError> {
     let db = state.db.lock().expect("db lock");
@@ -781,11 +945,11 @@ async fn create_system(
             body.lifecycle_status_id
                 .as_deref()
                 .unwrap_or(LIFECYCLE_DRAFT_ID),
-            author.as_deref(),
+            caller.as_deref(),
         )?;
         return Ok((StatusCode::CREATED, Json(system)));
     }
-    let system = db.create_system(
+    let mut system = db.create_system(
         &body.name,
         body.description.as_deref().unwrap_or(""),
         &body.system_type,
@@ -793,8 +957,29 @@ async fn create_system(
         body.lifecycle_status_id
             .as_deref()
             .unwrap_or(LIFECYCLE_DRAFT_ID),
-        author.as_deref(),
+        caller.as_deref(),
     )?;
+    if body.origin.is_some()
+        || body.author_id.is_some()
+        || body.source_url.is_some()
+        || body.source_publisher.is_some()
+        || body.source_reference.is_some()
+    {
+        system = db.update_system_details(
+            &system.id,
+            None,
+            None,
+            None,
+            None,
+            None,
+            body.origin.as_deref(),
+            body.author_id.as_deref(),
+            body.source_url.as_deref(),
+            body.source_publisher.as_deref(),
+            body.source_reference.as_deref(),
+            caller.as_deref(),
+        )?;
+    }
     Ok((StatusCode::CREATED, Json(system)))
 }
 
@@ -809,21 +994,26 @@ async fn get_system(
 async fn patch_system(
     State(state): State<AppState>,
     Path(system_id): Path<String>,
-    author: Author,
+    caller: Caller,
     Json(body): Json<SystemPatch>,
 ) -> Result<impl IntoResponse, ConexusError> {
     let db = state.db.lock().expect("db lock");
     if let Some(strategy) = body.taxonomy_hierarchy_strategy.as_deref() {
-        db.set_hierarchy_strategy(&system_id, strategy, author.as_deref())?;
+        db.set_hierarchy_strategy(&system_id, strategy, caller.as_deref())?;
     }
-    Ok(Json(db.update_system(
+    Ok(Json(db.update_system_details(
         &system_id,
         body.name.as_deref(),
         body.description.as_deref(),
         body.long_description.as_deref(),
         body.supported_language.as_deref(),
         body.lifecycle_status_id.as_deref(),
-        author.as_deref(),
+        body.origin.as_deref(),
+        body.author_id.as_deref(),
+        body.source_url.as_deref(),
+        body.source_publisher.as_deref(),
+        body.source_reference.as_deref(),
+        caller.as_deref(),
     )?))
 }
 
@@ -859,11 +1049,11 @@ async fn search_items(
 async fn create_item(
     State(state): State<AppState>,
     Path(system_id): Path<String>,
-    author: Author,
+    caller: Caller,
     Json(body): Json<ItemCreate>,
 ) -> Result<impl IntoResponse, ConexusError> {
     let db = state.db.lock().expect("db lock");
-    let term = db.create_term_with(&system_id, &body, author.as_deref())?;
+    let term = db.create_term_with(&system_id, &body, caller.as_deref())?;
     Ok((StatusCode::CREATED, Json(term)))
 }
 
@@ -878,7 +1068,7 @@ async fn get_item(
 async fn patch_item(
     State(state): State<AppState>,
     Path((system_id, item_id)): Path<(String, String)>,
-    author: Author,
+    caller: Caller,
     Json(body): Json<ItemPatch>,
 ) -> Result<impl IntoResponse, ConexusError> {
     let db = state.db.lock().expect("db lock");
@@ -886,17 +1076,17 @@ async fn patch_item(
         &system_id,
         &item_id,
         &body,
-        author.as_deref(),
+        caller.as_deref(),
     )?))
 }
 
 async fn delete_item(
     State(state): State<AppState>,
     Path((system_id, item_id)): Path<(String, String)>,
-    author: Author,
+    caller: Caller,
 ) -> Result<impl IntoResponse, ConexusError> {
     let db = state.db.lock().expect("db lock");
-    db.delete_term(&system_id, &item_id, author.as_deref())?;
+    db.delete_term(&system_id, &item_id, caller.as_deref())?;
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -911,7 +1101,7 @@ async fn delete_item(
 async fn promote_system(
     State(state): State<AppState>,
     Path(system_id): Path<String>,
-    author: Author,
+    caller: Caller,
     Json(body): Json<PromoteBody>,
 ) -> Result<Response, ConexusError> {
     let db = state.db.lock().expect("db lock");
@@ -932,7 +1122,7 @@ async fn promote_system(
     if body.dry_run {
         return Ok(Json(db.preview_promotion(&system_id, &request)?).into_response());
     }
-    let system = db.promote_to_skos(&system_id, &request, author.as_deref())?;
+    let system = db.promote_to_skos(&system_id, &request, caller.as_deref())?;
     Ok(Json(system).into_response())
 }
 
@@ -941,20 +1131,20 @@ async fn promote_system(
 async fn archive_system(
     State(state): State<AppState>,
     Path(system_id): Path<String>,
-    author: Author,
+    caller: Caller,
 ) -> Result<Json<crate::models::KnowledgeBasedSystem>, ConexusError> {
     let db = state.db.lock().expect("db lock");
-    Ok(Json(db.set_system_archived(&system_id, true, author.as_deref())?))
+    Ok(Json(db.set_system_archived(&system_id, true, caller.as_deref())?))
 }
 
 /// Bring an archived list back.
 async fn restore_system(
     State(state): State<AppState>,
     Path(system_id): Path<String>,
-    author: Author,
+    caller: Caller,
 ) -> Result<Json<crate::models::KnowledgeBasedSystem>, ConexusError> {
     let db = state.db.lock().expect("db lock");
-    Ok(Json(db.set_system_archived(&system_id, false, author.as_deref())?))
+    Ok(Json(db.set_system_archived(&system_id, false, caller.as_deref())?))
 }
 
 /// A SKOS list as a file. Turtle is the one format, and it is
@@ -1172,7 +1362,7 @@ async fn run_extract(
 async fn import_terms(
     State(state): State<AppState>,
     Path(system_id): Path<String>,
-    author: Author,
+    caller: Caller,
     Json(body): Json<ImportBody>,
 ) -> Result<impl IntoResponse, ConexusError> {
     let db = state.db.lock().expect("db lock");
@@ -1189,7 +1379,7 @@ async fn import_terms(
                     None,
                     Some(&term.definition),
                     None,
-                    author.as_deref(),
+                    caller.as_deref(),
                 )
                 .map(|_| false),
             None => db
@@ -1198,7 +1388,7 @@ async fn import_terms(
                     &term.word,
                     &term.definition,
                     LIFECYCLE_DRAFT_ID,
-                    author.as_deref(),
+                    caller.as_deref(),
                 )
                 .map(|_| true),
         };
@@ -1230,10 +1420,207 @@ async fn list_versions(
 async fn restore_object(
     State(state): State<AppState>,
     Path(object_id): Path<String>,
-    author: Author,
+    caller: Caller,
     Json(body): Json<RestoreBody>,
 ) -> Result<impl IntoResponse, ConexusError> {
     let db = state.db.lock().expect("db lock");
-    db.restore_version(&object_id, body.version_number, author.as_deref())?;
+    db.restore_version(&object_id, body.version_number, caller.as_deref())?;
     Ok(StatusCode::NO_CONTENT)
+}
+
+/* ---------- authors ---------- */
+
+async fn list_authors(State(state): State<AppState>) -> Result<impl IntoResponse, ConexusError> {
+    let db = state.db.lock().expect("db lock");
+    Ok(Json(db.list_authors()?))
+}
+
+async fn create_author(
+    State(state): State<AppState>,
+    caller: Caller,
+    Json(body): Json<AuthorCreate>,
+) -> Result<impl IntoResponse, ConexusError> {
+    let db = state.db.lock().expect("db lock");
+    let author = db.create_author(
+        &body.name,
+        body.author_type.as_deref().unwrap_or(crate::models::AUTHOR_PERSON),
+        body.url.as_deref(),
+        body.notes.as_deref().unwrap_or(""),
+        caller.as_deref(),
+    )?;
+    Ok((StatusCode::CREATED, Json(author)))
+}
+
+async fn get_author(
+    State(state): State<AppState>,
+    Path(author_id): Path<String>,
+) -> Result<impl IntoResponse, ConexusError> {
+    let db = state.db.lock().expect("db lock");
+    Ok(Json(db.get_author(&author_id)?))
+}
+
+async fn patch_author(
+    State(state): State<AppState>,
+    Path(author_id): Path<String>,
+    caller: Caller,
+    Json(body): Json<AuthorPatch>,
+) -> Result<impl IntoResponse, ConexusError> {
+    let db = state.db.lock().expect("db lock");
+    Ok(Json(db.update_author(
+        &author_id,
+        body.name.as_deref(),
+        body.author_type.as_deref(),
+        body.url.as_deref(),
+        body.notes.as_deref(),
+        caller.as_deref(),
+    )?))
+}
+
+async fn delete_author(
+    State(state): State<AppState>,
+    Path(author_id): Path<String>,
+) -> Result<impl IntoResponse, ConexusError> {
+    let db = state.db.lock().expect("db lock");
+    db.delete_author(&author_id)?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/* ---------- dictionary connectors ---------- */
+
+async fn list_dictionary_connectors() -> impl IntoResponse {
+    let connectors: Vec<_> = crate::dictionary::CONNECTORS
+        .iter()
+        .map(|info| {
+            serde_json::json!({
+                "id": info.id,
+                "label": info.label,
+                "license": info.license,
+                "archivable": info.archivable,
+                "available": info.available,
+            })
+        })
+        .collect();
+    Json(connectors)
+}
+
+async fn lookup_dictionary_connector(
+    State(state): State<AppState>,
+    Path(connector_id): Path<String>,
+    Query(query): Query<DictionaryLookupQuery>,
+) -> Result<impl IntoResponse, ConexusError> {
+    let word = query
+        .word
+        .as_deref()
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .ok_or(ConexusError::Blank("word"))?
+        .to_string();
+    let language = query
+        .language
+        .as_deref()
+        .unwrap_or("en")
+        .to_string();
+    let entries = if connector_id == crate::dictionary::CONNECTOR_PERSONAL {
+        let db = state.db.lock().expect("db lock");
+        db.lookup_dictionary(query.system_id.as_deref(), &connector_id, &word, &language)?
+    } else {
+        // Do not hold the database lock while the connector talks to the network.
+        let connector_id = connector_id.clone();
+        tokio::task::spawn_blocking(move || {
+            let connector = crate::dictionary::open_connector(&connector_id)?;
+            connector.lookup(&word, &language)
+        })
+        .await
+        .map_err(|err| ConexusError::DictionarySource(err.to_string()))??
+    };
+    Ok(Json(entries))
+}
+
+async fn list_system_dictionary_connectors(
+    State(state): State<AppState>,
+    Path(system_id): Path<String>,
+) -> Result<impl IntoResponse, ConexusError> {
+    let db = state.db.lock().expect("db lock");
+    Ok(Json(db.list_glossary_connectors(&system_id)?))
+}
+
+async fn put_system_dictionary_connectors(
+    State(state): State<AppState>,
+    Path(system_id): Path<String>,
+    Json(body): Json<GlossaryConnectorsBody>,
+) -> Result<impl IntoResponse, ConexusError> {
+    let db = state.db.lock().expect("db lock");
+    Ok(Json(db.set_glossary_connectors(&system_id, &body.connectors)?))
+}
+
+async fn list_system_dictionary_entries(
+    State(state): State<AppState>,
+    Path(system_id): Path<String>,
+    Query(query): Query<DictionaryLookupQuery>,
+) -> Result<impl IntoResponse, ConexusError> {
+    let db = state.db.lock().expect("db lock");
+    Ok(Json(db.list_dictionary_entries(
+        &system_id,
+        query.word.as_deref(),
+    )?))
+}
+
+async fn import_dictionary_entry(
+    State(state): State<AppState>,
+    Path(system_id): Path<String>,
+    caller: Caller,
+    Json(body): Json<DictionaryImportBody>,
+) -> Result<impl IntoResponse, ConexusError> {
+    let language = body.language.as_deref().unwrap_or("en").to_string();
+    let (term, stored) = if body.connector == crate::dictionary::CONNECTOR_PERSONAL {
+        let definition = body
+            .definition
+            .as_deref()
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+            .ok_or(ConexusError::Blank("definition"))?
+            .to_string();
+        let db = state.db.lock().expect("db lock");
+        db.add_personal_definition(
+            &system_id,
+            &body.word,
+            &definition,
+            body.part_of_speech.as_deref(),
+            body.ordinal.unwrap_or(1),
+            caller.as_deref(),
+        )?
+    } else {
+        let connector_id = body.connector.clone();
+        let word = body.word.clone();
+        let entries = tokio::task::spawn_blocking(move || {
+            let connector = crate::dictionary::open_connector(&connector_id)?;
+            connector.lookup(&word, &language)
+        })
+        .await
+        .map_err(|err| ConexusError::DictionarySource(err.to_string()))??;
+        let entry = if let Some(sense_id) = body
+            .sense_id
+            .as_deref()
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+        {
+            entries
+                .into_iter()
+                .find(|entry| entry.sense.id == sense_id)
+                .ok_or(ConexusError::NotFound)?
+        } else if let Some(ordinal) = body.ordinal {
+            entries
+                .into_iter()
+                .find(|entry| entry.sense.ordinal == ordinal)
+                .ok_or(ConexusError::NotFound)?
+        } else {
+            entries.into_iter().next().ok_or(ConexusError::NotFound)?
+        };
+        let db = state.db.lock().expect("db lock");
+        db.import_dictionary_entry(&system_id, &body.connector, &entry, caller.as_deref())?
+    };
+    Ok(Json(serde_json::json!({
+        "term": term,
+        "entry": stored,
+    })))
 }

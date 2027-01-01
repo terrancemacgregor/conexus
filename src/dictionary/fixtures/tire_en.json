@@ -1,0 +1,43 @@
+{
+  "en": [
+    {
+      "partOfSpeech": "Verb",
+      "language": "English",
+      "definitions": [
+        {
+          "definition": "<span class=\"usage-label-sense\" about=\"#mwt25\" typeof=\"mw:Transclusion\"></span> To become <a rel=\"mw:WikiLink\" href=\"/wiki/sleepy\" title=\"sleepy\">sleepy</a> or <a rel=\"mw:WikiLink\" href=\"/wiki/weary\" title=\"weary\">weary</a>."
+        },
+        {
+          "definition": "<span class=\"usage-label-sense\" about=\"#mwt27\" typeof=\"mw:Transclusion\"></span> To make <a rel=\"mw:WikiLink\" href=\"/wiki/sleepy\" title=\"sleepy\">sleepy</a> or <a rel=\"mw:WikiLink\" href=\"/wiki/weary\" title=\"weary\">weary</a>."
+        },
+        {
+          "definition": "<span class=\"usage-label-sense\" about=\"#mwt29\" typeof=\"mw:Transclusion\"></span> To become <a rel=\"mw:WikiLink\" href=\"/wiki/bored\" title=\"bored\">bored</a> or <a rel=\"mw:WikiLink\" href=\"/wiki/impatient\" title=\"impatient\">impatient</a> (with)."
+        }
+      ]
+    },
+    {
+      "partOfSpeech": "Noun",
+      "language": "English",
+      "definitions": [
+        {
+          "definition": "<span class=\"form-of-definition use-with-mention\"><a rel=\"mw:WikiLink/Interwiki\" href=\"https://en.wikipedia.org/wiki/American%20English\" title=\"w:American English\" class=\"extiw\">US</a> and <a rel=\"mw:WikiLink/Interwiki\" href=\"https://en.wikipedia.org/wiki/Canadian%20English\" title=\"w:Canadian English\" class=\"extiw\">Canada</a><link rel=\"mw:PageProp/Category\" href=\"./Category:American_English#TIRE\"><link rel=\"mw:PageProp/Category\" href=\"./Category:Canadian_English#TIRE\"> spelling of <span class=\"form-of-definition-link\"><i class=\"Latn mention\" lang=\"en\"><a rel=\"mw:WikiLink\" href=\"/wiki/tyre#Etymology_1\" title=\"tyre\">tyre</a></i><link rel=\"mw:PageProp/Category\" href=\"./Category:English_links_with_manual_fragments#TIRE\"></span></span>: The rubber covering on a wheel."
+        },
+        {
+          "definition": "<span class=\"form-of-definition use-with-mention\"><a rel=\"mw:WikiLink/Interwiki\" href=\"https://en.wikipedia.org/wiki/American%20English\" title=\"w:American English\" class=\"extiw\">US</a><link rel=\"mw:PageProp/Category\" href=\"./Category:American_English#TIRE\"> spelling of <span class=\"form-of-definition-link\"><i class=\"Latn mention\" lang=\"en\"><a rel=\"mw:WikiLink\" href=\"/wiki/tyre#Etymology_1\" title=\"tyre\">tyre</a></i><link rel=\"mw:PageProp/Category\" href=\"./Category:English_links_with_manual_fragments#TIRE\"></span></span>: The metal rim of a wheel, especially that of a <a rel=\"mw:WikiLink\" href=\"/wiki/railroad\" title=\"railroad\">railroad</a> <a rel=\"mw:WikiLink\" href=\"/wiki/locomotive\" title=\"locomotive\">locomotive</a>."
+        },
+        {
+          "definition": "A child's <a rel=\"mw:WikiLink\" href=\"/wiki/apron\" title=\"apron\">apron</a> covering the upper part of the body, and tied with tape or cord; a <a rel=\"mw:WikiLink\" href=\"/wiki/pinafore\" title=\"pinafore\">pinafore</a>. Also <i class=\"Latn mention\" lang=\"en\"><a rel=\"mw:WikiLink\" href=\"/wiki/tier#English\" title=\"tier\">tier</a></i>."
+        }
+      ]
+    },
+    {
+      "partOfSpeech": "Verb",
+      "language": "English",
+      "definitions": [
+        {
+          "definition": "<span class=\"usage-label-sense\"></span> To <a rel=\"mw:WikiLink\" href=\"/wiki/dress\" title=\"dress\">dress</a> or <a rel=\"mw:WikiLink\" href=\"/wiki/adorn\" title=\"adorn\">adorn</a>."
+        }
+      ]
+    }
+  ]
+}

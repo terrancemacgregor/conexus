@@ -1,11 +1,11 @@
 //! The adapter trait every dictionary source implements.
 //!
-//! Core code talks to `DictionaryConnector`. The personal connector is the
-//! first implementation. Wiktionary and other external datasets plug in later
-//! by implementing the same trait and mapping into the shared format.
+//! Core code talks to `DictionaryConnector`. The personal connector and the
+//! Wiktionary connector both implement it and map into the shared format.
 
 use crate::dictionary::format::{DictionaryEntry, CONNECTOR_PERSONAL, CONNECTOR_WIKTIONARY};
 use crate::dictionary::personal::PersonalConnector;
+use crate::dictionary::wiktionary::WiktionaryConnector;
 use crate::error::{ConexusError, Result};
 
 /// Static facts about a connector, for menus and docs. The list is only here
@@ -38,7 +38,7 @@ pub const CONNECTORS: &[ConnectorInfo] = &[
         label: "Wiktionary",
         license: "CC BY-SA 4.0",
         archivable: true,
-        available: false,
+        available: true,
     },
 ];
 
@@ -66,10 +66,7 @@ pub trait DictionaryConnector: Send + Sync {
 pub fn open_connector(id: &str) -> Result<Box<dyn DictionaryConnector>> {
     match id {
         CONNECTOR_PERSONAL => Ok(Box::new(PersonalConnector::new())),
-        CONNECTOR_WIKTIONARY => Err(ConexusError::Invalid(
-            "dictionary connector",
-            "wiktionary is reserved for a later adapter; use `personal` for now".into(),
-        )),
+        CONNECTOR_WIKTIONARY => Ok(Box::new(WiktionaryConnector::new())),
         other => Err(ConexusError::Invalid(
             "dictionary connector",
             format!("unknown connector `{other}`"),
@@ -82,14 +79,15 @@ mod tests {
     use super::*;
 
     #[test]
-    fn personal_is_available_and_wiktionary_is_reserved() {
+    fn personal_and_wiktionary_are_available() {
         let personal = connector_by_id(CONNECTOR_PERSONAL).unwrap();
         assert!(personal.available);
         assert!(personal.archivable);
 
         let wiktionary = connector_by_id(CONNECTOR_WIKTIONARY).unwrap();
-        assert!(!wiktionary.available);
+        assert!(wiktionary.available);
         assert_eq!(wiktionary.license, "CC BY-SA 4.0");
+        assert!(wiktionary.archivable);
     }
 
     #[test]
@@ -101,12 +99,11 @@ mod tests {
     }
 
     #[test]
-    fn open_wiktionary_is_refused_until_adapter_exists() {
-        match open_connector(CONNECTOR_WIKTIONARY) {
-            Err(ConexusError::Invalid("dictionary connector", _)) => {}
-            Ok(_) => panic!("expected reserved-connector error"),
-            Err(_) => panic!("expected Invalid for reserved connector"),
-        }
+    fn open_wiktionary_connector() {
+        let connector = open_connector(CONNECTOR_WIKTIONARY).unwrap();
+        assert_eq!(connector.id(), CONNECTOR_WIKTIONARY);
+        assert_eq!(connector.label(), "Wiktionary");
+        assert_eq!(connector.license(), "CC BY-SA 4.0");
     }
 
     #[test]

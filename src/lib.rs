@@ -14,16 +14,17 @@ pub mod vocabulary;
 
 pub use dictionary::{
     connector_by_id, open_connector, ConnectorInfo, DictionaryConnector, DictionaryEntry,
-    PersonalConnector, Sense, SourceKind, SourceReference, SourceStorage, CONNECTORS,
-    CONNECTOR_PERSONAL, CONNECTOR_WIKTIONARY,
+    PersonalConnector, Sense, SourceKind, SourceReference, SourceStorage, WiktionaryConnector,
+    CONNECTORS, CONNECTOR_PERSONAL, CONNECTOR_WIKTIONARY,
 };
 pub use error::{ConexusError, Result};
 pub use extract::{Candidate, ProviderConfig, PROVIDERS};
 pub use models::{
-    KnowledgeBasedSystem, LifecycleStatus, NewTerm, PromotionPreview, PromotionProblem,
-    PromotionRequest, ProposedConcept, SearchHit, Term, TermPatch, TestData, VersionRow,
-    LIFECYCLE_DEPRECATION_ID, LIFECYCLE_DRAFT_ID, LIFECYCLE_PUBLISHED_ID,
-    TYPE_SKOS, TYPE_GLOSSARY,
+    Author, KnowledgeBasedSystem, LifecycleStatus, NewTerm, PromotionPreview, PromotionProblem,
+    PromotionRequest, ProposedConcept, SearchHit, StoredDictionaryEntry, Term, TermPatch,
+    TestData, VersionRow, AUTHOR_ORGANIZATION, AUTHOR_PERSON, AUTHOR_STANDARDS_BODY,
+    LIFECYCLE_DEPRECATION_ID, LIFECYCLE_DRAFT_ID, LIFECYCLE_PUBLISHED_ID, ORIGIN_EXTERNAL,
+    ORIGIN_INTERNAL, TYPE_GLOSSARY, TYPE_SKOS,
 };
 pub use report::{ReportFragment, ReportHeader, ReportInfo, ReportOutput, ReportScope, REPORTS};
 pub use store::{default_db_path, Conexus};
@@ -44,7 +45,7 @@ mod tests {
     #[test]
     fn creates_database_and_schema() {
         let (conexus, _dir) = open_temp();
-        assert_eq!(conexus.schema_version().unwrap(), 12);
+        assert_eq!(conexus.schema_version().unwrap(), 13);
         let statuses = conexus.list_lifecycle_statuses().unwrap();
         let names: Vec<_> = statuses
             .iter()
@@ -198,7 +199,7 @@ mod tests {
         let conexus = Conexus::open_path(&path).unwrap();
         conexus.seed_lookups().unwrap();
         assert!(path.exists());
-        assert_eq!(conexus.schema_version().unwrap(), 12);
+        assert_eq!(conexus.schema_version().unwrap(), 13);
     }
 
     /// An archived list is not deleted. It keeps its terms, and a restore
@@ -256,6 +257,14 @@ DROP TABLE taxonomy_parent;
 DROP TABLE strategy_choice;
 ALTER TABLE knowledge_based_system DROP COLUMN glossary_id;
 ALTER TABLE knowledge_based_system DROP COLUMN taxonomy_hierarchy_strategy;
+DROP TABLE IF EXISTS dictionary_entry;
+DROP TABLE IF EXISTS glossary_connector;
+DROP TABLE IF EXISTS author;
+ALTER TABLE knowledge_based_system DROP COLUMN origin;
+ALTER TABLE knowledge_based_system DROP COLUMN author_id;
+ALTER TABLE knowledge_based_system DROP COLUMN source_url;
+ALTER TABLE knowledge_based_system DROP COLUMN source_publisher;
+ALTER TABLE knowledge_based_system DROP COLUMN source_reference;
 DELETE FROM schema_migrations WHERE version >= 7;
 "#,
                 )
@@ -263,7 +272,7 @@ DELETE FROM schema_migrations WHERE version >= 7;
             system.id
         };
         let conexus = Conexus::open_path(&path).unwrap();
-        assert_eq!(conexus.schema_version().unwrap(), 12);
+        assert_eq!(conexus.schema_version().unwrap(), 13);
         assert_eq!(conexus.get_system(&id).unwrap().system_type, TYPE_GLOSSARY);
         let versions = conexus.list_versions(&id).unwrap();
         assert!(!versions.is_empty());
@@ -306,6 +315,14 @@ DROP TABLE taxonomy_parent;
 DROP TABLE strategy_choice;
 ALTER TABLE knowledge_based_system DROP COLUMN glossary_id;
 ALTER TABLE knowledge_based_system DROP COLUMN taxonomy_hierarchy_strategy;
+DROP TABLE IF EXISTS dictionary_entry;
+DROP TABLE IF EXISTS glossary_connector;
+DROP TABLE IF EXISTS author;
+ALTER TABLE knowledge_based_system DROP COLUMN origin;
+ALTER TABLE knowledge_based_system DROP COLUMN author_id;
+ALTER TABLE knowledge_based_system DROP COLUMN source_url;
+ALTER TABLE knowledge_based_system DROP COLUMN source_publisher;
+ALTER TABLE knowledge_based_system DROP COLUMN source_reference;
 DELETE FROM schema_migrations WHERE version >= 9;
 "#,
                 )
@@ -313,7 +330,7 @@ DELETE FROM schema_migrations WHERE version >= 9;
             system.id
         };
         let conexus = Conexus::open_path(&path).unwrap();
-        assert_eq!(conexus.schema_version().unwrap(), 12);
+        assert_eq!(conexus.schema_version().unwrap(), 13);
         assert_eq!(conexus.get_system(&id).unwrap().system_type, TYPE_SKOS);
         let versions = conexus.list_versions(&id).unwrap();
         assert!(versions.iter().all(|v| !v.state_json.contains("controlled-vocabulary")));
@@ -520,6 +537,14 @@ DROP TABLE taxonomy_parent;
 DROP TABLE strategy_choice;
 ALTER TABLE knowledge_based_system DROP COLUMN glossary_id;
 ALTER TABLE knowledge_based_system DROP COLUMN taxonomy_hierarchy_strategy;
+DROP TABLE IF EXISTS dictionary_entry;
+DROP TABLE IF EXISTS glossary_connector;
+DROP TABLE IF EXISTS author;
+ALTER TABLE knowledge_based_system DROP COLUMN origin;
+ALTER TABLE knowledge_based_system DROP COLUMN author_id;
+ALTER TABLE knowledge_based_system DROP COLUMN source_url;
+ALTER TABLE knowledge_based_system DROP COLUMN source_publisher;
+ALTER TABLE knowledge_based_system DROP COLUMN source_reference;
 DELETE FROM schema_migrations WHERE version >= 11;
 "#,
                     car.id, engine.id
@@ -528,7 +553,7 @@ DELETE FROM schema_migrations WHERE version >= 11;
             (system.id, car.id, engine.id)
         };
         let conexus = Conexus::open_path(&path).unwrap();
-        assert_eq!(conexus.schema_version().unwrap(), 12);
+        assert_eq!(conexus.schema_version().unwrap(), 13);
         assert_eq!(conexus.get_system(&id).unwrap().system_type, TYPE_GLOSSARY);
         assert_eq!(conexus.get_term(&id, &engine).unwrap().parent_id, None);
         let taxonomies = conexus.taxonomies_of(&id).unwrap();
@@ -642,5 +667,74 @@ DELETE FROM schema_migrations WHERE version >= 11;
             .unwrap();
         assert!(overview.contains("glossary"));
         assert!(overview.contains("Test terms"));
+    }
+
+    #[test]
+    fn authors_and_glossary_origin_round_trip() {
+        let (conexus, _dir) = open_temp();
+        let author = conexus
+            .create_author(
+                "ISO",
+                AUTHOR_STANDARDS_BODY,
+                Some("https://www.iso.org/"),
+                "Standards body",
+                Some("tester"),
+            )
+            .unwrap();
+        assert_eq!(author.author_type, AUTHOR_STANDARDS_BODY);
+        let system = conexus
+            .create_system("External words", "", TYPE_GLOSSARY, "en", LIFECYCLE_DRAFT_ID, None)
+            .unwrap();
+        assert_eq!(system.origin, ORIGIN_INTERNAL);
+        let updated = conexus
+            .update_system_details(
+                &system.id,
+                None,
+                None,
+                None,
+                None,
+                None,
+                Some(ORIGIN_EXTERNAL),
+                Some(&author.id),
+                Some("https://example.com/words"),
+                Some("Example Press"),
+                Some("Example glossary, 2026"),
+                Some("tester"),
+            )
+            .unwrap();
+        assert_eq!(updated.origin, ORIGIN_EXTERNAL);
+        assert_eq!(updated.author_id.as_deref(), Some(author.id.as_str()));
+        assert_eq!(updated.source_publisher.as_deref(), Some("Example Press"));
+        assert_eq!(
+            conexus.list_glossary_connectors(&system.id).unwrap(),
+            vec![CONNECTOR_PERSONAL.to_string()]
+        );
+    }
+
+    #[test]
+    fn personal_dictionary_import_stores_provenance() {
+        let (conexus, _dir) = open_temp();
+        let system = conexus
+            .create_system("Parts", "", TYPE_GLOSSARY, "en", LIFECYCLE_DRAFT_ID, None)
+            .unwrap();
+        let (term, stored) = conexus
+            .add_personal_definition(
+                &system.id,
+                "Tire",
+                "The rubber covering on a wheel.",
+                Some("noun"),
+                1,
+                Some("tester"),
+            )
+            .unwrap();
+        assert_eq!(term.word, "Tire");
+        assert_eq!(stored.connector_id, CONNECTOR_PERSONAL);
+        assert_eq!(stored.term_id.as_deref(), Some(term.id.as_str()));
+        assert_eq!(stored.entry.source.kind, SourceKind::Personal);
+        let found = conexus
+            .lookup_dictionary(Some(&system.id), CONNECTOR_PERSONAL, "tire", "en")
+            .unwrap();
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].definition, "The rubber covering on a wheel.");
     }
 }

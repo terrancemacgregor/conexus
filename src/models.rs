@@ -50,6 +50,19 @@ pub fn holds_terms(system_type: &str) -> bool {
 
 pub const OBJECT_KNOWLEDGE_BASED_SYSTEM: &str = "knowledge-based-system";
 pub const OBJECT_TERM: &str = "term";
+pub const OBJECT_AUTHOR: &str = "author";
+
+/// A glossary written and owned inside this project.
+pub const ORIGIN_INTERNAL: &str = "internal";
+/// A glossary brought in from outside this project.
+pub const ORIGIN_EXTERNAL: &str = "external";
+
+/// An author who is one person.
+pub const AUTHOR_PERSON: &str = "person";
+/// An author that is an organization.
+pub const AUTHOR_ORGANIZATION: &str = "organization";
+/// An author that is a standards body.
+pub const AUTHOR_STANDARDS_BODY: &str = "standards-body";
 
 pub const LIFECYCLE_DRAFT_ID: &str = "00000000-0000-4000-8000-000000000001";
 pub const LIFECYCLE_PUBLISHED_ID: &str = "00000000-0000-4000-8000-000000000002";
@@ -94,6 +107,13 @@ pub const LIMIT_DOCUMENT: usize = 400_000;
 pub const LIMIT_BASE_URL: usize = 400;
 pub const LIMIT_MODEL: usize = 120;
 pub const LIMIT_API_KEY: usize = 400;
+/// The name of an author, and a short note about that author.
+pub const LIMIT_AUTHOR_NAME: usize = 120;
+pub const LIMIT_AUTHOR_NOTES: usize = 240;
+/// A source URL or citation string on a glossary.
+pub const LIMIT_SOURCE_URL: usize = 400;
+pub const LIMIT_SOURCE_PUBLISHER: usize = 120;
+pub const LIMIT_SOURCE_REFERENCE: usize = 400;
 
 pub const LIFECYCLE_DRAFT: &str = "draft";
 pub const LIFECYCLE_PUBLISHED: &str = "published";
@@ -162,6 +182,42 @@ pub struct KnowledgeBasedSystem {
     /// Only a taxonomy has one.
     #[serde(default)]
     pub taxonomy_hierarchy_strategy: Option<String>,
+    /// Whether this list is written inside the project (`internal`) or brought
+    /// in from outside (`external`). Older rows read back as internal.
+    #[serde(default = "default_origin")]
+    pub origin: String,
+    /// Who wrote or published this list, when that is known. Points at an
+    /// author row.
+    #[serde(default)]
+    pub author_id: Option<String>,
+    /// A link to the upstream source of an external glossary.
+    #[serde(default)]
+    pub source_url: Option<String>,
+    /// The publisher named on an external source.
+    #[serde(default)]
+    pub source_publisher: Option<String>,
+    /// A citation or other reference for the source of an external glossary.
+    #[serde(default)]
+    pub source_reference: Option<String>,
+}
+
+fn default_origin() -> String {
+    ORIGIN_INTERNAL.to_string()
+}
+
+/// A person, organization, or standards body that authors a glossary.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Author {
+    pub id: String,
+    pub name: String,
+    /// `person`, `organization`, or `standards-body`.
+    pub author_type: String,
+    /// A home page or contact address when one is known.
+    #[serde(default)]
+    pub url: Option<String>,
+    /// A short note about the author. May be empty.
+    #[serde(default)]
+    pub notes: String,
 }
 
 /// One term that a search found, with the list that holds it. A search looks
@@ -323,4 +379,17 @@ pub struct TestData {
     pub car_id: String,
     pub engine_id: String,
     pub tire_id: String,
+}
+
+/// One dictionary entry stored for a glossary, with its connector and an
+/// optional link to the term that was made from it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct StoredDictionaryEntry {
+    pub id: String,
+    pub system_id: String,
+    pub connector_id: String,
+    pub entry: crate::dictionary::DictionaryEntry,
+    /// The glossary term made or updated from this entry, when one exists.
+    #[serde(default)]
+    pub term_id: Option<String>,
 }

@@ -1284,6 +1284,7 @@
       <button class="btn ghost" id="promote" hidden title="Promote this glossary to a SKOS list: give it a namespace, and give every term a fixed concept id">Promote</button>
       <a class="btn ghost" id="export-ttl" hidden title="This SKOS list as a SKOS file in Turtle">Export SKOS</a>
       <button class="btn ghost" id="read-doc" title="Find the terms a document defines and put them on this list">Read a document</button>
+      <button class="btn ghost" id="lookup-word" title="Look up a word in a dictionary connector and save a definition">Look up a word</button>
       <button class="btn" id="add-term">Add term</button>
     </div>
 
@@ -1346,6 +1347,7 @@
       <div class="tool" id="tools-page" hidden></div>
 
       <div class="page" id="system-page" hidden></div>
+      <div class="page" id="dictionary-page" hidden></div>
 
       <div class="report" id="report-page" hidden></div>
 
@@ -1518,6 +1520,9 @@ const state = {
   toolId: "extract",  // which tool page is open
   toolConfig: null,   // how this machine is set up to call a model
   providers: [],      // the services the server knows how to call
+  authors: [],        // people and bodies that author glossaries
+  dictionaryConnectors: [], // built-in dictionary sources
+  dictionaryHits: [], // last lookup result on the dictionary page
   read: null,         // the last document that was read, and what it found
   allTerms: [],       // every term in every list, for the Terms page
   treeView: localStorage.getItem("conexus.treeView") === "map" ? "map" : "outline",
@@ -1658,6 +1663,7 @@ function syncAddress(replace) {
   let path;
   if (state.view === "report") path = reportAddress(state.reportId, state.reportSystemId);
   else if (state.view === "about") path = addressOf(state.systemId, null) + "/about";
+  else if (state.view === "dictionary") path = addressOf(state.systemId, null) + "/dictionary";
   else path = addressOf(state.systemId, state.view === "term" ? state.termId : null);
   // The Map view of a list is part of the address, so a link opens the Map.
   if (state.view === "list" && typeof mapWanted === "function" && mapWanted()) path += "?view=map";
@@ -1694,6 +1700,7 @@ async function applyAddress() {
   if (systemId !== state.systemId) await pickSystem(systemId, true);
   // /<type>/<list>/import opens the reading tool with this list already picked.
   if (parts[2] === "import") { await readInto(systemId, true); return; }
+  if (parts[2] === "dictionary") { await showDictionary(true); return; }
   if (reportPart) await showReport(reportPart, systemId, true);
   else if (parts[2] === "about") await showAbout(true);
   else {
@@ -2211,7 +2218,7 @@ const PANELS = [
   "bar", "term-bar", "report-bar", "docs-bar", "api-bar", "tools-bar", "tools",
   "docs-rail", "api-rail", "tools-rail",
   "table", "map-view", "blank", "no-terms", "no-match", "no-items",
-  "docs-page", "term-page", "report-page", "system-page", "api-page", "tools-page",
+  "docs-page", "term-page", "report-page", "system-page", "dictionary-page", "api-page", "tools-page",
   "allterms-bar", "allterms-page",
 ];
 
@@ -3656,6 +3663,91 @@ function drawSystemPage() {
       css: "long",
     })
   );
+
+  // Origin, author, and source. An external glossary names where it came from.
+  if (system.type === "glossary" || system.type === "thesaurus" || system.type === "skos") {
+    const provenance = document.createElement("section");
+    provenance.appendChild(node("h3", "", "Origin and source"));
+    const facts = document.createElement("div");
+    facts.className = "facts";
+    const originPill = node("span", "pill", system.origin === "external" ? "external" : "internal");
+    facts.appendChild(
+      systemTag({
+        pill: originPill,
+        title: "Whether this list is written inside the project or brought in from outside",
+        editor: () => {
+          const select = document.createElement("select");
+          for (const value of ["internal", "external"]) {
+            const option = document.createElement("option");
+            option.value = value;
+            option.textContent = value;
+            if (value === (system.origin || "internal")) option.selected = true;
+            select.appendChild(option);
+          }
+          return select;
+        },
+        key: "origin",
+      })
+    );
+    const author = state.authors.find((row) => row.id === system.author_id);
+    const authorPill = node("span", "pill", author ? author.name : "none");
+    facts.appendChild(
+      factField({
+        label: "Author",
+        pill: authorPill,
+        title: "Who wrote or published this list",
+        editor: () => {
+          const select = document.createElement("select");
+          const blank = document.createElement("option");
+          blank.value = "";
+          blank.textContent = "none";
+          select.appendChild(blank);
+          for (const row of state.authors) {
+            const option = document.createElement("option");
+            option.value = row.id;
+            option.textContent = row.name + " (" + row.author_type + ")";
+            if (row.id === system.author_id) option.selected = true;
+            select.appendChild(option);
+          }
+          return select;
+        },
+        save: async (value) => {
+          await api("PATCH", "/v1/knowledge-based-systems/" + system.id, { author_id: value });
+          await loadSystems();
+          drawSystemPage();
+        },
+      })
+    );
+    provenance.appendChild(facts);
+    provenance.appendChild(
+      writingBlock({
+        kind: "source_url",
+        heading: "Source URL",
+        placeholder: "https://example.com/glossary",
+        value: system.source_url || "",
+        css: "short",
+      })
+    );
+    provenance.appendChild(
+      writingBlock({
+        kind: "source_publisher",
+        heading: "Source publisher",
+        placeholder: "The publisher of an external source",
+        value: system.source_publisher || "",
+        css: "short",
+      })
+    );
+    provenance.appendChild(
+      writingBlock({
+        kind: "source_reference",
+        heading: "Source reference",
+        placeholder: "A citation or other reference for the source",
+        value: system.source_reference || "",
+        css: "short",
+      })
+    );
+    page.appendChild(provenance);
+  }
 
   const history = document.createElement("section");
   history.innerHTML = "<h3>History</h3>";
@@ -5713,6 +5805,7 @@ async function loadTerms() {
     $("no-items").hidden = holdsItems;
     $("add-term").hidden = !holdsItems;
     $("read-doc").hidden = !holdsItems;
+    $("lookup-word").hidden = !holdsItems;
     // A glossary can go up one step. A SKOS list is already
     // there, so it offers its SKOS file in the same place.
     $("promote").hidden = !canPromote(system);
@@ -7815,6 +7908,234 @@ async function readInto(systemId, keepAddress) {
   await showTools("extract", keepAddress);
 }
 
+async function loadAuthors() {
+  try {
+    state.authors = await api("GET", "/v1/authors");
+  } catch (error) {
+    state.authors = [];
+  }
+}
+
+async function loadDictionaryConnectors() {
+  try {
+    state.dictionaryConnectors = await api("GET", "/v1/dictionary/connectors");
+  } catch (error) {
+    state.dictionaryConnectors = [];
+  }
+}
+
+/* Look up a word through a dictionary connector and save one sense into this
+   list. The page has its own address: /<type>/<list>/dictionary. */
+async function showDictionary(keepAddress) {
+  const system = currentSystem();
+  if (!system || !typeOf(system.type).items) {
+    toast("Pick a glossary first.", true);
+    return;
+  }
+  state.view = "dictionary";
+  state.termId = null;
+  state.dictionaryHits = state.dictionaryHits || [];
+  hidePanels();
+  $("bar").hidden = false;
+  $("dictionary-page").hidden = false;
+  drawTabs();
+  drawDictionaryPage();
+  if (!keepAddress) syncAddress();
+}
+
+function drawDictionaryPage() {
+  const system = currentSystem();
+  const page = $("dictionary-page");
+  page.innerHTML = "";
+  if (!system) return;
+
+  page.appendChild(node("h2", "", "Look up a word"));
+  page.appendChild(node(
+    "p",
+    "lede",
+    "Pick a dictionary connector, look up a word, inspect the senses and the source, then save one definition into this " + kindWord(system) + "."
+  ));
+
+  const form = document.createElement("div");
+  form.className = "facts";
+
+  const connectorSelect = document.createElement("select");
+  connectorSelect.setAttribute("aria-label", "Dictionary connector");
+  const available = (state.dictionaryConnectors || []).filter((row) => row.available);
+  for (const row of available) {
+    const option = document.createElement("option");
+    option.value = row.id;
+    option.textContent = row.label + " (" + row.license + ")";
+    connectorSelect.appendChild(option);
+  }
+  if (!available.length) {
+    const option = document.createElement("option");
+    option.value = "personal";
+    option.textContent = "Personal definitions";
+    connectorSelect.appendChild(option);
+  }
+
+  const wordInput = document.createElement("input");
+  wordInput.type = "search";
+  wordInput.placeholder = "Word to look up";
+  wordInput.setAttribute("aria-label", "Word to look up");
+  cap(wordInput, "word");
+
+  const languageInput = document.createElement("input");
+  languageInput.value = system.supported_language || "en";
+  languageInput.size = 6;
+  languageInput.setAttribute("aria-label", "Language");
+  cap(languageInput, "language");
+
+  const look = document.createElement("button");
+  look.className = "btn";
+  look.textContent = "Look up";
+
+  const personalBox = document.createElement("textarea");
+  personalBox.placeholder = "For the personal connector, type the definition here.";
+  personalBox.setAttribute("aria-label", "Personal definition");
+  cap(personalBox, "definition");
+  growToFit(personalBox);
+
+  const status = document.createElement("div");
+  status.className = "saved";
+
+  look.onclick = async () => {
+    const word = wordInput.value.trim();
+    const connector = connectorSelect.value;
+    if (!word) { toast("Type a word.", true); wordInput.focus(); return; }
+    status.textContent = "Looking up";
+    status.className = "saved working";
+    try {
+      if (connector === "personal") {
+        const definition = personalBox.value.trim();
+        if (!definition) {
+          toast("Type the personal definition.", true);
+          personalBox.focus();
+          return;
+        }
+        state.dictionaryHits = [{
+          word,
+          sense: { id: "personal:1", part_of_speech: null, ordinal: 1 },
+          definition,
+          source: {
+            kind: "personal",
+            identifier: "personal:" + word + ":1",
+            title: "Personal definition",
+            accessed_at: null,
+            author: state.user || null,
+            publisher: null,
+            storage: { mode: "payload", body: definition },
+          },
+        }];
+      } else {
+        const query = "/v1/dictionary/connectors/" + encodeURIComponent(connector)
+          + "/lookup?word=" + encodeURIComponent(word)
+          + "&language=" + encodeURIComponent(languageInput.value.trim() || "en")
+          + "&system_id=" + encodeURIComponent(system.id);
+        state.dictionaryHits = await api("GET", query);
+      }
+      status.textContent = state.dictionaryHits.length
+        ? state.dictionaryHits.length + " sense" + (state.dictionaryHits.length === 1 ? "" : "s")
+        : "No senses found";
+      status.className = "saved";
+      drawDictionaryHits(system, connectorSelect.value, languageInput.value.trim() || "en", personalBox.value.trim());
+    } catch (error) {
+      status.textContent = error.message;
+      status.className = "saved bad";
+      toast(error.message, true);
+    }
+  };
+
+  form.append(
+    node("div", "", "Connector"),
+    connectorSelect,
+    node("div", "", "Word"),
+    wordInput,
+    node("div", "", "Language"),
+    languageInput,
+    look,
+    status
+  );
+  page.appendChild(form);
+  page.appendChild(node("h3", "", "Personal definition"));
+  page.appendChild(personalBox);
+
+  const hits = document.createElement("div");
+  hits.id = "dictionary-hits";
+  page.appendChild(hits);
+  drawDictionaryHits(system, connectorSelect.value, languageInput.value.trim() || "en", personalBox.value.trim());
+  setTimeout(() => wordInput.focus(), 0);
+}
+
+function drawDictionaryHits(system, connector, language, personalDefinition) {
+  const box = $("dictionary-hits");
+  if (!box) return;
+  box.innerHTML = "";
+  const hits = state.dictionaryHits || [];
+  if (!hits.length) {
+    box.appendChild(node("p", "", "No senses to show yet."));
+    return;
+  }
+  for (const entry of hits) {
+    const card = document.createElement("div");
+    card.className = "term";
+    const heading = document.createElement("h3");
+    heading.textContent = entry.word
+      + (entry.sense.part_of_speech ? " (" + entry.sense.part_of_speech + ")" : "")
+      + " #" + entry.sense.ordinal;
+    card.appendChild(heading);
+    card.appendChild(node("p", "", entry.definition));
+    const source = entry.source || {};
+    const credit = document.createElement("p");
+    credit.className = "lede";
+    credit.textContent = "Source: "
+      + (source.title || source.identifier || "unknown")
+      + (source.publisher ? " / " + source.publisher : "")
+      + (source.accessed_at ? " / accessed " + source.accessed_at : "");
+    card.appendChild(credit);
+    if (source.identifier) {
+      const link = document.createElement("a");
+      link.href = source.identifier;
+      link.target = "_blank";
+      link.rel = "noreferrer";
+      link.textContent = source.identifier;
+      card.appendChild(link);
+    }
+    const save = document.createElement("button");
+    save.className = "btn";
+    save.textContent = "Save into this list";
+    save.onclick = async () => {
+      try {
+        const body = {
+          connector,
+          word: entry.word,
+          language,
+          sense_id: entry.sense.id,
+          ordinal: entry.sense.ordinal,
+        };
+        if (connector === "personal") {
+          body.definition = personalDefinition || entry.definition;
+          body.part_of_speech = entry.sense.part_of_speech || null;
+        }
+        const answer = await api(
+          "POST",
+          "/v1/knowledge-based-systems/" + system.id + "/dictionary/import",
+          body
+        );
+        await loadSystems();
+        await loadTerms();
+        toast("Saved " + answer.term.word + " as a draft");
+        await openTerm(answer.term.id);
+      } catch (error) {
+        toast(error.message, true);
+      }
+    };
+    card.appendChild(save);
+    box.appendChild(card);
+  }
+}
+
 /* A list named after the file it came from: "safety-handbook.md" reads as
    "Safety handbook terms". */
 function listNameFor(fileName) {
@@ -7871,6 +8192,7 @@ $("allterms-search").oninput = (event) => {
   drawAllTerms();
 };
 $("read-doc").onclick = () => readInto(state.systemId);
+$("lookup-word").onclick = () => showDictionary();
 $("promote").onclick = () => promoteDialog();
 $("tutorial-button").onclick = () => tutorialButton();
 $("new-system").onclick = newSystemDialog;
@@ -7974,7 +8296,7 @@ document.addEventListener("keydown", (event) => {
   wireRailGrip();
   try {
     state.statuses = await api("GET", "/v1/lifecycle-statuses");
-    await Promise.all([loadLimits(), loadReports(), loadEndpoints()]);
+    await Promise.all([loadLimits(), loadReports(), loadEndpoints(), loadAuthors(), loadDictionaryConnectors()]);
     await loadSystems();
     await applyAddress();
     syncAddress(true);

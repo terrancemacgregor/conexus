@@ -60,6 +60,10 @@ pub enum ConexusError {
     /// program could not read. The words come from the service.
     #[error("the model service failed: {0}")]
     Provider(String),
+    /// An external dictionary source was reached and failed, or said
+    /// something this program could not read.
+    #[error("the dictionary source failed: {0}")]
+    DictionarySource(String),
     #[error(transparent)]
     Sqlite(#[from] rusqlite::Error),
     #[error(transparent)]
