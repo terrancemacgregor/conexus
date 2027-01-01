@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 410" width="980" height="410" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
-  <!-- version: 2027-01-01T15:17:00Z -->
+  <!-- version: 2027-01-01T15:21:30Z -->
   <defs>
     <marker id="arrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
       <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#475569"/>
@@ -17,36 +17,8 @@
     <rect x="0" y="0" width="166" height="366" rx="14" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5" stroke-dasharray="6,4"/>
     <text x="14" y="23" font-size="11.5" font-weight="700" fill="#475569" letter-spacing="0.4">CALLERS</text>
 
-    <!-- 1. Human (Web Browser) -->
+    <!-- 1. Apps & Agents (Top - Agent / Bot icon) -->
     <g transform="translate(12, 38)">
-      <rect x="0" y="0" width="142" height="96" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5" filter="url(#shadow)"/>
-      <!-- Person icon -->
-      <circle cx="51" cy="27" r="9" fill="#334155"/>
-      <path d="M 36 53 C 36 43, 42 39, 51 39 C 60 39, 66 43, 66 53 Z" fill="#334155"/>
-      <!-- Laptop icon -->
-      <rect x="75" y="29" width="34" height="22" rx="3" fill="#ffffff" stroke="#334155" stroke-width="1.8"/>
-      <rect x="79" y="33" width="26" height="14" rx="1" fill="#dbeafe"/>
-      <path d="M 70 53 L 114 53 L 110 57 L 74 57 Z" fill="#334155"/>
-      <text x="71" y="75" text-anchor="middle" font-size="12.5" font-weight="600" fill="#0f172a">Human</text>
-      <text x="71" y="89" text-anchor="middle" font-size="10.5" fill="#64748b">Web Browser</text>
-    </g>
-
-    <!-- 2. Command Line (Human icon + terminal badge) -->
-    <g transform="translate(12, 148)">
-      <rect x="0" y="0" width="142" height="96" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5" filter="url(#shadow)"/>
-      <!-- Person icon -->
-      <circle cx="51" cy="27" r="9" fill="#334155"/>
-      <path d="M 36 53 C 36 43, 42 39, 51 39 C 60 39, 66 43, 66 53 Z" fill="#334155"/>
-      <!-- Terminal screen icon beside human -->
-      <rect x="74" y="27" width="36" height="26" rx="4" fill="#0f172a" stroke="#334155" stroke-width="1.4"/>
-      <path d="M 81 35 L 86 40 L 81 45" fill="none" stroke="#38bdf8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-      <line x1="89" y1="45" x2="99" y2="45" stroke="#e2e8f0" stroke-width="1.8" stroke-linecap="round"/>
-      <text x="71" y="75" text-anchor="middle" font-size="12.5" font-weight="600" fill="#0f172a">Command Line</text>
-      <text x="71" y="89" text-anchor="middle" font-size="10.5" fill="#64748b">conexus CLI</text>
-    </g>
-
-    <!-- 3. Apps & Agents (Agent / Bot icon) -->
-    <g transform="translate(12, 258)">
       <rect x="0" y="0" width="142" height="96" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5" filter="url(#shadow)"/>
       <!-- Agent / Robot head icon -->
       <line x1="71" y1="12" x2="71" y2="20" stroke="#4f46e5" stroke-width="2" stroke-linecap="round"/>
@@ -60,15 +32,50 @@
       <text x="71" y="71" text-anchor="middle" font-size="12.5" font-weight="600" fill="#0f172a">Apps & Agents</text>
       <text x="71" y="85" text-anchor="middle" font-size="10.5" fill="#64748b">Software & AI</text>
     </g>
+
+    <!-- 2. Human (Middle - Web Browser) -->
+    <g transform="translate(12, 148)">
+      <rect x="0" y="0" width="142" height="96" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5" filter="url(#shadow)"/>
+      <!-- Person icon -->
+      <circle cx="51" cy="27" r="9" fill="#334155"/>
+      <path d="M 36 53 C 36 43, 42 39, 51 39 C 60 39, 66 43, 66 53 Z" fill="#334155"/>
+      <!-- Laptop icon -->
+      <rect x="75" y="29" width="34" height="22" rx="3" fill="#ffffff" stroke="#334155" stroke-width="1.8"/>
+      <rect x="79" y="33" width="26" height="14" rx="1" fill="#dbeafe"/>
+      <path d="M 70 53 L 114 53 L 110 57 L 74 57 Z" fill="#334155"/>
+      <text x="71" y="75" text-anchor="middle" font-size="12.5" font-weight="600" fill="#0f172a">Human</text>
+      <text x="71" y="89" text-anchor="middle" font-size="10.5" fill="#64748b">Web Browser</text>
+    </g>
+
+    <!-- 3. Command Line (Bottom - Human icon + terminal badge) -->
+    <g transform="translate(12, 258)">
+      <rect x="0" y="0" width="142" height="96" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5" filter="url(#shadow)"/>
+      <!-- Person icon -->
+      <circle cx="51" cy="27" r="9" fill="#334155"/>
+      <path d="M 36 53 C 36 43, 42 39, 51 39 C 60 39, 66 43, 66 53 Z" fill="#334155"/>
+      <!-- Terminal screen icon beside human -->
+      <rect x="74" y="27" width="36" height="26" rx="4" fill="#0f172a" stroke="#334155" stroke-width="1.4"/>
+      <path d="M 81 35 L 86 40 L 81 45" fill="none" stroke="#38bdf8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+      <line x1="89" y1="45" x2="99" y2="45" stroke="#e2e8f0" stroke-width="1.8" stroke-linecap="round"/>
+      <text x="71" y="75" text-anchor="middle" font-size="12.5" font-weight="600" fill="#0f172a">Command Line</text>
+      <text x="71" y="89" text-anchor="middle" font-size="10.5" fill="#64748b">conexus CLI</text>
+    </g>
   </g>
 
-  <!-- Column 2 & 3: Single Local Binary Container -->
+  <!-- Column 2 & 3: Conexus Local Container -->
   <g transform="translate(218, 22)">
     <rect x="0" y="0" width="572" height="366" rx="14" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="6,4"/>
     <text x="18" y="23" font-size="11.5" font-weight="700" fill="#334155" letter-spacing="0.4">CONEXUS LOCAL</text>
 
-    <!-- Visual Editor: Styled as a Browser Web Page -->
-    <g transform="translate(18, 38)">
+    <!-- REST API (Top-Middle, aligned with Apps & Agents) -->
+    <g transform="translate(226, 46)">
+      <rect x="0" y="0" width="144" height="110" rx="10" fill="#ffffff" stroke="#0ea5e9" stroke-width="1.8" filter="url(#shadow)"/>
+      <text x="72" y="52" text-anchor="middle" font-size="14.5" font-weight="700" fill="#0f172a">REST API</text>
+      <text x="72" y="72" text-anchor="middle" font-size="10.5" fill="#64748b">127.0.0.1:8787</text>
+    </g>
+
+    <!-- Web Viewer: Styled as a Browser Web Page (Middle-Left, aligned with Human) -->
+    <g transform="translate(18, 135)">
       <rect x="0" y="0" width="174" height="122" rx="9" fill="#ffffff" stroke="#3b82f6" stroke-width="1.8" filter="url(#shadow)"/>
       <!-- Browser top chrome -->
       <path d="M 0 9 Q 0 0 9 0 L 165 0 Q 174 0 174 9 L 174 24 L 0 24 Z" fill="#eff6ff"/>
@@ -94,13 +101,6 @@
       <text x="87" y="116" text-anchor="middle" font-size="10.5" fill="#64748b">Embedded Web UI</text>
     </g>
 
-    <!-- Local HTTP REST Server (lower middle so CLI passes cleanly above it) -->
-    <g transform="translate(226, 232)">
-      <rect x="0" y="0" width="144" height="114" rx="10" fill="#ffffff" stroke="#0ea5e9" stroke-width="1.8" filter="url(#shadow)"/>
-      <text x="72" y="54" text-anchor="middle" font-size="14.5" font-weight="700" fill="#0f172a">REST API</text>
-      <text x="72" y="74" text-anchor="middle" font-size="10.5" fill="#64748b">127.0.0.1:8787</text>
-    </g>
-
     <!-- Core Engine + Reporting -->
     <g transform="translate(404, 118)">
       <rect x="0" y="0" width="150" height="150" rx="10" fill="#ffffff" stroke="#10b981" stroke-width="1.8" filter="url(#shadow)"/>
@@ -112,11 +112,11 @@
       <text x="75" y="118" text-anchor="middle" font-size="11.5" font-weight="600" fill="#166534">Reporting Engine</text>
     </g>
 
-    <!-- Internal arrows inside binary -->
-    <!-- Visual Editor -> REST API (drops cleanly at x=209 into left side of REST API) -->
-    <path d="M 192 99 L 209 99 L 209 266 L 224 266" fill="none" stroke="#475569" stroke-width="1.8" marker-end="url(#arrow)"/>
+    <!-- Internal arrows inside Conexus Local (ZERO crossings) -->
+    <!-- Web Viewer -> REST API -->
+    <path d="M 192 196 L 209 196 L 209 124 L 224 124" fill="none" stroke="#475569" stroke-width="1.8" marker-end="url(#arrow)"/>
     <!-- REST API -> Core -->
-    <path d="M 370 289 L 387 289 L 387 236 L 402 236" fill="none" stroke="#475569" stroke-width="1.8" marker-end="url(#arrow)"/>
+    <path d="M 370 101 L 387 101 L 387 166 L 402 166" fill="none" stroke="#475569" stroke-width="1.8" marker-end="url(#arrow)"/>
   </g>
 
   <!-- Column 4: Local SQLite File (Cylinder) -->
@@ -129,14 +129,13 @@
     <text x="66" y="148" text-anchor="middle" font-size="11" fill="#64748b">Local, single file</text>
   </g>
 
-  <!-- External arrows (left to right) -->
-  <!-- Human -> Visual Editor -->
-  <line x1="174" y1="108" x2="234" y2="108" stroke="#475569" stroke-width="1.8" marker-end="url(#arrow)"/>
-  <!-- Command Line -> Conexus Core (direct in-process, white halo over Visual Editor->REST vertical line) -->
-  <line x1="418" y1="218" x2="436" y2="218" stroke="#f8fafc" stroke-width="6"/>
-  <line x1="174" y1="218" x2="620" y2="218" stroke="#475569" stroke-width="1.8" marker-end="url(#arrow)"/>
+  <!-- External arrows (left to right, ZERO crossings) -->
   <!-- Apps & Agents -> REST API -->
-  <line x1="174" y1="328" x2="442" y2="328" stroke="#475569" stroke-width="1.8" marker-end="url(#arrow)"/>
+  <line x1="174" y1="108" x2="442" y2="108" stroke="#475569" stroke-width="1.8" marker-end="url(#arrow)"/>
+  <!-- Human -> Web Viewer -->
+  <line x1="174" y1="218" x2="234" y2="218" stroke="#475569" stroke-width="1.8" marker-end="url(#arrow)"/>
+  <!-- Command Line -> Conexus Core (direct in-process) -->
+  <path d="M 174 328 L 697 328 L 697 292" fill="none" stroke="#475569" stroke-width="1.8" marker-end="url(#arrow)"/>
   <!-- Core -> SQLite -->
   <line x1="772" y1="215" x2="820" y2="215" stroke="#475569" stroke-width="1.8" marker-end="url(#arrow)"/>
 </svg>
