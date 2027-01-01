@@ -14,13 +14,13 @@ A **taxonomy** is a tree over the terms of one glossary. It has three parts: the
 
 A glossary is promoted to a **SKOS list**. The list gets a namespace and each term gets a fixed id, so software can name a term and not only read it. A tree stays a tree. It follows W3C SKOS. This type was called a controlled vocabulary before; the old type id, `controlled-vocabulary`, still works.
 
-Conexus also includes a reporting engine that turns what you have written into branded output, such as training material and glossaries.
-
 ## Technical Philosophy
 
 Simple, fast, and embedded everywhere.
 
 ## Technical Architecture
+
+Conexus also includes a reporting engine that turns what you have written into branded output, such as training material and glossaries.
 
 - **Local first and self contained.** One Rust binary holds the library, the HTTP server, the command line tool, and the visual editor. Everything lives in one bundled SQLite file. There is no cloud service, no account, and no extra runtime.
 - **One core across every surface.** Rust in process, C, Python, JavaScript, the command line, the REST API in [api/conexus-openapi.yaml](api/conexus-openapi.yaml), and the embedded plain HTML, CSS, and JavaScript visual editor all run the same code so they cannot drift apart.
