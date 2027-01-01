@@ -1,10 +1,8 @@
-# Conexus
-
 ## Purpose
 
-The purpose of the project is to help people and software use the same terminology for things in order to improve the quality of human life.
+The purpose of Conexus is to help people and software use the same terminology for things in order to improve the quality of human life.
 
-## The problem
+## The Problem
 
 People use different words for the same thing, and the same word for different things. Search misses records. Teams talk past each other. Software and AI agents guess at meanings. Training stays slow because there is no single agreed list of what the project means. That costs sales, causes expensive mistakes, and leaves knowledge disconnected.
 
@@ -18,11 +16,11 @@ A glossary is promoted to a **SKOS list**. The list gets a namespace and each te
 
 Conexus also includes a reporting engine that turns what you have written into branded output, such as training material and glossaries.
 
-## Technical philosophy
+## Technical Philosophy
 
 Simple, fast, and embedded everywhere.
 
-## Technical architecture
+## Technical Architecture
 
 - **Local first and self contained.** One Rust binary holds the library, the HTTP server, the command line tool, and the visual editor. Everything lives in one bundled SQLite file. There is no cloud service, no account, and no extra runtime.
 - **One core across every surface.** Rust in process, C, Python, JavaScript, the command line, the REST API in [api/conexus-openapi.yaml](api/conexus-openapi.yaml), and the embedded plain HTML, CSS, and JavaScript visual editor all run the same code so they cannot drift apart.
