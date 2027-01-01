@@ -2,6 +2,7 @@
 //! The first knowledge type is a glossary. A glossary with a tree is a
 //! taxonomy. Each of them can be promoted to a SKOS list.
 
+pub mod dictionary;
 pub mod error;
 pub mod extract;
 pub mod ffi;
@@ -11,6 +12,11 @@ pub mod report;
 pub mod store;
 pub mod vocabulary;
 
+pub use dictionary::{
+    connector_by_id, open_connector, ConnectorInfo, DictionaryConnector, DictionaryEntry,
+    PersonalConnector, Sense, SourceKind, SourceReference, SourceStorage, CONNECTORS,
+    CONNECTOR_PERSONAL, CONNECTOR_WIKTIONARY,
+};
 pub use error::{ConexusError, Result};
 pub use extract::{Candidate, ProviderConfig, PROVIDERS};
 pub use models::{
