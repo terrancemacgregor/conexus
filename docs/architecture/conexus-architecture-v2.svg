@@ -17,7 +17,7 @@
     <rect x="0" y="0" width="166" height="366" rx="14" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5" stroke-dasharray="6,4"/>
     <text x="14" y="23" font-size="11.5" font-weight="700" fill="#475569" letter-spacing="0.4">CALLERS</text>
 
-    <!-- 1. Apps & Agents (Top - Agent / Bot icon) -->
+    <!-- 1. Apps and Agents (Top - Agent / Bot icon) -->
     <g transform="translate(12, 38)">
       <rect x="0" y="0" width="142" height="96" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5" filter="url(#shadow)"/>
       <!-- Agent / Robot head icon -->
@@ -29,8 +29,8 @@
       <circle cx="62" cy="33" r="3" fill="#4f46e5"/>
       <circle cx="80" cy="33" r="3" fill="#4f46e5"/>
       <line x1="63" y1="43" x2="79" y2="43" stroke="#4f46e5" stroke-width="1.8" stroke-linecap="round"/>
-      <text x="71" y="71" text-anchor="middle" font-size="12.5" font-weight="600" fill="#0f172a">Apps & Agents</text>
-      <text x="71" y="85" text-anchor="middle" font-size="10.5" fill="#64748b">Software & AI</text>
+      <text x="71" y="71" text-anchor="middle" font-size="12.5" font-weight="600" fill="#0f172a">Apps and Agents</text>
+      <text x="71" y="85" text-anchor="middle" font-size="10.5" fill="#64748b">Software and AI</text>
     </g>
 
     <!-- 2. Human (Middle - Web Browser) -->
@@ -62,12 +62,12 @@
     </g>
   </g>
 
-  <!-- Column 2 & 3: Conexus Local Container -->
+  <!-- Column 2 and 3: Conexus Local Container -->
   <g transform="translate(218, 22)">
     <rect x="0" y="0" width="572" height="366" rx="14" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="6,4"/>
     <text x="18" y="23" font-size="11.5" font-weight="700" fill="#334155" letter-spacing="0.4">CONEXUS LOCAL</text>
 
-    <!-- REST API (Top-Middle, aligned with Apps & Agents) -->
+    <!-- REST API (Top-Middle, aligned with Apps and Agents) -->
     <g transform="translate(226, 46)">
       <rect x="0" y="0" width="144" height="110" rx="10" fill="#ffffff" stroke="#0ea5e9" stroke-width="1.8" filter="url(#shadow)"/>
       <text x="72" y="52" text-anchor="middle" font-size="14.5" font-weight="700" fill="#0f172a">REST API</text>
@@ -106,7 +106,7 @@
       <rect x="0" y="0" width="150" height="150" rx="10" fill="#ffffff" stroke="#10b981" stroke-width="1.8" filter="url(#shadow)"/>
       <text x="75" y="34" text-anchor="middle" font-size="14" font-weight="700" fill="#0f172a">Conexus Core</text>
       <text x="75" y="52" text-anchor="middle" font-size="10.5" fill="#059669">Terms, Glossaries,</text>
-      <text x="75" y="66" text-anchor="middle" font-size="10.5" fill="#059669">Taxonomies & SKOS</text>
+      <text x="75" y="66" text-anchor="middle" font-size="10.5" fill="#059669">Taxonomies and SKOS</text>
       <line x1="18" y1="82" x2="132" y2="82" stroke="#e2e8f0" stroke-width="1"/>
       <rect x="18" y="96" width="114" height="36" rx="6" fill="#f0fdf4" stroke="#bbf7d0" stroke-width="1"/>
       <text x="75" y="118" text-anchor="middle" font-size="11.5" font-weight="600" fill="#166534">Reporting Engine</text>
@@ -130,7 +130,7 @@
   </g>
 
   <!-- External arrows (left to right, ZERO crossings) -->
-  <!-- Apps & Agents -> REST API -->
+  <!-- Apps and Agents -> REST API -->
   <line x1="174" y1="108" x2="442" y2="108" stroke="#475569" stroke-width="1.8" marker-end="url(#arrow)"/>
   <!-- Human -> Web Viewer -->
   <line x1="174" y1="218" x2="234" y2="218" stroke="#475569" stroke-width="1.8" marker-end="url(#arrow)"/>
