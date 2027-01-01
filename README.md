@@ -24,30 +24,7 @@ Simple, fast, and embedded everywhere.
 
 Conexus ships as two local artifacts on disk: one compiled binary (`conexus`) and one SQLite file (`conexus.sqlite`). No cloud service, separate database, or container is required.
 
-```mermaid
-flowchart LR
-    subgraph Callers
-        direction TB
-        apps["Apps & Agents"]
-        human["Human"]
-        cli["Command Line"]
-    end
-
-    subgraph ConexusLocal["Conexus Local"]
-        web["Web Viewer"]
-        rest["REST API"]
-        core["Conexus Core<br/>(Reporting Engine)"]
-        web --> rest
-        rest --> core
-    end
-
-    db[("SQLite<br/>conexus.sqlite")]
-
-    apps --> rest
-    human --> web
-    cli --> core
-    core --> db
-```
+![Conexus Technical Architecture](docs/architecture/conexus-architecture.svg)
 
 - **Visual Editor**: Embedded web UI served locally at `127.0.0.1:8787` for people to browse and edit terms.
 - **Local HTTP REST Server**: Single JSON API (described in [api/conexus-openapi.yaml](api/conexus-openapi.yaml)) used by the visual editor, apps, and AI agents.
