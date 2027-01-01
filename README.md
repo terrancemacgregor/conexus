@@ -8,11 +8,11 @@ People use different words for the same thing, and the same word for different t
 
 ## Core Concepts
 
-A knowledge type is a way of organizing and structuring information for the semantic web. There are many knowledge types. The first one Conexus implements is a **glossary**: a flat set of agreed terms, with no relationships between them. A term inside it is an official word plus a definition. In the API the type id is `glossary`. The old id, `terms-list`, still works when you make a list.
+A knowledge type is a way of organizing and structuring information so it makes sense to humans. Conexus starts with three:
 
-A **taxonomy** is a tree over the terms of one glossary. It has three parts: the tree, one plain sentence that says the rule the terms are grouped by (the taxonomy hierarchy strategy), and the definitions from the glossary. One glossary can have many taxonomies. Each taxonomy has its own sentence and its own tree. To make one, drag a glossary onto Taxonomies.
-
-A glossary is promoted to a **SKOS list**. The list gets a namespace and each term gets a fixed id, so software can name a term and not only read it. A tree stays a tree. It follows W3C SKOS. This type was called a controlled vocabulary before; the old type id, `controlled-vocabulary`, still works.
+- **Glossary**: The most basic knowledge type. A flat list of agreed terms and their definitions, with no hierarchy or relationships between them.
+- **Taxonomy**: A tree that organizes the terms from a glossary using one clear grouping rule. One glossary can have many taxonomies, each with its own rule and tree.
+- **SKOS List**: A glossary promoted with a namespace and a fixed ID for every term, so software and AI agents can reference each term directly (following W3C SKOS).
 
 ## Technical Philosophy
 
