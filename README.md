@@ -10,13 +10,7 @@ People use different words for the same thing, and the same word for different t
 
 ## Technical philosophy
 
-Simple, fast, and embeddable everywhere.
-
-- **Local first and self contained.** One binary holds the library, the server, the command line tool, and the visual editor. Everything lives in one SQLite file. There is no cloud service, no account, and no extra runtime.
-- **One core across every surface.** Rust in process, C, Python, JavaScript, the command line, the REST API in [api/conexus-openapi.yaml](api/conexus-openapi.yaml), and the visual editor all run the same code. They cannot drift apart.
-- **Versioned by default.** Every change writes a history snapshot with who made it and when. Nothing is overwritten in silence. You can restore any edit.
-- **Progressive structure on open standards.** Teams start with a simple glossary. They add taxonomies. They promote a list in place to W3C SKOS when software needs fixed ids and a namespace.
-- **Human in the loop and safe locally.** Automated imports and extraction always land as drafts for a person to publish. Sensitive settings such as model keys stay off the web surface.
+Simple, fast, and embedded everywhere.
 
 A knowledge type is a way of organizing and structuring information for the semantic web. There are many knowledge types. The first one Conexus implements is a **glossary**: a flat set of agreed terms, with no relationships between them. A term inside it is an official word plus a definition. In the API the type id is `glossary`. The old id, `terms-list`, still works when you make a list.
 
