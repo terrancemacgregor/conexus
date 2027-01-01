@@ -20,18 +20,39 @@ Simple, fast, and embedded everywhere.
 
 ## Technical Architecture
 
-Conexus also includes a reporting engine that turns what you have written into branded output, such as training material and glossaries.
+Conexus ships as two local artifacts on disk: one compiled Rust binary (`conexus`) and one bundled SQLite file (`conexus.sqlite`). No cloud service, separate database, or container is required.
 
-- **Local first and self contained.** One Rust binary holds the library, the HTTP server, the command line tool, and the visual editor. Everything lives in one bundled SQLite file. There is no cloud service, no account, and no extra runtime.
-- **One core across every surface.** Rust in process, C, Python, JavaScript, the command line, the REST API in [api/conexus-openapi.yaml](api/conexus-openapi.yaml), and the embedded plain HTML, CSS, and JavaScript visual editor all run the same code so they cannot drift apart.
-- **Versioned by default.** Every change writes a history snapshot with who made it and when. Nothing is overwritten in silence, and you can restore any edit.
-- **Progressive structure on open standards.** Start with a flat glossary, layer on taxonomies, and promote in place to W3C SKOS when software needs fixed ids and a namespace.
-- **Human in the loop and safe locally.** Automated imports and document extraction always land as drafts for a person to publish. Sensitive settings such as model keys stay off the web surface.
+```mermaid
+flowchart TB
+  subgraph Clients["Callers"]
+    B["Browser"]
+    EXT["Apps and Agents (Rust, C/C++, Python, JS)"]
+  end
+
+  subgraph Binary["Single Rust Binary (conexus)"]
+    UI["Embedded Visual Editor (HTML/CSS/JS)"]
+    HTTP["Local HTTP REST Server"]
+    CLI["Command Line Tool"]
+    RPT["Reporting Engine"]
+    CORE["Core Library (In-Process & C FFI)"]
+  end
+
+  DB[("Local SQLite File (conexus.sqlite)")]
+
+  B --> UI --> HTTP --> CORE
+  EXT --> HTTP
+  EXT --> CORE
+  CLI --> CORE
+  RPT --> CORE
+  CORE --> DB
+```
+
+- **Single Rust binary (`conexus`)**: Holds the embeddable core library, local HTTP REST server, command line tool, embedded visual editor, and reporting engine, all sharing one code path.
+- **Local SQLite file (`conexus.sqlite`)**: Bundled storage for every knowledge system, term, and immutable version snapshot.
+- **External clients**: Rust projects embed the crate directly; C/C++ links the compiled library; Python and JavaScript talk to the local HTTP API.
 
 - Engineering rules: [AGENTS.md](AGENTS.md)
 - API contract: [api/conexus-openapi.yaml](api/conexus-openapi.yaml)
-- How we test: [docs/testing/testing.md](docs/testing/testing.md)
-- Run Conexus in the container of your app: [docs/same-container.md](docs/same-container.md)
 
 ---
 
