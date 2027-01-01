@@ -20,40 +20,17 @@ Simple, fast, and embedded everywhere.
 
 ## Technical Architecture
 
-Conexus ships as two local artifacts on disk: one compiled Rust binary (`conexus`) and one bundled SQLite file (`conexus.sqlite`). No cloud service, separate database, or container is required.
+Conexus ships as two local artifacts on disk: one compiled binary (`conexus`) and one SQLite file (`conexus.sqlite`). No cloud service, separate database, or container is required.
 
-```mermaid
-flowchart TB
-  subgraph Clients["Callers"]
-    B["Browser"]
-    EXT["Apps and Agents (Rust, C/C++, Python, JS)"]
-  end
+![Conexus Technical Architecture](docs/architecture/architecture.svg)
 
-  subgraph Binary["Single Rust Binary (conexus)"]
-    UI["Embedded Visual Editor (HTML/CSS/JS)"]
-    HTTP["Local HTTP REST Server"]
-    CLI["Command Line Tool"]
-    RPT["Reporting Engine"]
-    CORE["Core Library (In-Process & C FFI)"]
-  end
-
-  DB[("Local SQLite File (conexus.sqlite)")]
-
-  B --> UI --> HTTP --> CORE
-  EXT --> HTTP
-  EXT --> CORE
-  CLI --> CORE
-  RPT --> CORE
-  CORE --> DB
-```
-
-- **Single Rust binary (`conexus`)**: Holds the embeddable core library, local HTTP REST server, command line tool, embedded visual editor, and reporting engine, all sharing one code path.
-- **Local SQLite file (`conexus.sqlite`)**: Bundled storage for every knowledge system, term, and immutable version snapshot.
-- **External clients**: Rust projects embed the crate directly; C/C++ links the compiled library; Python and JavaScript talk to the local HTTP API.
+- **Visual Editor**: Embedded web UI served locally at `127.0.0.1:8787` for people to browse and edit terms.
+- **Local HTTP REST Server**: Single JSON API (described in [api/conexus-openapi.yaml](api/conexus-openapi.yaml)) used by the visual editor, apps, and AI agents.
+- **Single Local Binary (`conexus`)**: Bundles the visual editor, REST server, core engine, reporting engine, and CLI into one file.
+- **Local SQLite File (`conexus.sqlite`)**: Stores every knowledge system, term, and version snapshot locally.
 
 - Engineering rules: [AGENTS.md](AGENTS.md)
 - API contract: [api/conexus-openapi.yaml](api/conexus-openapi.yaml)
-
 ---
 
 ## 1. Install
