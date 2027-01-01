@@ -1,7 +1,5 @@
 # SKOS-Thes
 
-[[home]]
-
 SKOS already lets us say two ideas are connected. SKOS-Thes adds three extra kinds of connection: "is a kind of", "is a part of", and "is one example of". Spec: [SKOS-Thes](https://www.dublincore.org/specifications/skos-thes/).
 
 Local copies: [[skos-thes.html]] and [[skos-thes-documentation.html]] for reading, and [[skos-thes.ttl]], [[skos-thes.rdf]], and [[skos-thes.nt]] for computers.

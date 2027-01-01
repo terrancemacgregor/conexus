@@ -23,8 +23,7 @@ The reader wants to finish the job, not to study.
   order of the cards, or the code.
 - The help pages are in `src/ui/index.html`, in the functions that start with
   `doc`.
-- The project rules are in `docs/project-rules.md`. Read the writing rules
-  before you write.
+- The project rules are in `AGENTS.md`. Read the writing rules before you write.
 
 ## The rules you write by
 

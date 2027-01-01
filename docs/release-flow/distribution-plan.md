@@ -1,5 +1,4 @@
 # Distribution plan
-[[home]]
 
 This page is the short version. It says what we ship, where we ship it, and in what order. Each channel has its own page with the exact steps.
 
