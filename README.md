@@ -120,19 +120,7 @@ See [api/conexus-openapi.yaml](api/conexus-openapi.yaml) for the complete, autho
 
 ---
 
-## 5. Other Languages
-
-| Language | How to call Conexus | File |
-|---|---|---|
-| C, C++ | Link the shared library and use the header | `include/conexus.h` |
-| Python | Call the HTTP server, or load the shared library | `clients/python/conexus.py` |
-| JavaScript | Call the HTTP server | `clients/js/conexus.js` |
-
-SQLite does not fit inside browser WebAssembly in this version, so browser code must call the HTTP server.
-
----
-
-## 6. Versions
+## 5. Versions
 
 Conexus versions four things on purpose.
 
@@ -145,7 +133,7 @@ Every change to a system or a term writes a snapshot. That is how `POST /v1/obje
 
 ---
 
-## 7. Develop
+## 6. Develop
 
 ```bash
 cargo test                              # run every test
@@ -161,7 +149,7 @@ The test page in `scripts/test-page` runs the suite in a browser and shows a pas
 
 ---
 
-## 8. Sample Definitions
+## 7. Sample Definitions
 
 The sample terms in the tutorial, the editor and the tests are car words.
 Their definitions come from [Wiktionary](https://en.wiktionary.org), under the
@@ -176,6 +164,6 @@ definitions are cut to one sentence.
 | Spare tire | https://en.wiktionary.org/wiki/spare_tire |
 | 4 wheel drive | https://en.wiktionary.org/wiki/four-wheel_drive |
 
-## 9. License
+## 8. License
 
 MIT. See [LICENSE](LICENSE).
