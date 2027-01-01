@@ -8,9 +8,7 @@ The purpose of the project is to help people and software use the same terminolo
 
 People use different words for the same thing, and the same word for different things. Search misses records. Teams talk past each other. Software and AI agents guess at meanings. Training stays slow because there is no single agreed list of what the project means. That costs sales, causes expensive mistakes, and leaves knowledge disconnected.
 
-## Technical philosophy
-
-Simple, fast, and embedded everywhere.
+## What Conexus contains
 
 A knowledge type is a way of organizing and structuring information for the semantic web. There are many knowledge types. The first one Conexus implements is a **glossary**: a flat set of agreed terms, with no relationships between them. A term inside it is an official word plus a definition. In the API the type id is `glossary`. The old id, `terms-list`, still works when you make a list.
 
@@ -19,6 +17,18 @@ A **taxonomy** is a tree over the terms of one glossary. It has three parts: the
 A glossary is promoted to a **SKOS list**. The list gets a namespace and each term gets a fixed id, so software can name a term and not only read it. A tree stays a tree. It follows W3C SKOS. This type was called a controlled vocabulary before; the old type id, `controlled-vocabulary`, still works.
 
 Conexus also includes a reporting engine that turns what you have written into branded output, such as training material and glossaries.
+
+## Technical philosophy
+
+Simple, fast, and embedded everywhere.
+
+## Technical architecture
+
+- **Local first and self contained.** One Rust binary holds the library, the HTTP server, the command line tool, and the visual editor. Everything lives in one bundled SQLite file. There is no cloud service, no account, and no extra runtime.
+- **One core across every surface.** Rust in process, C, Python, JavaScript, the command line, the REST API in [api/conexus-openapi.yaml](api/conexus-openapi.yaml), and the embedded plain HTML, CSS, and JavaScript visual editor all run the same code so they cannot drift apart.
+- **Versioned by default.** Every change writes a history snapshot with who made it and when. Nothing is overwritten in silence, and you can restore any edit.
+- **Progressive structure on open standards.** Start with a flat glossary, layer on taxonomies, and promote in place to W3C SKOS when software needs fixed ids and a namespace.
+- **Human in the loop and safe locally.** Automated imports and document extraction always land as drafts for a person to publish. Sensitive settings such as model keys stay off the web surface.
 
 - Engineering rules: [AGENTS.md](AGENTS.md)
 - API contract: [api/conexus-openapi.yaml](api/conexus-openapi.yaml)
