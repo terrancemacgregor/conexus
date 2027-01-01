@@ -1,7 +1,5 @@
 # Testing
 
-[[home]] · [[fullplan]]
-
 How we test Conexus, and why it is built this way. One page. Read it before adding a test.
 
 ## The rule

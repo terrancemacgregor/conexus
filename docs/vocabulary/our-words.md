@@ -1,7 +1,5 @@
 # Our words
 
-[[home]]
-
 Conexus keeps its own words in Conexus. The list is named "Conexus terms". It
 is a taxonomy: each term is below the thing it is a kind of or a part of.
 

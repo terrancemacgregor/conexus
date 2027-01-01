@@ -10,7 +10,6 @@
 		{"id":"docs","type":"file","file":"standards/skos-thes/specification/skos-thes-documentation.html","x":-220,"y":650,"width":430,"height":80},
 		{"id":"landing","type":"file","file":"standards/skos-thes/specification/skos-thes.html","x":-220,"y":550,"width":410,"height":80},
 		{"id":"nt","type":"file","file":"standards/skos-thes/specification/skos-thes.nt","x":430,"y":560,"width":300,"height":80},
-		{"id":"home-link","type":"text","text":"[[home]]","x":-80,"y":-250,"width":120,"height":50},
 		{"id":"iso-25964-text","type":"text","text":"The official rulebook for writing down words and their definitions.\n\n[[iso-25964]]","x":-65,"y":-115,"width":250,"height":100},
 		{"id":"skos-2009-text","type":"text","text":"A simple format for writing down what our words mean.\n\n[[skos-2009]]","x":515,"y":-115,"width":250,"height":100},
 		{"id":"skos-thes-text","type":"text","text":"Extra links for kind of, part of, and one example of.\n\n[[skos-thes-overview]]","x":15,"y":185,"width":265,"height":110}

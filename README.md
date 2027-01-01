@@ -2,7 +2,23 @@
 
 **The edge hiding in plain sight: your connected terms.**
 
-Conexus is an embeddable open source library. It sits in front of a local knowledge organization system. Agents and programs talk to it through a REST API described in OpenAPI, and a project that embeds it can call the same behaviour in process.
+## Purpose
+
+Conexus gives a project one local source of truth for its agreed terms and how they relate. The store is one SQLite file. There is no cloud service and no account. People use a visual editor. Agents and programs use a REST API, or they call the library in process.
+
+## The problem
+
+People use different words for the same thing, and the same word for different things. Search misses records. Teams talk past each other. Software and AI agents guess at meanings. Training stays slow because there is no single agreed list of what the project means. That costs sales, causes expensive mistakes, and leaves knowledge disconnected.
+
+## Technical philosophy
+
+Simple, fast, and embeddable everywhere.
+
+- **Local first and self contained.** One binary holds the library, the server, the command line tool, and the visual editor. Everything lives in one SQLite file. There is no cloud service, no account, and no extra runtime.
+- **One core across every surface.** Rust in process, C, Python, JavaScript, the command line, the REST API in [api/conexus-openapi.yaml](api/conexus-openapi.yaml), and the visual editor all run the same code. They cannot drift apart.
+- **Versioned by default.** Every change writes a history snapshot with who made it and when. Nothing is overwritten in silence. You can restore any edit.
+- **Progressive structure on open standards.** Teams start with a simple glossary. They add taxonomies. They promote a list in place to W3C SKOS when software needs fixed ids and a namespace.
+- **Human in the loop and safe locally.** Automated imports and extraction always land as drafts for a person to publish. Sensitive settings such as model keys stay off the web surface.
 
 A knowledge type is a way of organizing and structuring information for the semantic web. There are many knowledge types. The first one Conexus implements is a **glossary**: a flat set of agreed terms, with no relationships between them. A term inside it is an official word plus a definition. In the API the type id is `glossary`. The old id, `terms-list`, still works when you make a list.
 
@@ -12,12 +28,7 @@ A glossary is promoted to a **SKOS list**. The list gets a namespace and each te
 
 Conexus also includes a reporting engine that turns what you have written into branded output, such as training material and glossaries.
 
-People use different words for the same thing, and the same word for different things. Search misses records, teams talk past each other, software guesses, and training stays slow because there is no single list of what the project means. That costs sales, causes expensive mistakes, and leaves knowledge disconnected.
-
-A project embeds a version of the library and builds its own local glossary against it. It runs on your machine, stores everything in one SQLite file, and has no cloud service and no account.
-
-- Full plan: [docs/architecture/fullplan.md](docs/architecture/fullplan.md)
-- Project rules: [docs/project-rules.md](docs/project-rules.md)
+- Engineering rules: [AGENTS.md](AGENTS.md)
 - API contract: [api/conexus-openapi.yaml](api/conexus-openapi.yaml)
 - How we test: [docs/testing/testing.md](docs/testing/testing.md)
 - Run Conexus in the container of your app: [docs/same-container.md](docs/same-container.md)
@@ -402,7 +413,7 @@ SQLite does not fit inside browser WebAssembly in this version, so browser code 
 
 ## 7. Versions
 
-Conexus versions four things on purpose. See section 13 of [the full plan](docs/architecture/fullplan.md).
+Conexus versions four things on purpose.
 
 - **The crate**: the whole library, for example `conexus v0.1.0`.
 - **The database schema**: the table structure, for example `schema-v2`.

@@ -1888,40 +1888,51 @@ function docTopics() {
 const DOC_OLD_IDS = { "terms-list": "glossary", "controlled-vocabulary": "skos", "brand-explainers": "brand-characters" };
 const docById = (id) => docTopics().find((t) => t.id === (DOC_OLD_IDS[id] || id));
 
-/* Every word on these pages comes from docs/architecture/fullplan.md. When the
-   plan changes, change these with it. Do not write a new definition here. */
+/* Every word on these pages comes from README.md. When the product description
+   changes, change these with it. Do not write a new definition here. */
 
 function docConexus() {
   return (
     "<h2>What Conexus is</h2>" +
-    '<p class="lede">Conexus is an embeddable open source library. It sits in front of a local ' +
-    "knowledge organization system. Agents and programs talk to it through a REST API described " +
-    "in OpenAPI, and a project that embeds it can call the same behaviour in process.</p>" +
+    '<p class="lede">Conexus gives a project one local source of truth for its agreed terms and how they relate. ' +
+    "The store is one SQLite file. There is no cloud service and no account. People use a visual " +
+    "editor. Agents and programs use a REST API, or they call the library in process.</p>" +
+
+    "<section><h3>The problem</h3>" +
+    "<p>People use different words for the same thing, and the same word for different things. " +
+    "Search misses records. Teams talk past each other. Software and AI agents guess at meanings. " +
+    "Training stays slow because there is no single agreed list of what the project means.</p>" +
+    "<p>That costs sales, causes expensive mistakes, and leaves knowledge disconnected.</p>" +
+    '<div class="card"><h4>Lost sales</h4><p>You miss sales because the right terms are not used.</p></div>' +
+    '<div class="card"><h4>Expensive mistakes</h4><p>Bad definitions cause mistakes and misunderstanding.</p></div>' +
+    '<div class="card"><h4>Missed opportunities</h4><p>You miss opportunities because your knowledge stays disconnected.</p></div></section>' +
+
+    "<section><h3>Technical philosophy</h3>" +
+    "<p>Simple, fast, and embeddable everywhere.</p>" +
+    "<p>One binary holds the library, the server, the command line tool, and the visual editor. " +
+    "Everything lives in one SQLite file. There is no cloud service, no account, and no extra runtime.</p>" +
+    "<p>Rust in process, C, Python, JavaScript, the command line, the REST API, and the visual " +
+    "editor all run the same code. They cannot drift apart.</p>" +
+    "<p>Every change writes a history snapshot with who made it and when. Nothing is overwritten " +
+    "in silence. You can restore any edit.</p>" +
+    "<p>Teams start with a simple glossary. They add taxonomies. They promote a list in place to " +
+    "W3C SKOS when software needs fixed ids and a namespace.</p>" +
+    "<p>Automated imports and extraction always land as drafts for a person to publish. Sensitive " +
+    "settings such as model keys stay off the web surface.</p></section>" +
 
     "<section><h3>What it holds</h3>" +
     "<p>A <b>knowledge type</b> is a way of organizing and structuring information for the " +
     "semantic web. There are many knowledge types. The first one Conexus implements is a " +
     "<b>glossary</b>. A term is an official word plus a definition. " +
-    "A glossary can be promoted to the second type, a <b>SKOS list</b>, which " +
+    "A glossary can be promoted to a <b>SKOS list</b>, which " +
     "gives every term a fixed name that other software can use.</p>" +
     "<p>Conexus also has a reporting engine that turns what you have written into branded " +
     "output, such as training material and glossaries.</p></section>" +
 
-    "<section><h3>Why it exists</h3>" +
-    "<p>People use different words for the same thing, and the same word for different things. " +
-    "Search misses records. Teams talk past each other. Software guesses. Training stays slow " +
-    "because there is no single list of what the project means.</p>" +
-    "<p>Three business problems follow from that:</p>" +
-    '<div class="card"><h4>Lost sales</h4><p>You miss sales because the right terms are not used.</p></div>' +
-    '<div class="card"><h4>Expensive mistakes</h4><p>Bad definitions cause mistakes and misunderstanding.</p></div>' +
-    '<div class="card"><h4>Missed opportunities</h4><p>You miss opportunities because your knowledge stays disconnected.</p></div>' +
-    "<p>Connected terms give faster training products, seamless onboarding, better products to " +
-    "sell, and better agentic development.</p></section>" +
-
     "<section><h3>Who uses it</h3>" +
     "<p>Team members, training teams, software teams, marketers, agents, and other Conexus " +
-    "knowledge-based systems. A project embeds a version of the library and builds its own " +
-    "local glossary against it.</p></section>" +
+    "knowledge-based systems. People use the visual editor. Agents and programs use the REST " +
+    "API, or they call the library in process.</p></section>" +
 
     "<section><h3>Where it runs</h3>" +
     "<p>One project, on the local machine, written in Rust, stored in one SQLite file. The " +

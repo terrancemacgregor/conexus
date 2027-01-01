@@ -1,7 +1,5 @@
 # Knowledge-based systems
 
-[[home]]
-
 These are kinds of knowledge organization systems. SKOS is a simple way to put some of them on the web. See [[skos-2009]].
 
 ## Contents

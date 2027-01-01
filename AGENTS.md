@@ -1,68 +1,8 @@
-# Conexus project rules
+# Conexus engineering rules
 
-**Tagline:** The edge hiding in plain sight: your connected terms.
-
-The source of truth for what this project is and what it ships is
-[architecture/fullplan.md](architecture/fullplan.md). Read it before writing
-anything that describes the product: the README, the documentation pages inside
-the app, report wording, or a commit message. If this file and the plan ever
-disagree, the plan wins and this file gets fixed.
-
-## What Conexus is
-
-Conexus is an embeddable open-source library. It sits in front of a local
-knowledge organization system. Agents and programs talk to it through a REST API
-described in OpenAPI, and a host project can also call it in process.
-
-A knowledge type is a way of organizing and structuring information for the
-semantic web. There are many knowledge types. The first one Conexus implements
-is a **glossary**: a flat set of agreed terms, with no relationships between
-them. A term inside it is an official word plus a definition, and the word is unique
-inside one list.
-
-The second type is a **SKOS list**. A glossary is promoted to one.
-It is still a flat list, but the list has a namespace and each term has a fixed
-concept id.
-
-A **taxonomy** is a tree over the terms of one glossary. It has one plain
-sentence that says the rule its terms are grouped by, the taxonomy hierarchy
-strategy. One glossary can have many taxonomies. The ontology is not built.
-
-The plan defines a term. It does not define the container, so the wording above
-is the one this project uses for the list itself. Keep it consistent everywhere:
-a glossary is the set, a term is one word plus its meaning. Every screen,
-document and message says glossary, and the type id in the API and in the
-database is `glossary`. The type was called a terms list before, with the id
-`terms-list`. A caller that still sends the old id gets a glossary, and a
-database that holds it is moved over when it is opened.
-
-Conexus also includes a reporting engine that produces branded output, such as
-training material and glossaries.
-
-A project embeds a version of the library to build its own local glossary. The
-people and things that use it are team members, training teams, software teams,
-marketers, agents, and other Conexus knowledge-based systems.
-
-## Why it exists
-
-People use different words for the same thing, and the same word for different
-things. Search misses records. Teams talk past each other. Software guesses.
-Training stays slow because there is no single list of what the project means.
-
-The three business problems it attacks:
-
-1. You miss sales because the right terms are not used.
-2. Bad definitions cause expensive mistakes and misunderstanding.
-3. You miss opportunities because your knowledge stays disconnected.
-
-Connected terms give faster training products, seamless onboarding, better
-products to sell, and better agentic development.
-
-## What it is not
-
-- Not a cloud service and not an account. It runs on one machine, on one project.
-- Not a dictionary of general English. It holds what **this** project means.
-- Not a schema for the whole semantic web yet. Only the glossary and the SKOS list exist.
+These rules hold for every change. `README.md` is the source of truth for what
+Conexus is, why it exists, and how to install, run, and use it. If a document
+and the README disagree about the product, fix the document.
 
 ## Shape of the code
 
@@ -74,6 +14,12 @@ products to sell, and better agentic development.
   who made it, so anything can be read back or restored.
 - The HTTP binary has no authentication. Any local process can call it.
 - The editor is one HTML file served from the binary. No build step.
+- Keep glossary wording consistent: a glossary is the set, a term is one word
+  plus its meaning. Every screen, document and message says glossary, and the
+  type id in the API and in the database is `glossary`. The type was called a
+  terms list before, with the id `terms-list`. A caller that still sends the old
+  id gets a glossary, and a database that holds it is moved over when it is
+  opened.
 
 ## Interface rules
 
@@ -107,8 +53,8 @@ These hold for every screen in the editor. They are not suggestions.
 
 ## Writing rules for this project
 
-- Describe the product in the words of the plan. Do not invent a new definition
-  of Conexus, a knowledge type, or a term.
+- Describe the product in the words of the README. Do not invent a new
+  definition of Conexus, a knowledge type, or a term.
 - Plain words, grade 10 reading level.
 - Write all documentation and all tutorials in ASD-STE100, Simplified Technical
   English. This includes the README, the files in `docs`, the `/docs` pages in
@@ -120,7 +66,7 @@ These hold for every screen in the editor. They are not suggestions.
 - No em dashes, en dashes, curly quotes, ellipsis characters, or non-breaking
   spaces anywhere: code, docs, HTML, commit messages.
 - The documentation pages inside the app (`/docs`) are part of the product. When
-  the plan changes, change them in the same commit.
+  the product description in the README changes, change them in the same commit.
 
 ## Commit rules
 

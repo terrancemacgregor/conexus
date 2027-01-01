@@ -1,7 +1,5 @@
 # Run Conexus in the same container as your app
 
-[[home]]
-
 Conexus is one program and one database file. It does not need a container
 of its own. This page shows how to put it in the container of your app.
 
